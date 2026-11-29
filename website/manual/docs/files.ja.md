@@ -83,7 +83,7 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 次のどれでも、同じフローティング窓が開きます。
 
 - `Space /`（Helix モード）
-- コマンドパレットの「検索: プロジェクト全体を検索 / 置換」
+- コマンドパレットの「Search: Search / replace in the project」
 - `:grep`
 - `:replace`
 
@@ -119,7 +119,7 @@ kisui-terminal の中で、ファイルツリーを kisui-terminal が出して�
 
 ### 含める・除外
 
-「含める」「除外」の欄には、カンマ区切りの glob を書きます（例：`*.lock,dist/**`）。
+「Include」「Exclude」の欄には、カンマ区切りの glob を書きます（例：`*.lock,dist/**`）。
 初期値は `[search]` 設定の値です。
 
 `:grep` と `:replace` では、引数でも指定できます。`-x` は `--exclude=`、`-i` は `--include=` とも書けます。
