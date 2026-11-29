@@ -184,8 +184,6 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 		return nil
 	case ":":
 		return a.openCmdline(":")
-	case "K":
-		return a.hover()
 	}
 	return nil
 }
