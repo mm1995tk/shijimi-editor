@@ -150,7 +150,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 }
 
-func TestFullPreviewBlocksLeaderPasteAndVscodeKeymap(t *testing.T) {
+func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("abc\n")
 	b.Path = "x.md"
@@ -164,6 +164,11 @@ func TestFullPreviewBlocksLeaderPasteAndVscodeKeymap(t *testing.T) {
 		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.Pending)
 	}
 
+	a.Mode = core.ModeInsert
+	a.HandlePaste(core.Paste{Content: "pasted"})
+	if b.Version != ver {
+		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)
+	}
 }
 
 func TestLeavingPreviewKeepsNoSidewaysScroll(t *testing.T) {
