@@ -159,3 +159,36 @@ func TestHoverIsACommand(t *testing.T) {
 		t.Fatalf("K = %q", helixDefaultKeys["K"])
 	}
 }
+
+// While the Markdown preview fills the editor area, a key bound to a leaf that
+// works there (inFull) runs, and one bound to a leaf that does not is refused.
+func TestBoundSpaceLeafInFullPreview(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}}
+	a.loadKeymap()
+	a.CurText().Preview = PreviewFull
+	a.Update(altKey("r"))
+	if a.Pal.Open {
+		t.Fatal("rename_symbol should not run over the full preview")
+	}
+	a.Update(altKey("f"))
+	if !a.Pal.Open {
+		t.Fatal("file_picker should open Quick Open over the full preview")
+	}
+}
+
+// A bound leaf command does nothing where the leaf is not usable.
+func TestBoundSpaceLeafHonoursConditions(t *testing.T) {
+	a := newTestApp(t, "one\ntwo\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-c": "focus_changes", "A-k": "hover"}}
+	a.loadKeymap()
+	before := a.Focus
+	a.Update(altKey("c")) // not in diff mode
+	if a.Focus != before {
+		t.Fatalf("focus_changes outside diff mode moved the focus to %v", a.Focus)
+	}
+	if bd := a.keymap.normal["alt+k"]; bd.name != "hover" {
+		t.Fatalf("A-k = %+v", bd)
+	}
+	a.Update(altKey("k")) // reaches hover without error
+}

@@ -64,6 +64,7 @@ var spaceTree []keyNode
 
 func init() {
 	spaceTree = buildSpaceTree()
+	fillExRuns(spaceTree)
 	registerSpaceCommands(spaceTree, nil)
 }
 
@@ -85,7 +86,7 @@ func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 			panic("duplicate command name " + n.cmd)
 		}
 		chain := slices.Clone(groups)
-		helixCommands[n.cmd] = helixCmd{run: func(a *Core, _ *helixCtx) []Effect {
+		helixCommands[n.cmd] = helixCmd{leaf: true, run: func(a *Core, _ *helixCtx) []Effect {
 			for _, g := range chain {
 				if !a.usable(g) {
 					return nil
@@ -108,15 +109,15 @@ func buildSpaceTree() []keyNode {
 			{key: "s", label: "space.save", ex: "w", when: inFull, run: (*Core).save},
 			{key: "S", label: "space.saveall", ex: "wa", when: inFull, run: (*Core).saveAll},
 			{key: "n", label: "space.newfile", cmd: "new_file", when: inFull | notSingle, run: (*Core).newFile},
-			{key: "d", label: "space.close", ex: "bc", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bc") }},
-			{key: "o", label: "space.closeothers", ex: "bco", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bco") }},
-			{key: "D", label: "space.closeall", ex: "bca", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("bca") }},
-			{key: "r", label: "space.reload", ex: "reload", when: inFull | textTab, run: func(a *Core) []Effect { return a.ExecCommand("reload") }},
-			{key: "y", label: "space.copyrel", ex: "copy-rel", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("copy-rel") }},
-			{key: "Y", label: "space.copyabs", ex: "copy-abs", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("copy-abs") }},
+			{key: "d", label: "space.close", ex: "bc", when: inFull},
+			{key: "o", label: "space.closeothers", ex: "bco", when: inFull},
+			{key: "D", label: "space.closeall", ex: "bca", when: inFull},
+			{key: "r", label: "space.reload", ex: "reload", when: inFull | textTab},
+			{key: "y", label: "space.copyrel", ex: "copy-rel", when: inFull},
+			{key: "Y", label: "space.copyabs", ex: "copy-abs", when: inFull},
 		}},
 		{key: "/", label: "space.grep", cmd: "global_search", when: inFull | notSingle, run: func(a *Core) []Effect { return a.OpenSearch(FQuery) }},
-		{key: "e", label: "app.pane.tree", ex: "tree", when: inFull | notSingle, run: (*Core).spaceTreeFocus},
+		{key: "e", label: "app.pane.tree", cmd: "focus_file_tree", when: inFull | notSingle, run: (*Core).spaceTreeFocus},
 		{key: "t", label: "app.pane.terminal", ex: "sh", when: inFull | notSingle, run: (*Core).ToggleTerm},
 		{key: "m", label: "space.preview", ex: "preview", when: inFull, run: (*Core).TogglePreview},
 		{key: "a", label: "space.sendagent", cmd: "send_to_agent", when: inFull | notSingle, run: (*Core).SendContext},
@@ -132,10 +133,10 @@ func buildSpaceTree() []keyNode {
 			{key: "d", label: "space.diagnostics", cmd: "diagnostics_picker", when: inFull | notSingle, run: (*Core).diagnosticPicker},
 			{key: "f", label: "space.format", ex: "fmt", when: textTab, run: func(a *Core) []Effect { return a.Format(false) }},
 			{key: "p", label: "space.signature", ex: "signature", when: textTab, run: func(a *Core) []Effect { return a.signatureHelp(true) }},
-			{key: "R", label: "space.lsprestart", ex: "lsp-restart", when: inFull | notSingle, run: func(a *Core) []Effect { return a.ExecCommand("lsp-restart") }},
+			{key: "R", label: "space.lsprestart", ex: "lsp-restart", when: inFull | notSingle},
 		}},
 		{key: "g", label: "space.diff", title: "space.diff.title", when: inFull | notSingle, rows: []keyNode{
-			{key: "p", label: "space.diffpr", ex: "gd pr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
+			{key: "p", label: "space.diffpr", cmd: "toggle_diff_pr", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BasePR) }},
 			{key: "h", label: "space.diffhead", ex: "gd", when: inFull, run: func(a *Core) []Effect { return a.OpenDiff(BaseHead) }},
 			{key: "x", label: "space.diffcycle", ex: "gd cycle", when: inFull | diffMode, run: (*Core).CycleSides},
 			{key: "c", label: "app.pane.changes", cmd: "focus_changes", when: inFull | diffMode, run: (*Core).focusChangesList},
@@ -163,12 +164,12 @@ func buildSpaceTree() []keyNode {
 		}},
 		{key: "o", label: "space.settings", title: "space.settings.title", when: inFull, rows: []keyNode{
 			{key: "t", label: "space.theme", ex: "theme", when: inFull, run: (*Core).themePicker},
-			{key: "r", label: "space.configreload", ex: "config-reload", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("config-reload") }},
+			{key: "r", label: "space.configreload", ex: "config-reload", when: inFull},
 		}},
 		{key: "q", label: "space.quit", title: "space.quit.title", when: inFull, rows: []keyNode{
-			{key: "q", label: "space.quit.quit", ex: "q", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q") }},
-			{key: "Q", label: "space.quit.force", ex: "q!", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("q!") }},
-			{key: "w", label: "space.quit.saveall", ex: "wqa", when: inFull, run: func(a *Core) []Effect { return a.ExecCommand("wqa") }},
+			{key: "q", label: "space.quit.quit", ex: "q", when: inFull},
+			{key: "Q", label: "space.quit.force", ex: "q!", when: inFull},
+			{key: "w", label: "space.quit.saveall", ex: "wqa", when: inFull},
 		}},
 		{key: "?", label: "space.commands", cmd: "command_palette", when: inFull | notSingle, run: func(a *Core) []Effect { return a.Pal.Show(a.Root, ">") }},
 	}
@@ -374,4 +375,18 @@ func KeyTableLabels() []string {
 		walk(areaTables[ar].rows)
 	}
 	return out
+}
+
+// fillExRuns gives a leaf that has an ex and no run the run of its ":" command,
+// so that the ":" command is written once.
+func fillExRuns(rows []keyNode) {
+	for i := range rows {
+		n := &rows[i]
+		if n.rows != nil {
+			fillExRuns(n.rows)
+		} else if n.run == nil && n.ex != "" {
+			ex := n.ex
+			n.run = func(a *Core) []Effect { return a.ExecCommand(ex) }
+		}
+	}
 }

@@ -31,6 +31,7 @@ func (c *helixCtx) repeat(f func()) {
 // when there are several.
 type helixCmd struct {
 	multi bool
+	leaf  bool // a leaf of the Space tree (spacemenu.go)
 	run   func(a *Core, c *helixCtx) []Effect
 }
 

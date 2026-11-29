@@ -272,12 +272,14 @@ Space menu operations and hover:
 | `toggle_sidebar` | `Space w b` | Show or hide the file tree |
 | `new_file` | `Space b n` | Ask for a name and create a file (`:new` takes the name as an argument) |
 | `send_to_agent` | `Space a` | Send the current context to the agent |
+| `focus_file_tree` | `Space e` | Move to the file tree (also asks the GUI for it; `:tree` does not) |
+| `toggle_diff_pr` | `Space g p` | Open diff mode against the PR base, or close it if it is already open (`:gd pr` only opens) |
 | `focus_changes` | `Space g c` | Move to CHANGES |
 | `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | Comment on lines / on the file / open the thread |
 | `review_toggle_viewed` | `Space v v` | |
 | `review_approve` / `review_request_changes` / `review_comment_only` | `Space v A` / `Space v R` / `Space v S` | Submit the review |
 | `copy_pr_url` / `open_pr_url` | `Space v y` / `Space v o` | |
 
-These work when the same operation from the Space menu works: a command for a Space menu operation does nothing in the states where the menu does not show that operation (for example `rename_symbol` on a tab that is not a text file). The names of operations that already have a `:` command are not here, because `:` commands can be bound already (`"A-s" = ":write"`, `"A-t" = ":tree"`, `"A-b" = ":bc"`). The keys of the Space menu themselves cannot be changed.
+These work while a text tab has focus, and only when the same operation in the Space menu works there: they do nothing in the states where the menu does not show that operation (for example `rename_symbol` while the Markdown preview fills the editor area). The names of operations that already have a `:` command are not here, because `:` commands can be bound already (`"A-s" = ":write"`, `"A-t" = ":tree"`, `"A-b" = ":bc"`). The keys of the Space menu themselves cannot be changed.
 
 A number before the key (a repeat count) and application to multiple cursors work the same way for remapped keys.

@@ -272,12 +272,14 @@ Space メニューの操作とホバー:
 | `toggle_sidebar` | `Space w b` | ファイルツリーの表示切替 |
 | `new_file` | `Space b n` | 名前を聞いてファイルを作る（`:new` は名前を引数で渡す） |
 | `send_to_agent` | `Space a` | 現在の文脈をエージェントへ送る |
+| `focus_file_tree` | `Space e` | ファイルツリーへ移動（GUI にも頼む。`:tree` はしない） |
+| `toggle_diff_pr` | `Space g p` | 比較元が PR の base の差分モードを開く。開いていれば閉じる（`:gd pr` は開くだけ） |
 | `focus_changes` | `Space g c` | CHANGES へ移動 |
 | `review_comment` / `review_file_comment` / `review_thread` | `Space v c` / `Space v C` / `Space v t` | 行へのコメント / ファイルへのコメント / スレッドを開く |
 | `review_toggle_viewed` | `Space v v` | |
 | `review_approve` / `review_request_changes` / `review_comment_only` | `Space v A` / `Space v R` / `Space v S` | レビューを送る |
 | `copy_pr_url` / `open_pr_url` | `Space v y` / `Space v o` | |
 
-Space メニューの同じ操作が動くときだけ動きます。メニューにその操作が出ない状態（たとえばテキストファイルでないタブでの `rename_symbol`）では、コマンドも何もしません。すでに `:` コマンドのある操作の名前は、ここにはありません。`:` コマンドは今も書けるからです（`"A-s" = ":write"`、`"A-t" = ":tree"`、`"A-b" = ":bc"`）。Space メニューのキー自身は差し替えられません。
+テキストのタブにフォーカスがあり、Space メニューの同じ操作がそこで動くときだけ動きます。メニューにその操作が出ない状態（たとえば Markdown プレビューが全幅のときの `rename_symbol`）では、コマンドも何もしません。すでに `:` コマンドのある操作の名前は、ここにはありません。`:` コマンドは今も書けるからです（`"A-s" = ":write"`、`"A-t" = ":tree"`、`"A-b" = ":bc"`）。Space メニューのキー自身は差し替えられません。
 
 数字を前に付ける回数指定と、複数のカーソルへの適用は、差し替えたキーでも同じように働きます。
