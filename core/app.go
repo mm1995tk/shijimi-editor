@@ -92,7 +92,7 @@ type Core struct {
 	cmdInput InputField
 	cmdFrom  buffer.Pos
 
-	// VS Code-style find bar
+	// find bar (Ctrl+F in insert mode)
 	FindOpen   bool
 	FindInput  InputField
 	findOrigin buffer.Pos
@@ -256,8 +256,7 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	return a, nil
 }
 
-// typing reports whether the editor accepts typed text right now: VS Code
-// mode, or Helix insert mode.
+// typing reports whether the editor accepts typed text right now (Helix insert mode).
 func (a *Core) typing() bool {
 	return a.Focus == FocusEditor && a.CurText() != nil && a.Mode == ModeInsert
 }
@@ -1194,8 +1193,8 @@ func (a *Core) HandleKey(in Key) []Effect {
 	case "ctrl+`":
 		return a.ToggleTerm()
 	case "ctrl+j", "ctrl+space":
-		// Ctrl+Space is completion wherever the editor accepts typing: VS Code
-		// mode, or Helix insert mode.
+		// Ctrl+Space is completion wherever the editor accepts typing
+		// (Helix insert mode).
 		if key == "ctrl+j" && a.TermInPane() {
 			a.port.ShowTerm(true)
 			return nil
