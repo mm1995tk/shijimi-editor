@@ -7,14 +7,14 @@
 | 診断 | `]d` / `[d` で移動、`Space l d` で一覧 |
 | 補完 | 自動。`Ctrl+X` / `Ctrl+Space` で手動 |
 | ホバー | `K` |
-| シグネチャヘルプ（引数の表示） | 自動。`:signature` で手動 |
+| シグネチャヘルプ（引数の表示） | 自動。`Space l p` / `:signature` で手動 |
 | 定義へ移動 | `gd` |
 | 参照 | `gr` |
 | 名前の変更 | `Space l r` |
 | コードアクション（クイックフィックス・リファクタリング） | `Space l .` / `:action` |
 | シンボル一覧（ファイル内） | `Space l s` / `:symbol` |
 | シンボル検索（プロジェクト全体） | `Space l S` / `:symbol-all` |
-| 整形 | `:fmt` |
+| 整形 | `Space l f` / `:fmt` |
 
 ## コードアクション
 

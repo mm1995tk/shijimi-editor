@@ -7,14 +7,14 @@ shijimi uses language servers (LSP) to provide the following features.
 | Diagnostics | `]d` / `[d` to move, `Space l d` for a list |
 | Completion | Automatic. `Ctrl+X` / `Ctrl+Space` for manual |
 | Hover | `K` |
-| Signature help (parameter display) | Automatic. `:signature` for manual |
+| Signature help (parameter display) | Automatic. `Space l p` / `:signature` for manual |
 | Go to definition | `gd` |
 | References | `gr` |
 | Rename | `Space l r` |
 | Code actions (quick fixes and refactorings) | `Space l .` / `:action` |
 | Symbol list (in the file) | `Space l s` / `:symbol` |
 | Symbol search (whole project) | `Space l S` / `:symbol-all` |
-| Format | `:fmt` |
+| Format | `Space l f` / `:fmt` |
 
 ## Code actions
 
