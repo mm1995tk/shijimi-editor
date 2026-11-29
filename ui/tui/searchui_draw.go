@@ -84,18 +84,21 @@ func togglesLine(s *core.SearchPanel) string {
 	keys := core.SearchToggleKeys()
 	on := []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}
 	names := []string{i18n.T("search.opt.case"), i18n.T("search.opt.word"), i18n.T("search.opt.regex"), i18n.T("search.opt.preserve")}
-	out := stPalette.Render(" ")
+	var out strings.Builder
+	out.WriteString(stPalette.Render(" "))
 	for i, name := range names {
 		if i > 0 {
-			out += stPalette.Render("  ")
+			out.WriteString(stPalette.Render("  "))
 		}
 		look := stPaletteDim
 		if on[i] {
 			look = stPaletteSel
 		}
-		out += stPaletteHi.Render(core.KeyName(keys[i])) + stPalette.Render(" ") + look.Render(name)
+		out.WriteString(stPaletteHi.Render(core.KeyName(keys[i])))
+		out.WriteString(stPalette.Render(" "))
+		out.WriteString(look.Render(name))
 	}
-	return out
+	return out.String()
 }
 
 // fieldBox draws input field i as a three-row box whose top edge carries the
