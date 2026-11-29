@@ -64,3 +64,19 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 		t.Fatalf("an operation in between did not end the question: tabs=%d", len(a.Tabs))
 	}
 }
+
+// A key the user bound to :bc asks and then confirms in the same way.
+func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
+	a := newTestApp(t, "one\n")
+	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
+	a.CurText().Buf.Dirty = true
+	n := len(a.Tabs)
+	a.ExecCommand("bc")
+	if len(a.Tabs) != n || !a.confirmClose {
+		t.Fatalf("first :bc: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+	}
+	keys(a, "j") // another key ends the question
+	if a.confirmClose {
+		t.Fatal("the question stayed after another key")
+	}
+}

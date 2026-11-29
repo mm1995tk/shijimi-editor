@@ -126,6 +126,7 @@ type Core struct {
 	MsgErr       bool
 	confirmQuit  bool
 	confirmClose bool
+	closeAsked   bool // CloseTab asked the question during this key
 	Follow       bool // scroll to the cursor on next render
 	dragging     bool
 	Hold         holdScroll
@@ -652,6 +653,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 	}
 	if !force && t.dirty() && !a.confirmClose {
 		a.confirmClose = true
+		a.closeAsked = true
 		a.Msg, a.MsgErr = msg.T("app.closeunsaved"), true
 		return nil
 	}
@@ -1034,6 +1036,15 @@ func (a *Core) handleLSPEvent(e lsp.Event) []Effect {
 // region.
 func (a *Core) HandleKey(in Key) []Effect {
 	key := in.String()
+	// The question "discard and close?" is answered by asking to close again, by
+	// any key that does it (Space b d, or a key the user bound to :bc). It ends
+	// with the first key that neither asks again nor continues a Space sequence.
+	a.closeAsked = false
+	defer func() {
+		if !a.closeAsked && key != "q" && key != "esc" && !a.InSpaceTree() {
+			a.confirmClose = false
+		}
+	}()
 	a.Msg = msg.Msg{}
 	if a.sig != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
@@ -1048,11 +1059,6 @@ func (a *Core) HandleKey(in Key) []Effect {
 	}
 	if key != "ctrl+q" {
 		a.confirmQuit = false
-	}
-	// The confirmation of Space b d lives through the keys of that sequence;
-	// spaceKey ends it when another operation runs.
-	if key != "q" && key != "esc" && !a.InSpaceTree() && !(key == "space" && !a.typing()) {
-		a.confirmClose = false
 	}
 
 	if a.Search.Open {

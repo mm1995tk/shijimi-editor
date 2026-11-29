@@ -197,15 +197,11 @@ func (a *Core) spaceKey(key string) []Effect {
 	}
 	n := findSpaceNode(rows, key)
 	if n == nil || !a.usable(n) {
-		a.confirmClose = false
 		return nil
 	}
 	if n.rows != nil {
 		a.Pending = spaceGroupPending(n.key)
 		return nil
-	}
-	if n.label != "space.close" {
-		a.confirmClose = false
 	}
 	return n.run(a)
 }
