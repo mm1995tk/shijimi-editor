@@ -1049,7 +1049,9 @@ func (a *Core) HandleKey(in Key) []Effect {
 	if key != "ctrl+q" {
 		a.confirmQuit = false
 	}
-	if key != "ctrl+w" && key != "q" && key != "esc" {
+	// The confirmation of Space b d lives through the keys of that sequence;
+	// spaceKey ends it when another operation runs.
+	if key != "q" && key != "esc" && !a.InSpaceTree() && !(key == "space" && !a.typing()) {
 		a.confirmClose = false
 	}
 

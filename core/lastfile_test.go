@@ -40,3 +40,27 @@ func TestOldTabKeysGone(t *testing.T) {
 		}
 	}
 }
+
+// Space b d on a file with unsaved changes asks first; the same keys again
+// discard and close. Another operation in between ends the question.
+func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
+	a := newTestApp(t, "one\n")
+	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
+	a.CurText().Buf.Dirty = true
+	n := len(a.Tabs)
+	keys(a, "space", "b", "d")
+	if len(a.Tabs) != n || !a.confirmClose {
+		t.Fatalf("first Space b d: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+	}
+	keys(a, "space", "b", "d")
+	if len(a.Tabs) != n-1 {
+		t.Fatalf("second Space b d did not close: tabs=%d", len(a.Tabs))
+	}
+
+	a.CurText().Buf.Dirty = true
+	n = len(a.Tabs)
+	keys(a, "space", "b", "d", "space", "e", "space", "b", "d")
+	if len(a.Tabs) != n {
+		t.Fatalf("an operation in between did not end the question: tabs=%d", len(a.Tabs))
+	}
+}
