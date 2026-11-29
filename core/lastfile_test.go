@@ -4,7 +4,7 @@ import (
 	"testing"
 )
 
-// ga and Ctrl+Tab go back and forth between the last two files.
+// ga goes back and forth between the last two files.
 func TestSwitchLastFile(t *testing.T) {
 	a := newTestApp(t, "one\n")
 	ps := writeFiles(t, a.Root, "b.txt", "c.txt")
@@ -18,7 +18,7 @@ func TestSwitchLastFile(t *testing.T) {
 	if a.Tabs[a.Active].Path() != ps[0] {
 		t.Fatalf("active = %q", a.Tabs[a.Active].Path())
 	}
-	a.HandleKey(Key{Code: KeyTab, Mod: ModCtrl})
+	keys(a, "g", "a")
 	a.TrackLast()
 	if a.Tabs[a.Active].Path() != ps[1] {
 		t.Fatalf("active = %q", a.Tabs[a.Active].Path())

@@ -170,7 +170,7 @@ func (a *Core) NormalizeSplit() {
 	}
 }
 
-// toggleEditorSplit is Ctrl+\: split, or go back to one pane.
+// toggleEditorSplit is Space w v / Space w o: split, or go back to one pane.
 func (a *Core) toggleEditorSplit() []Effect {
 	if a.Split {
 		a.closeSplit(true)
