@@ -1235,10 +1235,10 @@ func (a *Core) dispatchEditorKey(in Key) []Effect {
 func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
 	c := a.Comp
 	switch msg.String() {
-	case "up", "ctrl+p", "shift+tab":
+	case "up", "ctrl+k", "shift+tab":
 		c.Sel = (c.Sel - 1 + len(c.Items)) % len(c.Items)
 		return nil, true
-	case "down", "ctrl+n":
+	case "down", "ctrl+j":
 		c.Sel = (c.Sel + 1) % len(c.Items)
 		return nil, true
 	case "tab", "enter":
@@ -1257,12 +1257,12 @@ func (a *Core) handlePaletteKey(msg Key) []Effect {
 	case "esc", "ctrl+c":
 		p.Close()
 		return nil
-	case "up", "ctrl+p", "shift+tab":
+	case "up", "ctrl+k", "shift+tab":
 		if p.Sel > 0 {
 			p.Sel--
 		}
 		return nil
-	case "down", "ctrl+n", "tab":
+	case "down", "ctrl+j", "tab":
 		if p.Sel < len(p.items)-1 {
 			p.Sel++
 		}
