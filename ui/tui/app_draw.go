@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 )
@@ -218,15 +217,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = core.Overlay(rows, box, x, y)
 	}
 
-	if a.MenuOpen(" ") {
-		rows = a.renderSpaceMenu(rows, l)
-	}
-	if a.MenuOpen("space v") {
-		rows = a.renderMenu(rows, l, msg.T("app.reviewhint"), core.ReviewItems)
-	}
-	if a.MenuOpen("space w") {
-		rows = a.renderMenu(rows, l, msg.T("win.hint"), core.WindowItems)
-	}
+	rows = a.renderSpaceMenu(rows, l)
 
 	if a.PaletteOpen() {
 		pw := a.PaletteWidth()

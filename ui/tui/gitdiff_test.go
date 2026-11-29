@@ -121,28 +121,28 @@ func TestChangesListClickAndTab(t *testing.T) {
 	}
 }
 
-func TestSpaceEFocusesChanges(t *testing.T) {
+func TestSpaceGCFocusesChanges(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	a.SetFocus(core.FocusEditor)
 	a.showSide = false
-	a.SpaceMode("E")
+	a.SpaceMode("g", "c")
 	if a.Focus != core.FocusChanges || !a.showSide {
-		t.Errorf("Space E in diff mode: focus=%v showSide=%v", a.Focus, a.showSide)
+		t.Errorf("Space g c in diff mode: focus=%v showSide=%v", a.Focus, a.showSide)
 	}
 	a.SpaceMode("e")
 	if a.Focus != core.FocusExplorer {
 		t.Errorf("Space e in diff mode: focus=%v", a.Focus)
 	}
 	a.ToggleGitDiff()
-	a.SpaceMode("E")
+	a.SpaceMode("g", "c")
 	if a.Focus != core.FocusExplorer {
-		t.Errorf("Space E outside diff mode: focus=%v", a.Focus)
+		t.Errorf("Space g c outside diff mode: focus=%v", a.Focus)
 	}
 }
 
 func TestOpenDiffSwitchesAndCloses(t *testing.T) {
 	a, _ := gitDiffApp(t)
-	// Space G with HEAD shown closes the mode
+	// Space g h with HEAD shown closes the mode
 	a.OpenDiff(core.BaseHead)
 	if a.Gd.On {
 		t.Fatal("Space G did not close")
