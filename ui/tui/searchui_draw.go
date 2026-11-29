@@ -206,10 +206,34 @@ func searchPlaceholder(s *core.SearchPanel, i int) string {
 	return first + stPaletteDim.Render(string(rs[1:]))
 }
 
+// searchKeysLine is the foot of the search window: the keys usable now, as
+// "Key label" in the order of the table, in w cells. The keys that come after
+// the first one that does not fit are left out, so a key is never cut.
+func searchKeysLine(items []core.KeyItem, w int) string {
+	var sb strings.Builder
+	used := 0
+	for _, it := range items {
+		key, label := core.KeyName(it.Key), i18n.T(it.Label)
+		cell := ansi.StringWidth(key) + 1 + ansi.StringWidth(label)
+		gap := 2
+		if used == 0 {
+			gap = 1
+		}
+		if used+gap+cell > w {
+			break
+		}
+		sb.WriteString(stPalette.Render(strings.Repeat(" ", gap)))
+		sb.WriteString(stPaletteHi.Render(key))
+		sb.WriteString(stPaletteDim.Render(" " + label))
+		used += gap + cell
+	}
+	return fitStyled(sb.String(), w, stPalette)
+}
+
 // drawSearch draws the window that g places, as a box of cells. The window
-// fills the screen except for a one-cell margin on every side. rel names a
-// path as the editor shows it.
-func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string) (box []string) {
+// fills the screen except for a one-cell margin on every side. keys is what
+// its foot lists (SearchKeys), and rel names a path as the editor shows it.
+func drawSearch(s *core.SearchPanel, keys []core.KeyItem, g core.SearchGeom, rel func(string) string) (box []string) {
 	pw, inner, lw, rw := g.Pw, g.Inner, g.Lw, g.Rw
 
 	bs := func(t string) string { return stPaletteBox.Render(t) }
@@ -229,11 +253,7 @@ func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string)
 	}
 	box = append(box, line(fitStyled(togglesLine(s), inner, stPalette)))
 
-	left, help := statusLine(s), stPaletteDim.Render(i18n.T("search.keys"))
-	if gap := inner - ansi.StringWidth(left) - ansi.StringWidth(help) - 1; gap > 0 {
-		left += stPalette.Render(strings.Repeat(" ", gap)) + help
-	}
-	box = append(box, line(fitStyled(left, inner, stPalette)))
+	box = append(box, line(fitStyled(statusLine(s), inner, stPalette)))
 	box = append(box, bs("├"+strings.Repeat("─", lw)+"┬"+strings.Repeat("─", rw)+"┤"))
 
 	matched := matchedRows(s, rel, lw, s.BodyH)
@@ -241,6 +261,8 @@ func drawSearch(s *core.SearchPanel, g core.SearchGeom, rel func(string) string)
 	for i := 0; i < s.BodyH; i++ {
 		box = append(box, bs("│")+matched[i]+bs("│")+preview[i]+bs("│"))
 	}
-	box = append(box, bs("└"+strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw)+"┘"))
+	box = append(box, bs("├"+strings.Repeat("─", lw)+"┴"+strings.Repeat("─", rw)+"┤"))
+	box = append(box, line(searchKeysLine(keys, inner)))
+	box = append(box, bs("└"+strings.Repeat("─", inner)+"┘"))
 	return box
 }

@@ -20,8 +20,18 @@ func (a *App) renderSpaceMenu(rows []string, l layout) []string {
 	return a.renderMenu(rows, l, title, items)
 }
 
-// renderMenu draws a menu of leader key items titled title.
-func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.SpaceItem) []string {
+// renderKeyHelp draws the `?` list of the place that has the keys over the
+// same corner as the guide of the Space tree.
+func (a *App) renderKeyHelp(rows []string, l layout) []string {
+	title, items, ok := a.KeyHelp()
+	if !ok {
+		return rows
+	}
+	return a.renderMenu(rows, l, title, items)
+}
+
+// renderMenu draws a menu of key items titled title.
+func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.KeyItem) []string {
 	box := drawMenu(core.MenuOverlay(title, items), l.rightW)
 	if box == nil {
 		return rows
@@ -32,21 +42,25 @@ func (a *App) renderMenu(rows []string, l layout, title msg.Msg, items []core.Sp
 }
 
 // drawMenu draws a menu Overlay as a box of cells no wider than maxW, or nil
-// when there is nothing to draw.
+// when there is nothing to draw. The labels of a column start at the same
+// cell, after the widest key of the menu.
 func drawMenu(ov screen.Overlay, maxW int) []string {
 	items := ov.Items
 	if len(items) == 0 {
 		return nil
 	}
+	keyW, cellW := 0, 0
+	for _, it := range items {
+		keyW = max(keyW, ansi.StringWidth(tr(it.Detail)))
+	}
+	for _, it := range items {
+		cellW = max(cellW, keyW+1+ansi.StringWidth(tr(it.Label)))
+	}
 	cols := 2
-	if len(items) < 6 || maxW < 60 {
-		cols = 1
+	if len(items) < 6 || maxW < 60 || 2*cellW+4 > maxW {
+		cols = 1 // two columns would cut the labels
 	}
 	per := (len(items) + cols - 1) / cols
-	cellW := 0
-	for _, it := range items {
-		cellW = max(cellW, 2+ansi.StringWidth(tr(it.Label)))
-	}
 	w := min(cols*cellW+(cols-1)*2+2, maxW)
 	if w < 8 {
 		return nil
@@ -67,10 +81,11 @@ func drawMenu(ov screen.Overlay, maxW int) []string {
 				used += 2
 			}
 			it := items[i]
-			sb.WriteString(stPaletteHi.Render(tr(it.Detail)))
-			sb.WriteString(stPalette.Render(" " + tr(it.Label)))
-			used += 2 + ansi.StringWidth(tr(it.Label))
-			if pad := cellW - 2 - ansi.StringWidth(tr(it.Label)); pad > 0 && c < cols-1 {
+			key, label := tr(it.Detail), tr(it.Label)
+			sb.WriteString(stPaletteHi.Render(key))
+			sb.WriteString(stPalette.Render(strings.Repeat(" ", keyW-ansi.StringWidth(key)+1) + label))
+			used += keyW + 1 + ansi.StringWidth(label)
+			if pad := cellW - keyW - 1 - ansi.StringWidth(label); pad > 0 && c < cols-1 {
 				sb.WriteString(stPalette.Render(strings.Repeat(" ", pad)))
 				used += pad
 			}
