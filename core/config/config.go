@@ -50,7 +50,6 @@ type Formatter struct {
 
 // Editor holds editor settings (subset of Helix's config.toml [editor]).
 type Editor struct {
-
 	// AutoSave mirrors Helix's [editor.auto-save.after-delay]; unlike Helix
 	// it is enabled by default with a 1 second timeout.
 	AutoSave      bool
