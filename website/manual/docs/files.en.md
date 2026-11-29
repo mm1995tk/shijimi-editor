@@ -95,7 +95,7 @@ The window is laid out as follows.
 
 When you change the conditions, it searches again automatically after a short delay.
 
-The bottom row of the window shows the keys you can use now (the keys that act on the selected line are left out while no line is selected). They come in the order `Enter`, `Tab`, replace, exclude, the toggles, `Esc`, and when the row is too narrow, the ones that do not fit are left out. Pressing `?` in the window types it as text to search for.
+The bottom row of the window shows the keys you can use now (the keys that act on the selected line are left out while no line is selected). They come in the order `Enter`, `Tab`, `Esc`, replace, exclude, and when the row is too narrow, the ones that do not fit are left out. The keys of the toggles (`Alt+C` and so on) are shown in the toggles row, before each toggle. Pressing `?` in the window types it as text to search for.
 
 | Key | Action |
 | --- | --- |

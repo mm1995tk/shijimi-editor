@@ -166,6 +166,7 @@ func buildAreaTables() map[Area]areaTable {
 		AreaSearch: {rows: []keyNode{
 			{key: "enter", label: "areakey.search.open", ok: hasHit, run: (*Core).searchOpenHit},
 			{key: "tab", label: "areakey.search.next", run: func(a *Core) []Effect { return a.Search.FocusField(a.Search.Field + 1) }},
+			{key: "esc", also: []string{"ctrl+c"}, label: "areakey.search.close", run: func(a *Core) []Effect { a.Search.close(); return nil }},
 			{key: "alt+1", label: "areakey.search.replaceone", run: (*Core).searchReplaceOne},
 			{key: "alt+enter", label: "areakey.search.replaceall", run: (*Core).searchReplaceAll},
 			{key: "ctrl+x", also: []string{"alt+x"}, label: "areakey.search.exclude", ok: hasHit, run: func(a *Core) []Effect { a.Search.toggleSkip(); return nil }},
@@ -173,7 +174,6 @@ func buildAreaTables() map[Area]areaTable {
 			{key: "alt+w", label: "areakey.search.word", run: func(a *Core) []Effect { a.Search.Word = !a.Search.Word; return a.searchNow() }},
 			{key: "alt+r", label: "areakey.search.regex", run: func(a *Core) []Effect { a.Search.Regex = !a.Search.Regex; return a.searchNow() }},
 			{key: "alt+p", label: "areakey.search.preserve", run: func(a *Core) []Effect { a.Search.KeepCase = !a.Search.KeepCase; return a.searchNow() }},
-			{key: "esc", also: []string{"ctrl+c"}, label: "areakey.search.close", run: func(a *Core) []Effect { a.Search.close(); return nil }},
 			{key: "shift+tab", label: "areakey.search.prev", run: func(a *Core) []Effect { return a.Search.FocusField(a.Search.Field - 1) }},
 			{key: "down", also: []string{"ctrl+n"}, label: "areakey.down", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(1); return nil }},
 			{key: "up", also: []string{"ctrl+p"}, label: "areakey.up", ok: hasHit, run: func(a *Core) []Effect { a.Search.move(-1); return nil }},
@@ -277,9 +277,34 @@ func (a *Core) KeyHelp() (title msg.Msg, items []KeyItem, ok bool) {
 	return msg.T(areaTables[ar].title), a.areaItems(ar), true
 }
 
+// searchToggles is the labels of the rows of the search window that switch
+// its toggles, in the order of its toggles line. That line shows their keys
+// beside the toggles, so the foot leaves them out.
+var searchToggles = []string{"areakey.search.case", "areakey.search.word", "areakey.search.regex", "areakey.search.preserve"}
+
 // SearchKeys is the keys of the search window usable now, in the order of its
-// foot.
-func (a *Core) SearchKeys() []KeyItem { return a.areaItems(AreaSearch) }
+// foot, without those of the toggles (SearchToggleKeys).
+func (a *Core) SearchKeys() []KeyItem {
+	var out []KeyItem
+	for _, it := range a.areaItems(AreaSearch) {
+		if !slices.Contains(searchToggles, it.Label) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// SearchToggleKeys is the keys of the toggles of the search window (match
+// case, whole word, regex, preserve case), from its table.
+func SearchToggleKeys() []string {
+	out := make([]string, len(searchToggles))
+	for _, n := range areaTables[AreaSearch].rows {
+		if i := slices.Index(searchToggles, n.label); i >= 0 {
+			out[i] = n.key
+		}
+	}
+	return out
+}
 
 // KeyName is how a list shows key: "ctrl+d" is "Ctrl+D", "enter" is "Enter",
 // and a character stays as it is.

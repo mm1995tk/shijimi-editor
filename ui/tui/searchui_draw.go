@@ -78,16 +78,24 @@ func statusLine(s *core.SearchPanel) string {
 	return stPalette.Render(out)
 }
 
+// togglesLine is the toggles of the search window, each after the key that
+// switches it (SearchToggleKeys).
 func togglesLine(s *core.SearchPanel) string {
-	t := func(on bool, text string) string {
-		if on {
-			return stPaletteSel.Render(text)
+	keys := core.SearchToggleKeys()
+	on := []bool{s.CaseSens, s.Word, s.Regex, s.KeepCase}
+	names := []string{i18n.T("search.opt.case"), i18n.T("search.opt.word"), i18n.T("search.opt.regex"), i18n.T("search.opt.preserve")}
+	out := stPalette.Render(" ")
+	for i, name := range names {
+		if i > 0 {
+			out += stPalette.Render("  ")
 		}
-		return stPaletteDim.Render(text)
+		look := stPaletteDim
+		if on[i] {
+			look = stPaletteSel
+		}
+		out += stPaletteHi.Render(core.KeyName(keys[i])) + stPalette.Render(" ") + look.Render(name)
 	}
-	sp := stPalette.Render("  ")
-	return stPalette.Render(" ") + t(s.CaseSens, i18n.T("search.opt.case")) + sp + t(s.Word, i18n.T("search.opt.word")) + sp +
-		t(s.Regex, i18n.T("search.opt.regex")) + sp + t(s.KeepCase, i18n.T("search.opt.preserve"))
+	return out
 }
 
 // fieldBox draws input field i as a three-row box whose top edge carries the
