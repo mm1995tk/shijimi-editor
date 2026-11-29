@@ -2,6 +2,8 @@ package core
 
 import (
 	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
 // ga goes back and forth between the last two files.
@@ -65,18 +67,31 @@ func TestSpaceCloseConfirmsUnsaved(t *testing.T) {
 	}
 }
 
-// A key the user bound to :bc asks and then confirms in the same way.
+// A key the user bound to :bc (C-w, for example) asks and then confirms in the
+// same way, and another key in between ends the question.
 func TestBoundCloseKeyConfirmsUnsaved(t *testing.T) {
 	a := newTestApp(t, "one\n")
+	a.Cfg.Keys = config.Keys{Normal: map[string]string{"C-w": ":bc"}}
+	a.loadKeymap()
 	a.OpenFile(writeFiles(t, a.Root, "b.txt")[0])
 	a.CurText().Buf.Dirty = true
 	n := len(a.Tabs)
-	a.ExecCommand("bc")
+	ctrlW := Key{Code: 'w', Mod: ModCtrl}
+	a.HandleKey(ctrlW)
 	if len(a.Tabs) != n || !a.confirmClose {
-		t.Fatalf("first :bc: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+		t.Fatalf("first C-w: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
 	}
-	keys(a, "j") // another key ends the question
-	if a.confirmClose {
-		t.Fatal("the question stayed after another key")
+	a.HandleKey(ctrlW)
+	if len(a.Tabs) != n-1 {
+		t.Fatalf("second C-w did not close: tabs=%d", len(a.Tabs))
+	}
+
+	a.CurText().Buf.Dirty = true
+	n = len(a.Tabs)
+	a.HandleKey(ctrlW)
+	keys(a, "j")
+	a.HandleKey(ctrlW)
+	if len(a.Tabs) != n {
+		t.Fatalf("another key did not end the question: tabs=%d", len(a.Tabs))
 	}
 }
