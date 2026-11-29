@@ -1253,6 +1253,12 @@ func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
 
 func (a *Core) handlePaletteKey(msg Key) []Effect {
 	p := a.Pal
+	// A text prompt (Palette.Ask) has no list: Ctrl+J / Ctrl+K are the input's.
+	if !p.prompt.IsZero() {
+		if k := msg.String(); k == "ctrl+j" || k == "ctrl+k" {
+			return a.paletteInput(msg)
+		}
+	}
 	switch msg.String() {
 	case "esc", "ctrl+c":
 		p.Close()
