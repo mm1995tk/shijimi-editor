@@ -23,6 +23,30 @@ func displayGraphemes(plain string) iter.Seq2[string, int] {
 	}
 }
 
+// VisibleRune is r as the screen shows it: a control character (C0 other than
+// tab, DEL, C1) becomes a visible stand-in of width 1 from the Control Pictures
+// block, so that text from a file or another program is drawn as text and the
+// terminal does not read it as a control sequence.
+func VisibleRune(r rune) rune {
+	switch {
+	case r < 0x20 && r != '\t':
+		return 0x2400 + r // ␀ … ␟
+	case r == 0x7f:
+		return 0x2421 // ␡
+	case r >= 0x80 && r <= 0x9f:
+		return 0x2426 // ␦
+	}
+	return r
+}
+
+// Visible is s with every rune passed through VisibleRune.
+func Visible(s string) string {
+	if !strings.ContainsFunc(s, func(r rune) bool { return VisibleRune(r) != r }) {
+		return s
+	}
+	return strings.Map(VisibleRune, s)
+}
+
 // Fit truncates or pads s (which may contain ANSI codes) to exactly w cells.
 func Fit(s string, w int) string {
 	if w <= 0 {
