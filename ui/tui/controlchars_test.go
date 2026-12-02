@@ -6,7 +6,10 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // A control character in a file's text or in a file name is drawn as a visible
@@ -31,4 +34,43 @@ func TestControlCharsAreDrawnVisibly(t *testing.T) {
 	if got := strings.Join(lines, "\n"); strings.Contains(got, "\x1b[8mhidden") || !strings.Contains(got, "␛[8mhidden") {
 		t.Fatalf("explorer = %q", got)
 	}
+}
+
+// A file name with a control character is drawn as text wherever it shows:
+// the title row, the file palette, the confirmation and the status line.
+func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
+	dir := t.TempDir()
+	name := "x\x1b[8mhidden\u009b.txt"
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte("text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	clean := func(what, screen string) {
+		t.Helper()
+		if strings.Contains(screen, "\x1b[8mhidden") || strings.Contains(screen, "\u009b") {
+			t.Errorf("%s: a control character of the name reached the screen: %q", what, screen)
+		}
+		if !strings.Contains(screen, "␛[8mhidden␦") {
+			t.Errorf("%s: no stand-in for the name: %q", what, screen)
+		}
+	}
+	open := func() *App {
+		a := mustNew(dir, p)
+		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+		return a
+	}
+
+	clean("title row", open().render())
+
+	a := open()
+	a.Pal.Show(a.Root, "")
+	clean("file palette", a.render())
+
+	a = open()
+	a.Confirm = &core.YesNo{Prompt: msg.S(name + " (y/n)")}
+	clean("confirmation", a.render())
+
+	a = open()
+	a.Msg = msg.S(name)
+	clean("status line", a.render())
 }

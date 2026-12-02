@@ -39,11 +39,9 @@ func VisibleRune(r rune) rune {
 	return r
 }
 
-// Visible is s with every rune passed through VisibleRune.
+// Visible is s with every rune passed through VisibleRune. A byte that is not
+// valid UTF-8 becomes U+FFFD, so no raw byte reaches the terminal.
 func Visible(s string) string {
-	if !strings.ContainsFunc(s, func(r rune) bool { return VisibleRune(r) != r }) {
-		return s
-	}
 	return strings.Map(VisibleRune, s)
 }
 

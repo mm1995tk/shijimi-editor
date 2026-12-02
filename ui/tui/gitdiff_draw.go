@@ -493,6 +493,8 @@ func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg strin
 			ch := g.Str()
 			if ch == "\t" {
 				ch = "    "
+			} else {
+				ch = core.Visible(ch) // the base comes from git: its control characters are drawn as text
 			}
 			cw := ansi.StringWidth(ch)
 			if cw == 0 && skip > 0 && used == 0 { // a combining mark of the rune left of the view
