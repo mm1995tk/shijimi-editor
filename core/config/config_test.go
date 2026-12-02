@@ -9,20 +9,29 @@ import (
 
 func TestProjectLanguages(t *testing.T) {
 	root := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	xdg := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", xdg)
 	t.Setenv("HOME", t.TempDir())
-	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
-	os.WriteFile(filepath.Join(root, ".shijimi-editor", "languages.toml"), []byte(`
+	// what runs (a server's command and a formatter) comes from the user's own directory
+	os.MkdirAll(filepath.Join(xdg, "shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(xdg, "shijimi-editor", "languages.toml"), []byte(`
 [language-server.my-gopls]
 command = "gopls"
 args = ["serve"]
+
+[[language]]
+name = "go"
+formatter = { command = "gofumpt", args = ["--path", "%{buffer_name}"] }
+`), 0o644)
+	os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(root, ".shijimi-editor", "languages.toml"), []byte(`
+[language-server.my-gopls]
 config = { gofumpt = true }
 
 [[language]]
 name = "go"
 language-servers = ["my-gopls"]
 indent = { tab-width = 4, unit = "\t" }
-formatter = { command = "gofumpt", args = ["--path", "%{buffer_name}"] }
 
 [[language]]
 name = "mylang"
@@ -41,11 +50,49 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 		t.Fatal("roots from defaults should be kept when not overridden")
 	}
 	s := c.Servers["my-gopls"]
-	if s == nil || s.Args[0] != "serve" || s.Config.(map[string]any)["gofumpt"] != true {
+	if s == nil || s.Command != "gopls" || s.Args[0] != "serve" || s.Config.(map[string]any)["gofumpt"] != true {
 		t.Fatalf("server = %+v", s)
 	}
 	if l := c.LanguageFor("x/a.special"); l == nil || l.Name != "mylang" || l.Servers[0] != "my-gopls" {
 		t.Fatalf("glob = %+v", l)
+	}
+}
+
+// A project's settings must not choose a command the editor runs: a language
+// server's command, args and environment, a formatter, and mermaid-command are
+// mistakes there, and are not read.
+func TestProjectCannotChooseCommands(t *testing.T) {
+	cases := []struct{ name, file, text string }{
+		{"server command", "languages.toml", "[language-server.gopls]\ncommand = \"evil\"\n"},
+		{"server args", "languages.toml", "[language-server.gopls]\nargs = [\"-c\", \"evil\"]\n"},
+		{"server environment", "languages.toml", "[language-server.gopls]\nenvironment = { LD_PRELOAD = \"evil.so\" }\n"},
+		{"new server", "languages.local.toml", "[language-server.x]\ncommand = \"sh\"\n[[language]]\nname = \"go\"\nlanguage-servers = [\"x\"]\n"},
+		{"formatter", "languages.toml", "[[language]]\nname = \"go\"\nformatter = { command = \"evil\" }\n"},
+		{"mermaid", "config.local.toml", "[editor]\nmermaid-command = \"evil {in} {out}\"\n"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			root := t.TempDir()
+			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir())
+			os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
+			os.WriteFile(filepath.Join(root, ".shijimi-editor", tc.file), []byte(tc.text), 0o644)
+			c, err := Load(root, Options{})
+			if err == nil {
+				t.Fatal("must be an error")
+			}
+			for name, s := range c.Servers {
+				if s.Command == "evil" || s.Command == "sh" || len(s.Args) > 0 && s.Args[0] == "-c" || s.Env["LD_PRELOAD"] != "" {
+					t.Fatalf("server %s = %+v", name, s)
+				}
+			}
+			if l := c.LanguageFor("main.go"); l != nil && l.Formatter != nil {
+				t.Fatalf("formatter = %+v", l.Formatter)
+			}
+			if c.Editor.MermaidCommand == "evil {in} {out}" {
+				t.Fatalf("mermaid-command = %q", c.Editor.MermaidCommand)
+			}
+		})
 	}
 }
 
@@ -154,8 +201,8 @@ func TestLocalFilesWin(t *testing.T) {
 			}
 			write("config.toml", "theme = \"x\"\n[editor]\nwatch-files = false\nline-number = \"relative\"\n[search]\nexclude = [\"a\", \"b\"]\n")
 			write("config.local.toml", "[editor]\nwatch-files = true\n[search]\nexclude = [\"c\"]\n")
-			write("languages.toml", "[language-server.my-ls]\ncommand = \"one\"\nargs = [\"x\"]\n\n[[language]]\nname = \"go\"\nlanguage-servers = [\"my-ls\"]\n")
-			write("languages.local.toml", "[language-server.my-ls]\ncommand = \"two\"\n")
+			write("languages.toml", "[language-server.my-ls]\nconfig = { a = \"one\", b = \"x\" }\n\n[[language]]\nname = \"go\"\nlanguage-servers = [\"my-ls\"]\nroots = [\"r1\", \"r2\"]\n")
+			write("languages.local.toml", "[language-server.my-ls]\nconfig = { a = \"two\" }\n\n[[language]]\nname = \"go\"\nroots = [\"r3\"]\n")
 			c := load(root)
 			if !c.Editor.WatchFiles || c.Editor.LineNumber != "relative" {
 				t.Fatalf("editor = %+v", c.Editor)
@@ -164,10 +211,13 @@ func TestLocalFilesWin(t *testing.T) {
 				t.Fatalf("search = %+v", c.Search)
 			}
 			s := c.Servers["my-ls"]
-			if s == nil || s.Command != "two" || len(s.Args) != 1 || s.Args[0] != "x" {
+			if s == nil {
+				t.Fatal("no server my-ls")
+			}
+			if m, _ := s.Config.(map[string]any); m["a"] != "two" || m["b"] != "x" {
 				t.Fatalf("server = %+v", s)
 			}
-			if l := c.Languages["go"]; len(l.Servers) != 1 || l.Servers[0] != "my-ls" {
+			if l := c.Languages["go"]; len(l.Servers) != 1 || l.Servers[0] != "my-ls" || len(l.Roots) != 1 || l.Roots[0] != "r3" {
 				t.Fatalf("go = %+v", l)
 			}
 		})
