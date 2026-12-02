@@ -14,7 +14,7 @@ import (
 // text and the caret.
 func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 	var out []string
-	label := core.PaletteLabel(tr(ov.Title), ov.Field.Prefix)
+	label := core.PaletteLabel(core.Visible(tr(ov.Title)), ov.Field.Prefix)
 	out = append(out, stPaletteBox.Render(core.Fit("", w)))
 	out = append(out, stPaletteBox.Render(label)+fitStyled(viewField(in, inputStyleOn(cPaletteBg)), w-ansi.StringWidth(label), stPalette))
 	for i, it := range ov.Items {

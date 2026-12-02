@@ -206,12 +206,12 @@ func drawChanges(l core.ChangesList, w, h int, focused, lit bool) []string {
 			if row.Closed {
 				mark = "▸ "
 			}
-			out = append(out, bgfg(bg, core.CurTheme.SubSel).Render(core.Fit(indent+mark+row.Name, w)))
+			out = append(out, bgfg(bg, core.CurTheme.SubSel).Render(core.Fit(indent+mark+core.Visible(row.Name), w)))
 			continue
 		}
 		letter, style := statusLetter(row.Status)
 		col := core.StyleColor(style)
-		name := row.Name
+		name := core.Visible(row.Name)
 		if row.Stale {
 			name += " ✎"
 		}
@@ -297,7 +297,7 @@ func diffHint(dv *core.DiffView) string {
 // drawDiffHeader draws the header row of a diff: the file name with what was
 // added and deleted, the review note and the hint, w cells wide.
 func drawDiffHeader(title screen.Title, hint string, w int, dim bool) string {
-	name := " " + title.Text
+	name := " " + core.Visible(title.Text)
 	stats := fmt.Sprintf("  +%d", title.Added)
 	dels := fmt.Sprintf(" -%d", title.Deleted)
 	tag := ""

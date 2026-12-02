@@ -10,6 +10,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // A control character in a file's text or in a file name is drawn as a visible
@@ -73,4 +74,27 @@ func TestControlCharsInNamesAreDrawnVisibly(t *testing.T) {
 	a = open()
 	a.Msg = msg.S(name)
 	clean("status line", a.render())
+
+	a = open()
+	a.Pal.Ask(msg.S(name+" (y/n)"), "", func(string) []core.Effect { return nil })
+	clean("question in the palette", a.render())
+}
+
+// A name with a control character is drawn as text in CHANGES and in the
+// header of the diff.
+func TestControlCharsInChangesAreDrawnVisibly(t *testing.T) {
+	a, _ := gitDiffApp(t)
+	name := "x\x1b[8mhidden.txt"
+	if err := os.WriteFile(filepath.Join(a.Root, name), []byte("n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a.ApplyChanges(core.LoadChanges(a.Gd.Gen, a.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	list := strings.Join(a.renderChanges(60, 10, false), "\n")
+	if strings.Contains(list, "\x1b[8mhidden") || !strings.Contains(list, "␛[8mhidden") {
+		t.Errorf("CHANGES = %q", list)
+	}
+	header := drawDiffHeader(screen.Title{Text: name}, "", 60, false)
+	if strings.Contains(header, "\x1b[8mhidden") || !strings.Contains(header, "␛[8mhidden") {
+		t.Errorf("diff header = %q", header)
+	}
 }
