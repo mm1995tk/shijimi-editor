@@ -21,7 +21,7 @@ func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 		out = append(out, renderItem(it, w, i == ov.Active))
 	}
 	if !ov.Hint.IsZero() {
-		out = append(out, stPaletteDim.Render(core.Fit(tr(ov.Hint), w)))
+		out = append(out, stPaletteDim.Render(core.Fit(core.Visible(tr(ov.Hint)), w)))
 	}
 	out = append(out, stPalette.Render(core.Fit("", w)))
 	return out
