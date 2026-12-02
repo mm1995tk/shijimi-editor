@@ -30,6 +30,10 @@ func TestAgentFilesStayInRoot(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
 		t.Fatal(err)
 	}
+	// a link to a file outside that does not exist yet
+	if err := os.Symlink(filepath.Join(outside, "made"), filepath.Join(root, "dangling")); err != nil {
+		t.Fatal(err)
+	}
 	a := newApp(root, "")
 
 	for _, p := range []string{"in.txt", filepath.Join(root, "in.txt"), "sub/../in.txt"} {
@@ -53,7 +57,7 @@ func TestAgentFilesStayInRoot(t *testing.T) {
 			t.Errorf("write %q: allowed", p)
 		}
 	}
-	for _, p := range []string{"link/new.txt", "../outside/new.txt", "link/deeper/new.txt"} {
+	for _, p := range []string{"link/new.txt", "../outside/new.txt", "link/deeper/new.txt", "dangling", "dangling/x"} {
 		if err := a.agentWrite(acp.WriteRequest{Path: p, Content: "x"}); err == nil {
 			t.Errorf("write %q: allowed", p)
 		}
@@ -61,7 +65,7 @@ func TestAgentFilesStayInRoot(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(outside, "secret")); string(b) != "secret\n" {
 		t.Errorf("the file outside changed: %q", b)
 	}
-	for _, p := range []string{"new.txt", "deeper"} {
+	for _, p := range []string{"new.txt", "deeper", "made"} {
 		if _, err := os.Stat(filepath.Join(outside, p)); err == nil {
 			t.Errorf("%s was made outside", p)
 		}

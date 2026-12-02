@@ -442,8 +442,7 @@ func (a *Core) agentPath(p string) string {
 }
 
 // agentPathInRoot is agentPath, refused unless the file is inside the open
-// folder once symbolic links are followed. A file that does not exist yet is
-// judged by the nearest folder above it that does.
+// folder once symbolic links are followed.
 func (a *Core) agentPathInRoot(p string) (string, error) {
 	p = a.agentPath(p)
 	outside := errors.New(a.text(msg.T("agent.outside", p)))
@@ -454,28 +453,40 @@ func (a *Core) agentPathInRoot(p string) (string, error) {
 	if err != nil {
 		return "", outside
 	}
-	real, rest := p, ""
-	for {
-		r, err := filepath.EvalSymlinks(real)
-		if err == nil {
-			real = filepath.Join(r, rest)
-			break
-		}
-		if !errors.Is(err, fs.ErrNotExist) {
-			return "", outside
-		}
-		parent := filepath.Dir(real)
-		if parent == real {
-			return "", outside
-		}
-		rest = filepath.Join(filepath.Base(real), rest)
-		real = parent
+	resolved, err := resolveLinks(p)
+	if err != nil {
+		return "", outside
 	}
-	rel, err := filepath.Rel(root, real)
+	rel, err := filepath.Rel(root, resolved)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
 		return "", outside
 	}
 	return p, nil
+}
+
+// resolveLinks is the absolute path p with its symbolic links followed. A file
+// that does not exist yet is put under the nearest folder above it that does.
+// A link whose target cannot be followed (one that points at nothing) is an
+// error, as writing to it would make its target.
+func resolveLinks(p string) (string, error) {
+	existing, rest := p, ""
+	for {
+		if _, err := os.Lstat(existing); err == nil {
+			r, err := filepath.EvalSymlinks(existing)
+			if err != nil {
+				return "", err
+			}
+			return filepath.Join(r, rest), nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return "", err
+		}
+		parent := filepath.Dir(existing)
+		if parent == existing {
+			return "", fs.ErrNotExist
+		}
+		rest = filepath.Join(filepath.Base(existing), rest)
+		existing = parent
+	}
 }
 
 // agentRead answers fs/read_text_file: an open file is read from its buffer,
