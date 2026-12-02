@@ -1,6 +1,9 @@
 package tui
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // guideColor is the color of an indent guide drawn on bg. On the editor
 // background it is the theme's guide color; on any other background (the
@@ -24,7 +27,7 @@ func guideColor(bg string) string {
 	b := hexRGB(bg)
 	var c [3]int
 	for i := range 3 {
-		c[i] = min(255, max(0, b[i]+int(t*float64(f[i]-b[i])+0.5)))
+		c[i] = min(255, max(0, b[i]+int(math.Round(t*float64(f[i]-b[i])))))
 	}
 	return fmt.Sprintf("#%02x%02x%02x", c[0], c[1], c[2])
 }
