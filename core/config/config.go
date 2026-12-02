@@ -149,7 +149,7 @@ func Load(root string, o Options) (*Config, error) {
 		panic(err)
 	}
 
-	// user marks the user's own directory, the only one [agent] and [keys] are read from.
+	// user marks the user's own directory, the only one the user-only settings are read from.
 	type configDir struct {
 		path string
 		user bool
@@ -337,9 +337,9 @@ func (c *Config) mergeAgentRaw(raw map[string]any) {
 	}
 }
 
-// user is whether raw is from the user's own directory: only that one may choose
-// a command (mermaid-command).
-func (c *Config) mergeEditorRaw(raw map[string]any, user bool) {
+// mayChooseCommands is whether raw may choose a command the editor runs
+// (mermaid-command): only the user's own directory may.
+func (c *Config) mergeEditorRaw(raw map[string]any, mayChooseCommands bool) {
 	if sr, ok := raw["search"].(map[string]any); ok {
 		if v, ok := sr["exclude"]; ok {
 			c.Search.Exclude = stringList(v)
@@ -369,7 +369,7 @@ func (c *Config) mergeEditorRaw(raw map[string]any, user bool) {
 	if v, ok := ed["theme"].(string); ok {
 		c.Editor.Theme = v
 	}
-	if v, ok := ed["mermaid-command"].(string); ok && user {
+	if v, ok := ed["mermaid-command"].(string); ok && mayChooseCommands {
 		c.Editor.MermaidCommand = v
 	}
 	if v, ok := ed["watch-files"].(bool); ok {
@@ -429,10 +429,10 @@ func mergeConfig(base, over any) any {
 	return out
 }
 
-// mergeLanguagesRaw applies a decoded languages.toml. user is whether it is the
-// built-in one or from the user's own directory: only those may choose what runs
-// (a server's command, args and environment, and a formatter).
-func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, user bool) {
+// mergeLanguagesRaw applies a decoded languages.toml. mayChooseCommands is
+// whether it may choose what runs (a server's command, args and environment, and
+// a formatter): the built-in one and the user's own directory may.
+func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseCommands bool) {
 	if source != "" {
 		c.Sources = append(c.Sources, source)
 	}
@@ -444,13 +444,13 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, user bool)
 				s = &Server{Name: name}
 				c.Servers[name] = s
 			}
-			if cmd, ok := m["command"].(string); ok && user {
+			if cmd, ok := m["command"].(string); ok && mayChooseCommands {
 				s.Command = cmd
 			}
-			if args, ok := m["args"]; ok && user {
+			if args, ok := m["args"]; ok && mayChooseCommands {
 				s.Args = strings_(args)
 			}
-			if env, ok := m["environment"].(map[string]any); ok && user {
+			if env, ok := m["environment"].(map[string]any); ok && mayChooseCommands {
 				s.Env = map[string]string{}
 				for k, v := range env {
 					if sv, ok := v.(string); ok {
@@ -507,7 +507,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, user bool)
 				}
 			}
 		}
-		if f, ok := m["formatter"].(map[string]any); ok && user {
+		if f, ok := m["formatter"].(map[string]any); ok && mayChooseCommands {
 			if cmd, _ := f["command"].(string); cmd != "" {
 				l.Formatter = &Formatter{Command: cmd, Args: strings_(f["args"])}
 			}

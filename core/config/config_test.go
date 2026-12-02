@@ -1,8 +1,12 @@
 package config
 
 import (
+	"errors"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"testing"
 	"time"
 )
@@ -60,37 +64,49 @@ language-servers = [{ name = "my-gopls", except-features = ["format"] }]
 
 // A project's settings must not choose a command the editor runs: a language
 // server's command, args and environment, a formatter, and mermaid-command are
-// mistakes there, and are not read.
+// mistakes there (config.err.useronly), and what is read is the same as without
+// the project's file.
 func TestProjectCannotChooseCommands(t *testing.T) {
-	cases := []struct{ name, file, text string }{
-		{"server command", "languages.toml", "[language-server.gopls]\ncommand = \"evil\"\n"},
-		{"server args", "languages.toml", "[language-server.gopls]\nargs = [\"-c\", \"evil\"]\n"},
-		{"server environment", "languages.toml", "[language-server.gopls]\nenvironment = { LD_PRELOAD = \"evil.so\" }\n"},
-		{"new server", "languages.local.toml", "[language-server.x]\ncommand = \"sh\"\n[[language]]\nname = \"go\"\nlanguage-servers = [\"x\"]\n"},
-		{"formatter", "languages.toml", "[[language]]\nname = \"go\"\nformatter = { command = \"evil\" }\n"},
-		{"mermaid", "config.local.toml", "[editor]\nmermaid-command = \"evil {in} {out}\"\n"},
+	cases := []struct{ name, file, text, key string }{
+		{"server command", "languages.toml", "[language-server.gopls]\ncommand = \"other\"\n", "language-server.gopls.command"},
+		{"server args", "languages.toml", "[language-server.gopls]\nargs = [\"other\"]\n", "language-server.gopls.args"},
+		{"server environment", "languages.toml", "[language-server.gopls]\nenvironment = { OTHER = \"1\" }\n", "language-server.gopls.environment"},
+		{"new server", "languages.local.toml", "[language-server.other]\ncommand = \"other\"\n", "language-server.other.command"},
+		{"formatter", "languages.toml", "[[language]]\nname = \"go\"\nformatter = { command = \"other\" }\n", "language[0].formatter"},
+		{"mermaid", "config.local.toml", "[editor]\nmermaid-command = \"other {in} {out}\"\n", "editor.mermaid-command"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
+			want := load(root)
 			os.MkdirAll(filepath.Join(root, ".shijimi-editor"), 0o755)
 			os.WriteFile(filepath.Join(root, ".shijimi-editor", tc.file), []byte(tc.text), 0o644)
 			c, err := Load(root, Options{})
-			if err == nil {
-				t.Fatal("must be an error")
+			var cerr *Error
+			if !errors.As(err, &cerr) || len(cerr.Problems) != 1 {
+				t.Fatalf("err = %v", err)
+			}
+			if p := cerr.Problems[0]; p.Key != tc.key || p.code != "config.err.useronly" {
+				t.Fatalf("problem = %+v", p)
+			}
+			if c.Editor.MermaidCommand != want.Editor.MermaidCommand {
+				t.Fatalf("mermaid-command = %q, want %q", c.Editor.MermaidCommand, want.Editor.MermaidCommand)
 			}
 			for name, s := range c.Servers {
-				if s.Command == "evil" || s.Command == "sh" || len(s.Args) > 0 && s.Args[0] == "-c" || s.Env["LD_PRELOAD"] != "" {
-					t.Fatalf("server %s = %+v", name, s)
+				w := want.Servers[name]
+				if w == nil {
+					w = &Server{Name: name}
+				}
+				if s.Command != w.Command || !slices.Equal(s.Args, w.Args) || !maps.Equal(s.Env, w.Env) {
+					t.Fatalf("server %s = %+v, want %+v", name, s, w)
 				}
 			}
-			if l := c.LanguageFor("main.go"); l != nil && l.Formatter != nil {
-				t.Fatalf("formatter = %+v", l.Formatter)
-			}
-			if c.Editor.MermaidCommand == "evil {in} {out}" {
-				t.Fatalf("mermaid-command = %q", c.Editor.MermaidCommand)
+			for name, l := range c.Languages {
+				if w := want.Languages[name]; !reflect.DeepEqual(l.Formatter, w.Formatter) {
+					t.Fatalf("formatter of %s = %+v, want %+v", name, l.Formatter, w.Formatter)
+				}
 			}
 		})
 	}
