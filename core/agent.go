@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -440,10 +441,50 @@ func (a *Core) agentPath(p string) string {
 	return filepath.Clean(p)
 }
 
+// agentPathInRoot is agentPath, refused unless the file is inside the open
+// folder once symbolic links are followed. A file that does not exist yet is
+// judged by the nearest folder above it that does.
+func (a *Core) agentPathInRoot(p string) (string, error) {
+	p = a.agentPath(p)
+	outside := errors.New(a.text(msg.T("agent.outside", p)))
+	if a.Root == "" {
+		return "", outside
+	}
+	root, err := filepath.EvalSymlinks(a.Root)
+	if err != nil {
+		return "", outside
+	}
+	real, rest := p, ""
+	for {
+		r, err := filepath.EvalSymlinks(real)
+		if err == nil {
+			real = filepath.Join(r, rest)
+			break
+		}
+		if !errors.Is(err, fs.ErrNotExist) {
+			return "", outside
+		}
+		parent := filepath.Dir(real)
+		if parent == real {
+			return "", outside
+		}
+		rest = filepath.Join(filepath.Base(real), rest)
+		real = parent
+	}
+	rel, err := filepath.Rel(root, real)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", outside
+	}
+	return p, nil
+}
+
 // agentRead answers fs/read_text_file: an open file is read from its buffer,
 // unsaved edits included.
 func (a *Core) agentRead(r acp.ReadRequest) (string, error) {
-	p := a.agentPath(r.Path)
+	p, err := a.agentPathInRoot(r.Path)
+	if err != nil {
+		return "", err
+	}
 	var text string
 	if t := a.tabFor(p); t != nil {
 		text = t.Buf.Text()
@@ -473,7 +514,10 @@ func (a *Core) agentRead(r acp.ReadRequest) (string, error) {
 // open buffer follows as for any outside change. A buffer with unsaved edits
 // is never overwritten.
 func (a *Core) agentWrite(r acp.WriteRequest) error {
-	p := a.agentPath(r.Path)
+	p, err := a.agentPathInRoot(r.Path)
+	if err != nil {
+		return err
+	}
 	if run := a.Ag.Run; run != nil && (run.kind == SgAIReview || run.kind == SgFailure) {
 		// These only read: a pull request or a log could carry instructions.
 		return errors.New(a.text(msg.T("agent.nowrite")))
