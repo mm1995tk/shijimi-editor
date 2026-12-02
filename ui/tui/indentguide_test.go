@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func guideRows(src string, on bool) []string {
@@ -110,5 +112,53 @@ func TestIndentGuidesOnDiffBase(t *testing.T) {
 	panes = a.BuildDiffPanes(tb, a.DiffFor(tb), a.dvGeom(a.layout()), o)
 	if got := panes[0].Lines[1].Guides; len(got) != 0 {
 		t.Errorf("guides while disabled: %v", got)
+	}
+}
+
+// A guide on a colored line (an added or a deleted line of a diff) stands out
+// from that line about as much as a guide on the editor background does (it
+// goes the same part of the way from the background to the text), instead of
+// keeping the guide color, which is nearly the green of an added line.
+func TestIndentGuideColorOnColoredLines(t *testing.T) {
+	dist := func(a, b string) int {
+		x, y := hexRGB(a), hexRGB(b)
+		d := 0
+		for i := range 3 {
+			d += max(x[i]-y[i], y[i]-x[i])
+		}
+		return d
+	}
+	if got := guideColor(cEditorBg); got != cIndentGuide {
+		t.Errorf("guide on the editor background = %s, want %s", got, cIndentGuide)
+	}
+	want := dist(cIndentGuide, cEditorBg)
+	for _, bg := range []string{cAddBg, cDelBg, cCurLine} {
+		if d := dist(guideColor(bg), bg); d < want*4/5 || d > want*6/5 {
+			t.Errorf("guide on %s = %s, %d from it, want about %d", bg, guideColor(bg), d, want)
+		}
+	}
+
+	// the added line of a diff draws its guide in that color
+	a, _ := gitDiffApp(t)
+	tb := a.CurText()
+	tb.Buf.Lines[3] = []rune("    x") // the added line, indented
+	dv := a.DiffFor(tb)
+	o := a.EditorOpts(tb, false)
+	o.IndentGuides = true
+	panes := a.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), o.PaneOpts)
+	p := panes[len(panes)-1]
+	var added screen.Line
+	for _, ln := range p.Lines {
+		if ln.No == 3 {
+			added = ln
+		}
+	}
+	if len(added.Guides) == 0 {
+		t.Fatalf("added line has no guides: %+v", added)
+	}
+	line := newLineDrawer(p, 60, o).draw(added)
+	rgb := hexRGB(guideColor(cAddBg))
+	if fg := fmt.Sprintf("38;2;%d;%d;%d;", rgb[0], rgb[1], rgb[2]); !strings.Contains(line, fg+"48;2;") || !strings.Contains(ansi.Strip(line), "│") {
+		t.Errorf("added line does not draw its guide in %s: %q", guideColor(cAddBg), line)
 	}
 }
