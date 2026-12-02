@@ -56,11 +56,19 @@ type prListMsg struct {
 // (core.fsmonitor) is not run.
 var gitSafeConfig = []string{"-c", "core.fsmonitor=false"}
 
+// gitCommand is how the editor starts git: every git goes through it, so
+// gitSafeConfig is added in one place.
+func gitCommand(args ...string) *exec.Cmd {
+	return exec.Command("git", append(append([]string{}, gitSafeConfig...), args...)...)
+}
+
 func run(dir string, stdin []byte, name string, args ...string) ([]byte, error) {
+	var cmd *exec.Cmd
 	if name == "git" {
-		args = append(append([]string{}, gitSafeConfig...), args...)
+		cmd = gitCommand(args...)
+	} else {
+		cmd = exec.Command(name, args...)
 	}
-	cmd := exec.Command(name, args...)
 	cmd.Dir = dir
 	if stdin != nil {
 		cmd.Stdin = bytes.NewReader(stdin)
