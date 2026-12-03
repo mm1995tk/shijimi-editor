@@ -272,7 +272,8 @@ func (a *Core) PointBubble(t *Tab) (start, end int, ok bool) {
 // border and a space on each side take 4.
 func pointTextW(w int) int { return max(1, w-4) }
 
-// pointLines wraps the bubble's text to w cells, at the line breaks of the
+// pointLines wraps the bubble's text to w cells, with its control characters
+// made visible (Visible), at the line breaks of the
 // text and where a line is full. A line breaks at a space when what moves to
 // the next line is a short word of English, and anywhere otherwise (Japanese
 // has no spaces between words), but not before a closing mark such as "、" or
@@ -281,7 +282,10 @@ func pointLines(text string, w int) [][]rune {
 	w = max(w, 1)
 	var out [][]rune
 	for l := range strings.SplitSeq(text, "\n") {
-		rs := []rune(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " "))
+		// The text comes from the agent, which may have it from a file or a pull
+		// request: no control character reaches the terminal (each line, after
+		// the split, so the line breaks stay breaks).
+		rs := []rune(Visible(strings.ReplaceAll(strings.TrimRight(l, "\r"), "\t", " ")))
 		for {
 			width, cut, space := 0, len(rs), -1
 			for i, r := range rs {

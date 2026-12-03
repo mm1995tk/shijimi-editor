@@ -77,3 +77,11 @@ func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 		t.Errorf("the bubble is not on the changed side (x=%d):\n%s", g.RightX, strings.Join(rows, "\n"))
 	}
 }
+
+func TestPointBubbleSendsNoControlSequence(t *testing.T) {
+	a := newTestApp(t, "a\nb\nc\n")
+	point(t, a, a.CurText().Buf.Path, "2", "hello \x1bP$qm\x1b\\ world")
+	if frame := a.render(); strings.Contains(frame, "\x1bP") {
+		t.Errorf("the DCS of the text reached the frame: %q", frame)
+	}
+}

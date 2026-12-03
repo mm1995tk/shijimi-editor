@@ -369,3 +369,15 @@ func TestPointThroughASymbolicLink(t *testing.T) {
 		t.Error("no bubble on the tab of the link")
 	}
 }
+
+func TestPointLinesShowControlCharacters(t *testing.T) {
+	text := "hello \x1bP$qm\x1b\\ world\nnext\x07"
+	for _, l := range pointLines(text, 80) {
+		if strings.ContainsFunc(string(l), func(r rune) bool { return r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f) }) {
+			t.Errorf("a control character is left in %q", string(l))
+		}
+	}
+	if got := pointLines(text, 80); len(got) != 2 || string(got[0]) != "hello ␛P$qm␛\\ world" {
+		t.Errorf("lines = %q", got)
+	}
+}
