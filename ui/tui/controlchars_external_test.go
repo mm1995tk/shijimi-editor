@@ -27,7 +27,7 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
 	cases := map[string][]string{
-		"hover":         drawHover(ov, nil),
+		"hover":         drawHover(withHint(core.NewHoverView(bad, 40, 10).Overlay(0), bad), nil),
 		"signature":     drawSignature(ov, 80),
 		"point bubble":  drawPointBubble(ov, 40),
 		"completion":    drawCompletion(screen.Overlay{Items: []screen.Item{item}}),
@@ -52,4 +52,9 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			t.Errorf("%s: no stand-in: %q", name, got)
 		}
 	}
+}
+
+func withHint(ov screen.Overlay, hint string) screen.Overlay {
+	ov.Hint = msg.S(hint)
+	return ov
 }

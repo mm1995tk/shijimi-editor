@@ -80,7 +80,7 @@ func drawHover(ov screen.Overlay, cols func(no int) (s0, s1 int)) []string {
 		}
 		for _, sp := range l.Spans {
 			for _, r := range sp.Text {
-				cells = append(cells, core.HoverCell{R: core.VisibleRune(r), St: sp.Style})
+				cells = append(cells, core.HoverCell{R: r, St: sp.Style})
 			}
 		}
 		s0, s1 := 0, 0
