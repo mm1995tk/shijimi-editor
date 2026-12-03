@@ -29,7 +29,7 @@ const pointFade = 3 * time.Second
 type Pointer struct {
 	Path       string  // the file, an absolute path
 	Start, End int     // the lines, 0-based, End included
-	Text       string  // the words of the bubble; "" = no bubble
+	Text       string  // the words of the bubble; "" = none (no bubble then, unless Bare)
 	Title      msg.Msg // the heading on the bubble's top border
 	Hint       msg.Msg // the keys on the bubble's bottom border
 	Lit        bool    // the lines are lit
