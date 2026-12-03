@@ -100,6 +100,9 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	if p.End >= n {
 		return msg.T("ctl.point.outside", p.End+1, rel, n), nil
 	}
+	if t := a.openTab(p.Path); t != nil {
+		p.Path = t.Path() // the tab open through a symbolic link, not a second one
+	}
 	a.pushJump()
 	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
 		a.Gd.Left = false // the changed side, where the lines are
@@ -109,9 +112,11 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	}
 	a.syncHeads() // a tab just opened gets its HEAD view now, which is what is shown
 	t := a.CurText()
-	if t == nil || t.Path() != p.Path {
+	if t == nil || !sameFile(t.Path(), p.Path) {
 		return msg.T("ctl.cantopen").Add(rel), nil // not text (an image, a video)
 	}
+	// A file open through a symbolic link keeps the name it was opened by.
+	p.Path = t.Path()
 	if t.Preview == PreviewFull {
 		t.Preview, t.scanned = PreviewSplit, false // the lines are not shown in the full preview
 	}
@@ -161,11 +166,25 @@ func (a *Core) lineCount(path string) (int, error) {
 // openTab is the text tab of the file at path, or nil when it is not open.
 func (a *Core) openTab(path string) *Tab {
 	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Path() == path {
+		if t.Kind == TabText && sameFile(t.Path(), path) {
 			return t
 		}
 	}
 	return nil
+}
+
+// sameFile reports whether the paths a and b name one file, also when one of
+// them goes through a symbolic link.
+func sameFile(a, b string) bool {
+	if a == b {
+		return true
+	}
+	sa, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	sb, err := os.Stat(b)
+	return err == nil && os.SameFile(sa, sb)
 }
 
 // scrollToPoint scrolls t so that lines start to end and a bubble of text

@@ -347,3 +347,25 @@ func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
 		t.Errorf("after j: %+v, want row 10 col 0", b.Cur)
 	}
 }
+
+func TestPointThroughASymbolicLink(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real.txt")
+	os.WriteFile(real, []byte(numbered(20)), 0o644)
+	link := filepath.Join(dir, "link.txt")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no symbolic links here")
+	}
+	a, _ := newTestCore(t, dir, link, 100, 30)
+	resized(a, 100, 30)
+	if r, _ := pointCall(a, real, "5", "x"); !r.OK {
+		t.Fatalf("point at the real path of a file open through a link: %+v", r)
+	}
+	tb := a.CurText()
+	if len(a.Tabs) != 1 || tb.Buf.Cur.Row != 4 {
+		t.Errorf("tabs=%d row=%d", len(a.Tabs), tb.Buf.Cur.Row)
+	}
+	if _, _, ok := a.PointBubble(tb); !ok {
+		t.Error("no bubble on the tab of the link")
+	}
+}
