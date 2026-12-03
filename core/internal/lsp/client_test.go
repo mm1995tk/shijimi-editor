@@ -7,6 +7,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
 )
 
 func TestHoverText(t *testing.T) {
@@ -176,5 +179,25 @@ func TestReadMessageChecksTheHeader(t *testing.T) {
 		if _, err := read(bad); err == nil {
 			t.Errorf("%.40q: read, want refused", bad)
 		}
+	}
+}
+
+// A server that breaks the framing is stopped, so that a waiting request
+// returns instead of waiting for its answer forever.
+func TestBrokenFramingStopsTheServer(t *testing.T) {
+	s := &config.Server{
+		Name:    "broken",
+		Command: "sh",
+		Args:    []string{"-c", `printf 'Content-Length: nope\r\n\r\n'; exec sleep 60`},
+	}
+	c, err := Start(s, t.TempDir(), make(chan Event, 16))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	err = c.Call(ctx, "textDocument/hover", nil, nil)
+	if err == nil || ctx.Err() != nil {
+		t.Fatalf("Call = %v, ctx = %v; want it to end because the server stopped", err, ctx.Err())
 	}
 }
