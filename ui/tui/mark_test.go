@@ -9,6 +9,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 // mark sends "shj mark add" to a as the control socket does and fails the
@@ -84,4 +85,19 @@ func TestPointBubbleUnderTheNoteRow(t *testing.T) {
 		}
 	}
 	t.Fatalf("line 10 not in view:\n%s", strings.Join(rows, "\n"))
+}
+
+// The ● of a thread of a pull request comes before the ◆ of a mark in the
+// cell left of the line number: clicking that cell opens the thread.
+func TestThreadMarkBeforeTheDiamond(t *testing.T) {
+	p := screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{Total: 10}, CurLine: -1}
+	ln := screen.Line{No: 2, Spans: []screen.Span{{Text: "x"}}, Marks: []screen.Mark{{Kind: screen.MarkNote, Style: screen.StyleMark}}}
+	o := core.EditorOpts{}
+	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "◆") {
+		t.Errorf("without a thread: %q", s)
+	}
+	o.GutterMark = func(int) string { return "#ff0000" }
+	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "●") {
+		t.Errorf("with a thread: %q", s)
+	}
 }
