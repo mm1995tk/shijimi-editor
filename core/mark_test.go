@@ -195,6 +195,29 @@ func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
 	}
 }
 
+// The end of a write that comes after the end of a later write does not take
+// the editor's marks back to the older list.
+func TestMarkWriteEndsOutOfOrder(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	ch := make(chan CtlResponse, 2)
+	run := func(effs []Effect) Event {
+		for _, e := range effs {
+			if r, ok := e.(Run); ok {
+				return r.Run()
+			}
+		}
+		t.Fatal("no write")
+		return nil
+	}
+	first := run(a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "x"}, Reply: ch}))
+	second := run(a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "5", Text: "y"}, Reply: ch}))
+	a.Update(second)
+	a.Update(first)
+	if n := len(a.markList().list); n != 2 {
+		t.Errorf("marks = %v", a.markList().list)
+	}
+}
+
 // The changes are written in the order they were made, whichever write runs
 // first.
 func TestMarkWritesKeepTheirOrder(t *testing.T) {

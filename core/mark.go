@@ -46,6 +46,7 @@ type markState struct {
 	root string     // the folder they belong to (Core.Root when they were read)
 	file string     // where they are kept; "" = nowhere (no state directory)
 	list []LineMark // sorted by path, then line
+	gen  int        // the write of the file (markOps.gen) the list is up to
 }
 
 // markOp is one change of the marks (a mark added, removed or moved), applied
@@ -59,15 +60,21 @@ type markOp func([]LineMark) []LineMark
 // file, in the order they were made. A write that succeeds takes all of a
 // file's changes, so a write that runs late finds none left and changes
 // nothing; a write that fails leaves them for the next one.
+//
+// gen counts the writes of each file, so that the end of a write that reaches
+// the editor after the end of a later one (the writes run off the main loop,
+// and their ends may come in any order) is known to be out of date.
 var markOps struct {
 	sync.Mutex
 	pending map[string][]markOp
+	gen     map[string]int
 }
 
 // MarksSaved is the end of a write of the marks file: the marks the file has
 // now (with the changes of other shjs), and Err when it failed.
 type MarksSaved struct {
 	File string
+	Gen  int // the write (markOps.gen)
 	List []LineMark
 	Err  error
 }
@@ -108,6 +115,9 @@ func readMarks(o config.Options, root string) *markState {
 		return s
 	}
 	s.file = file
+	markOps.Lock()
+	s.gen = markOps.gen[file] // the ends of the writes before this read are out of date
+	markOps.Unlock()
 	s.list = readMarksFile(file)
 	return s
 }
@@ -155,14 +165,18 @@ func marksPending(file string) bool {
 // the write. The answer is the marks the file has after it. The changes are
 // let go only when the file has them: when the write fails, they stay for the
 // next write (and the one when the editor ends, flushMarks).
-func writeMarks(file, root string) ([]LineMark, error) {
+func writeMarks(file, root string) (list []LineMark, gen int, err error) {
 	markOps.Lock()
 	defer markOps.Unlock()
-	list, err := writeMarksLocked(file, root, markOps.pending[file])
+	if markOps.gen == nil {
+		markOps.gen = map[string]int{}
+	}
+	markOps.gen[file]++
+	list, err = writeMarksLocked(file, root, markOps.pending[file])
 	if err == nil {
 		delete(markOps.pending, file)
 	}
-	return list, err
+	return list, markOps.gen[file], err
 }
 
 // writeMarksLocked is writeMarks with markOps held: it applies ops.
@@ -246,21 +260,26 @@ func (a *Core) changeMarks(op markOp) []Effect {
 	queueMarkOp(s.file, op)
 	file, root := s.file, s.root
 	return async(func() Event {
-		list, err := writeMarks(file, root)
-		return MarksSaved{File: file, List: list, Err: err}
+		list, gen, err := writeMarks(file, root)
+		return MarksSaved{File: file, Gen: gen, List: list, Err: err}
 	})
 }
 
 // marksSaved takes the marks the file has after a write, which has the changes
 // of other shjs too, unless changes of this one are still to be written (a
-// later write brings them); it reports a write that failed.
+// later write brings them) or a later write has ended already (its marks are
+// newer); it reports a write that failed.
 func (a *Core) marksSaved(m MarksSaved) {
 	if m.Err != nil {
 		a.Fail(msg.ErrOf(msg.T("mark.savefail", m.Err)))
 		return
 	}
 	s := a.markList()
-	if m.File != s.file || marksPending(s.file) || slices.Equal(m.List, s.list) {
+	if m.File != s.file || m.Gen <= s.gen {
+		return
+	}
+	s.gen = m.Gen
+	if marksPending(s.file) || slices.Equal(m.List, s.list) {
 		return
 	}
 	s.list = m.List
@@ -272,7 +291,7 @@ func (a *Core) marksSaved(m MarksSaved) {
 // run yet.
 func (a *Core) flushMarks() {
 	if s := a.marks; s != nil && s.file != "" && marksPending(s.file) {
-		_, _ = writeMarks(s.file, s.root) // the editor is ending: there is no status line to tell a failure on
+		_, _, _ = writeMarks(s.file, s.root) // the editor is ending: there is no status line to tell a failure on
 	}
 }
 
