@@ -757,6 +757,11 @@ func (a *Core) handleLSPReply(ev Event) (effs []Effect, ok bool) {
 		if t == nil || t != in.Tab || a.Mode != ModeInsert || len(in.Items) == 0 {
 			return nil, true
 		}
+		if b := t.Buf; b.Cur.Less(in.Start) || b.Cur.Row != in.Start.Row {
+			// The cursor left the word the request was made at (shj point moved it,
+			// for one): the popup would replace from there to the cursor.
+			return nil, true
+		}
 		a.Comp = &CompletionPopup{Tab: t, start: in.Start, All: in.Items}
 		a.Comp.filter()
 		if len(a.Comp.Items) == 0 {

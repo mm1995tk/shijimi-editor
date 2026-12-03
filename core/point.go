@@ -127,8 +127,7 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 		last := max(0, len(b.Lines)-1)
 		start, end := min(p.Start, last), min(p.End, last)
 		b.ClearExtra()
-		b.Anchor = nil
-		b.Cur = b.ClampPos(buffer.Pos{Row: start})
+		b.SetCursor(start, 0, false) // also ends the column kept for j/k and the undo step being typed
 		b.ScrollCol = 0
 		a.scrollToPoint(tab, start, end, p.Text)
 	}

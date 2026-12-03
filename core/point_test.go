@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
@@ -306,5 +308,42 @@ func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
 	}
 	if a.Cur().Buf.Cur.Row != 14 {
 		t.Errorf("cursor row = %d", a.Cur().Buf.Cur.Row)
+	}
+}
+
+func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(numbered(20)), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	tb := a.CurText()
+	tb.Buf.SetCursor(1, 4, false)
+	a.Mode = ModeInsert
+	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
+	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	a.Update(CompletionMsg{Tab: tb, Start: old, Items: []lsp.CompletionItem{{Label: "line"}}})
+	if a.Comp != nil {
+		t.Error("a reply for the old cursor opened the completion")
+	}
+}
+
+func TestPointPutsTheCursorAsSetCursorDoes(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(numbered(20)), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	a.Focus = FocusEditor
+	b := a.CurText().Buf
+	b.SetCursor(0, 5, false) // j/k keep column 5
+	if r, _ := pointCall(a, f, "10", ""); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	a.HandleKey(Key{Code: 'j', Text: "j"})
+	if b.Cur.Row != 10 || b.Cur.Col != 0 {
+		t.Errorf("after j: %+v, want row 10 col 0", b.Cur)
 	}
 }
