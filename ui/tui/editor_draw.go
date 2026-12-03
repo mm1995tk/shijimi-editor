@@ -329,11 +329,11 @@ func (ld lineDrawer) draw(pl screen.Line) string {
 }
 
 // drawNoteRow draws the note row of a mark (shj mark) w cells wide: the note
-// after a ◆ that stands where the line numbers end (gw is the width of the
-// gutter), in the mark's color on its background. The note comes from an
-// agent, so its control characters are made visible.
+// after a ◆ that stands where the text of the lines begins (gw is the width
+// of the gutter), in the mark's color on its background. The note comes from
+// an agent, so its control characters are made visible.
 func drawNoteRow(note string, gw, w int) string {
-	lead := strings.Repeat(" ", max(0, gw-2)) + "◆ "
+	lead := strings.Repeat(" ", gw) + "◆ "
 	return bgfg(cMarkBg, cMark).Render(core.Fit(lead+core.Visible(note), w))
 }
 

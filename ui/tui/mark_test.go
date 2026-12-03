@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
@@ -39,6 +41,11 @@ func TestMarkDrawsTheDiamondAndTheNoteRow(t *testing.T) {
 	}
 	if !strings.Contains(rows[at+1], "◆ List が遅いときの挙動を確認したい") || strings.Contains(rows[at+1], "line") {
 		t.Errorf("note row = %q", rows[at+1])
+	}
+	// the ◆ of the note row stands where the text of the lines begins
+	col := func(row, s string) int { return ansi.StringWidth(row[:strings.Index(row, s)]) }
+	if col(rows[at+1], "◆ List") != col(rows[at], "line 3") {
+		t.Errorf("note row is not under the text:\n%s\n%s", rows[at], rows[at+1])
 	}
 	if !strings.Contains(rows[at+2], "line 4") {
 		t.Errorf("row under the note = %q", rows[at+2])
