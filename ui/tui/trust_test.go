@@ -33,3 +33,21 @@ func TestTrustQuestionAndRestrictedStatus(t *testing.T) {
 		t.Fatalf("the status line does not say restricted mode:\n%s", frame)
 	}
 }
+
+// In a short pane the rows to pick stay on the screen.
+func TestTrustQuestionInAShortPane(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\n"), 0o644)
+	p := filepath.Join(dir, "a.txt")
+	os.WriteFile(p, []byte("a\n"), 0o644)
+	a := mustNew(dir, p)
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 9})
+	frame := a.render()
+	for _, s := range []string{"Trust parent folder", "Don't trust"} {
+		if !strings.Contains(frame, s) {
+			t.Fatalf("%q is not shown:\n%s", s, frame)
+		}
+	}
+}

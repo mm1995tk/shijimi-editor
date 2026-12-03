@@ -30,10 +30,16 @@ func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 // drawTrust draws the question whether to trust the folder as a box w cells
 // wide: the title, the lines that explain it (a dim one is a note), the
 // answers, and the hint.
-func drawTrust(ov screen.Overlay, w int) []string {
+func drawTrust(ov screen.Overlay, w, h int) []string {
 	text := func(s string) string { return core.Fit(" "+core.Visible(s), w) }
 	out := []string{stPaletteBox.Render(text(tr(ov.Title)))}
-	for _, l := range ov.Lines {
+	lines := ov.Lines
+	// the title, the rows to pick, the blank lines around them and the hint
+	// are kept; the lines that explain it go first when it does not fit
+	if room := h - len(ov.Items) - 4; len(lines) > room {
+		lines = lines[:max(0, room)]
+	}
+	for _, l := range lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
 			sb.WriteString(sp.Text)
@@ -44,7 +50,9 @@ func drawTrust(ov screen.Overlay, w int) []string {
 			out = append(out, stPalette.Render(text(sb.String())))
 		}
 	}
-	out = append(out, stPalette.Render(text("")))
+	if len(lines) > 0 {
+		out = append(out, stPalette.Render(text("")))
+	}
 	for i, it := range ov.Items {
 		if i == ov.Active {
 			out = append(out, stPaletteSel.Render(text(tr(it.Label))))
@@ -52,7 +60,13 @@ func drawTrust(ov screen.Overlay, w int) []string {
 			out = append(out, stPalette.Render(text(tr(it.Label))))
 		}
 	}
-	return append(out, stPalette.Render(text("")), stPaletteDim.Render(text(tr(ov.Hint))))
+	if len(out)+2 <= h {
+		out = append(out, stPalette.Render(text("")))
+	}
+	if len(out) < h {
+		out = append(out, stPaletteDim.Render(text(tr(ov.Hint))))
+	}
+	return out
 }
 
 func renderItem(it screen.Item, w int, selected bool) string {

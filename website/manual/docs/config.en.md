@@ -40,7 +40,7 @@ Each file is laid over what was read before it, in the same way for a `.local` f
 
 ## Trusting a folder
 
-Some of what a folder holds is used just by opening it: the project's settings in `.shijimi-editor/`, and the commands that the repository's own `.git/config` names for the git the editor runs by itself (filters, and drivers of diffs such as `textconv`). Whoever made the folder wrote them, not necessarily you. So, like Workspace Trust of VS Code, a folder that has any of them asks whether you trust it when it opens.
+Some of what a folder holds is used just by opening it: the project's settings in `.shijimi-editor/`, and the commands that the repository's own `.git/config` names for the git the editor runs by itself (filters, drivers of diffs such as `textconv`, and hooks). Whoever made the folder wrote them, not necessarily you. So, like Workspace Trust of VS Code, a folder that has any of them asks whether you trust it when it opens.
 
 - **Trust**: the folder opens as usual. Trusting a folder trusts the folders under it too.
 - **Trust parent folder**: trusts the folder above it, so every project in it (for example `~/src`) opens without asking.
@@ -49,7 +49,7 @@ Some of what a folder holds is used just by opening it: the project's settings i
 In Restricted Mode, the status line says `Restricted Mode`, and:
 
 - the project's `.shijimi-editor/` is not read (also by `:config-reload`);
-- the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config;
+- the git the editor runs (the file list, the status, diff mode) uses none of the commands of the repository's config, and runs none of its hooks;
 - git that changes the repository or talks to a remote (checkout, switch, stash, pull, `gh pr checkout`, and so on) does not run.
 
 Editing, saving, searching and the terminal work as usual. What your own git config (`~/.gitconfig`) names is not a reason to ask. A folder with nothing to restrict opens without asking, and single-file mode (`shj main.go`) opens an untrusted folder in Restricted Mode without asking.

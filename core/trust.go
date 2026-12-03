@@ -100,6 +100,10 @@ func trustFolder(o config.Options, dir string) error {
 		return errors.New("no home directory")
 	}
 	dir = canonical(dir)
+	if strings.ContainsAny(dir, "\r\n") {
+		// one line is one folder: such a path cannot be written as one
+		return errors.New("the folder's path has a line break")
+	}
 	list := trustedFolders(o)
 	if slices.Contains(list, dir) {
 		return nil
@@ -135,14 +139,17 @@ func hasProjectConfig(root string) bool {
 
 // riskyGitKey matches the keys of a git config that name a command which the
 // git the editor runs by itself would run: the filters (status, diff, the
-// list of files) and the drivers of diffs (diff, show, log).
-var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external)$`)
+// list of files), the drivers of diffs (diff, show, log), the folder of the
+// hooks (status runs post-index-change) and the program that checks
+// signatures (log, show). The file system monitor is off for every git the
+// editor runs (gitSafeConfig).
+var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external|core\.hookspath|gpg\.program|gpg\.[^.]+\.program)$`)
 
 // repoGitCommands lists the filters of the repository's own config (the
 // local and worktree scopes, with what they include) that name a command, and
-// whether it has a driver of diffs that names one. The config is read with
-// `git config`, which runs none of them.
-func repoGitCommands(root string) (filters []string, diff bool) {
+// whether it names any other command the git the editor runs would run
+// (other). The config is read with `git config`, which runs none of them.
+func repoGitCommands(root string) (filters []string, other bool) {
 	cmd := gitCommand("config", "--list", "--show-scope", "--includes", "-z")
 	cmd.Dir = root
 	out, err := cmd.Output()
@@ -168,10 +175,28 @@ func repoGitCommands(root string) (filters []string, diff bool) {
 				filters = append(filters, name)
 			}
 		} else {
-			diff = true
+			other = true
 		}
 	}
-	return filters, diff
+	return filters, other || hasIndexHook(root)
+}
+
+// hasIndexHook reports whether the repository's own folder of hooks has
+// post-index-change, the hook that git status can run. A folder of hooks that
+// the repository's config names counts as other above.
+func hasIndexHook(root string) bool {
+	cmd := gitCommand("rev-parse", "--git-dir")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return false
+	}
+	dir := strings.TrimSpace(string(out))
+	if !filepath.IsAbs(dir) {
+		dir = filepath.Join(root, dir)
+	}
+	_, err = os.Stat(filepath.Join(dir, "hooks", "post-index-change"))
+	return err == nil
 }
 
 // needsTrust reports whether root has anything restricted mode leaves out, so
@@ -180,13 +205,13 @@ func needsTrust(root string) bool {
 	if hasProjectConfig(root) {
 		return true
 	}
-	filters, diff := repoGitCommands(root)
-	return len(filters) > 0 || diff
+	filters, other := repoGitCommands(root)
+	return len(filters) > 0 || other
 }
 
 // restriction is how the git of a folder in restricted mode runs: the filters
-// of the repository are turned off (env), and the drivers of diffs are not
-// used. Git that changes the repository or talks to a remote is not run.
+// of the repository, the hooks and the checking of signatures are turned off
+// (env), and the drivers of diffs are not used. Git that changes the repository or talks to a remote is not run.
 type restriction struct {
 	root string
 	env  []string
@@ -215,8 +240,11 @@ func restrict(root string, on bool) {
 		}
 		kv = append(kv, [2]string{"filter." + f + ".required", "false"})
 	}
-	// a submodule has a config of its own: do not look into it
-	kv = append(kv, [2]string{"diff.ignoreSubmodules", "all"}, [2]string{"status.submoduleSummary", "false"})
+	kv = append(kv,
+		[2]string{"core.hooksPath", os.DevNull},
+		[2]string{"log.showSignature", "false"},
+		// a submodule has a config of its own: do not look into it
+		[2]string{"diff.ignoreSubmodules", "all"}, [2]string{"status.submoduleSummary", "false"})
 	env := []string{fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(kv))}
 	for i, p := range kv {
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, p[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, p[1]))
@@ -316,16 +344,29 @@ func (a *Core) answerTrust(choice int) []Effect {
 	if choice == trustParent {
 		dir = filepath.Dir(a.Root)
 	}
+	var failed error
 	if err := trustFolder(a.build().Config, dir); err != nil {
 		// still trusted while this editor runs
-		a.Fail(msg.Err("trust.err.save", err))
+		failed = msg.Err("trust.err.save", err)
 	}
 	a.Restricted = false
 	restrict(a.Root, false)
+	a.Msg, a.MsgErr = msg.Msg{}, false
 	effects := a.ExecCommand("config-reload")
+	// the mistake in the project's settings, if any, stays on the status line
+	reloadMsg, reloadErr := a.Msg, a.MsgErr
+	// the search starts with the project's include and exclude (nothing has
+	// been typed into it: every key went to the question)
+	a.Search.In[FInclude].SetValue(strings.Join(a.Cfg.Search.Include, ","))
+	a.Search.In[FExclude].SetValue(strings.Join(a.Cfg.Search.Exclude, ","))
 	effects = append(effects, a.ExecCommand("lsp-restart")...)
 	a.Explorer.loadGitStatus()
-	if a.Msg.IsZero() || !a.MsgErr {
+	switch {
+	case failed != nil:
+		a.Fail(failed)
+	case reloadErr:
+		a.Msg, a.MsgErr = reloadMsg, true
+	default:
 		a.Info("trust.trusted", dir)
 	}
 	return effects

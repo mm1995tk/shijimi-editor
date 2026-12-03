@@ -240,7 +240,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if a.TrustAsk != nil {
 		tw := min(72, a.w)
-		box := drawTrust(a.TrustOverlay(), tw)
+		box := drawTrust(a.TrustOverlay(), tw, len(rows))
 		rows = core.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 

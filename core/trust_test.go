@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 )
@@ -261,5 +262,103 @@ func TestTrustOverlay(t *testing.T) {
 	}
 	if !strings.Contains(a.text(ov.Items[trustParent].Label), filepath.Dir(dir)) {
 		t.Fatalf("parent = %q", a.text(ov.Items[trustParent].Label))
+	}
+}
+
+// The hooks of the repository do not run in restricted mode either, and a
+// hook that git status can run is a reason to ask.
+func TestRestrictedGitRunsNoHook(t *testing.T) {
+	untrusted(t)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	for _, c := range []struct {
+		name  string
+		setup func(root, script string) [][]string
+	}{
+		{"hook", func(root, script string) [][]string {
+			os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)
+			os.Link(script, filepath.Join(root, ".git", "hooks", "post-index-change"))
+			return nil
+		}},
+		{"hooksPath", func(root, script string) [][]string {
+			os.MkdirAll(filepath.Join(root, "h"), 0o755)
+			os.Link(script, filepath.Join(root, "h", "post-index-change"))
+			return [][]string{{"config", "core.hooksPath", "h"}}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			marker := filepath.Join(t.TempDir(), "ran")
+			script := filepath.Join(t.TempDir(), "s")
+			os.WriteFile(script, []byte("#!/bin/sh\ntouch "+marker+"\n"), 0o755)
+			git := func(a ...string) {
+				t.Helper()
+				cmd := exec.Command("git", a...)
+				cmd.Dir = root
+				if out, err := cmd.CombinedOutput(); err != nil {
+					t.Fatalf("git %v: %v %s", a, err, out)
+				}
+			}
+			git("init", "-q")
+			git("config", "user.email", "t@example.com")
+			git("config", "user.name", "t")
+			os.WriteFile(filepath.Join(root, "a.txt"), []byte("a\n"), 0o644)
+			git("add", ".")
+			git("commit", "-qm", "init", "--no-verify")
+			for _, a := range c.setup(root, script) {
+				git(a...)
+			}
+			if !needsTrust(root) {
+				t.Fatal("needs no trust")
+			}
+			restrict(root, true)
+			defer restrict(root, false)
+			// a newer modification time makes status refresh the index
+			later := time.Now().Add(time.Hour)
+			os.Chtimes(filepath.Join(root, "a.txt"), later, later)
+			if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(marker); err == nil {
+				t.Fatal("the repository's command ran")
+			}
+		})
+	}
+}
+
+// A path that the list cannot hold as one line is not written.
+func TestTrustRefusesALineBreak(t *testing.T) {
+	untrusted(t)
+	o := config.Options{}
+	dir := filepath.Join(t.TempDir(), "p\n"+t.TempDir())
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Skip(err)
+	}
+	if err := trustFolder(o, dir); err == nil {
+		t.Fatal("a path with a line break was written")
+	}
+	if len(trustedFolders(o)) != 0 {
+		t.Fatal("something was trusted")
+	}
+}
+
+// Trusting a folder whose settings have a mistake keeps the mistake on the
+// status line; good settings set the search's include and exclude.
+func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[search]\nexclude = [\"vendor/**\"]\n"), 0o644)
+	a := newApp(dir, "")
+	keys(a, "enter")
+	if got := a.Search.In[FExclude].Value(); got != "vendor/**" {
+		t.Fatalf("exclude = %q", got)
+	}
+	bad := projectWithConfig(t)
+	os.WriteFile(filepath.Join(bad, ".shijimi-editor", "config.toml"), []byte("[editor\n"), 0o644)
+	b := newApp(bad, "")
+	keys(b, "enter")
+	if !b.MsgErr || !strings.Contains(b.text(b.Msg), "config.toml") {
+		t.Fatalf("msg = %q, err = %v", b.text(b.Msg), b.MsgErr)
 	}
 }
