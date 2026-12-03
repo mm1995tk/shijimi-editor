@@ -113,3 +113,15 @@ func TestHoverViewSelText(t *testing.T) {
 		t.Fatal("reversed selection gave nothing")
 	}
 }
+
+func TestHoverMouseSelectBlankSpaceKeepsClipboard(t *testing.T) {
+	a := newTestApp(t, "hello world\nsecond\n")
+	bx, by := openPointerHover(t, a, "alpha beta gamma\nx\n")
+	a.Clipboard = "keep"
+	hoverMouse(a, core.MousePress, bx+2+5, by+2) // right of the short line "x"
+	hoverMouse(a, core.MouseMotion, bx+2+9, by+2)
+	hoverMouse(a, core.MouseRelease, bx+2+9, by+2)
+	if a.Clipboard != "keep" || !a.Hovering() {
+		t.Fatalf("clipboard = %q hovering=%v", a.Clipboard, a.Hovering())
+	}
+}

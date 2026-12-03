@@ -495,8 +495,7 @@ func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
 		a.hsel.on = a.hsel.a != a.hsel.b
 		if msg.Action == core.MouseRelease {
 			a.hsel.dragging = false
-			if a.hsel.on {
-				s := v.SelText(a.hsel.a, a.hsel.b)
+			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
 				a.CopyText(s)
 				a.Info("app.hoverselcopied", utf8.RuneCountInString(s))
 			}
