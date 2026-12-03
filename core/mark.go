@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
@@ -42,22 +43,33 @@ type LineMark struct {
 
 // markState is the marks of the folder the editor has open.
 type markState struct {
-	root    string     // the folder they belong to (Core.Root when they were read)
-	file    string     // where they are kept; "" = nowhere (no state directory)
-	list    []LineMark // sorted by path, then line
-	changed bool       // changed since they were read; flushMarks writes them when the editor ends
+	root string     // the folder they belong to (Core.Root when they were read)
+	file string     // where they are kept; "" = nowhere (no state directory)
+	list []LineMark // sorted by path, then line
 }
 
-// markSeq numbers the writes of the marks file, so that a write that was
-// started before another and ends after it does not undo it.
-var markSeq struct {
+// markOp is one change of the marks (a mark added, removed or moved), applied
+// to a list of marks: the editor's own, and the one in the marks file when it
+// is written. Another shj may have the same folder open and have changed the
+// file since this one read it; applying the change, not writing this one's
+// whole list, keeps the other's changes.
+type markOp func([]LineMark) []LineMark
+
+// markOps is the changes of the marks not written to their files yet, by
+// file, in the order they were made. A write takes all of a file's changes,
+// so a write that runs late finds none left and changes nothing.
+var markOps struct {
 	sync.Mutex
-	n    int            // the number of the last write asked for
-	last map[string]int // the number of the last write done, by file
+	pending map[string][]markOp
 }
 
-// MarksSaved is the end of a write of the marks file; Err is why it failed.
-type MarksSaved struct{ Err error }
+// MarksSaved is the end of a write of the marks file: the marks the file has
+// now (with the changes of other shjs), and Err when it failed.
+type MarksSaved struct {
+	File string
+	List []LineMark
+	Err  error
+}
 
 func (MarksSaved) isEvent() {}
 
@@ -87,8 +99,7 @@ type markJSON struct {
 	Note string `json:"note"`
 }
 
-// readMarks reads the marks kept for the folder root. A missing or broken
-// file is no marks.
+// readMarks reads the marks kept for the folder root.
 func readMarks(o config.Options, root string) *markState {
 	s := &markState{root: root}
 	file, ok := marksFile(o, root)
@@ -96,50 +107,95 @@ func readMarks(o config.Options, root string) *markState {
 		return s
 	}
 	s.file = file
-	data, err := os.ReadFile(file)
-	if err != nil {
-		return s
-	}
-	var in marksJSON
-	if json.Unmarshal(data, &in) != nil {
-		return s
-	}
-	for _, m := range in.Marks {
-		if filepath.IsAbs(m.Path) && m.Line >= 1 {
-			s.list = append(s.list, LineMark{Path: filepath.Clean(m.Path), Line: m.Line - 1, Text: m.Text, Note: m.Note})
-		}
-	}
-	sortMarks(s.list)
+	s.list = readMarksFile(file)
 	return s
 }
 
-// writeMarks writes the marks file: data, or no file when there are no marks
-// (empty). seq is the number of this write; an older one than the last
-// written is dropped.
-func writeMarks(file string, seq int, data []byte, empty bool) error {
-	markSeq.Lock()
-	defer markSeq.Unlock()
-	if markSeq.last == nil {
-		markSeq.last = map[string]int{}
-	}
-	if seq <= markSeq.last[file] {
+// readMarksFile is the marks in file. A missing or broken file is no marks.
+func readMarksFile(file string) []LineMark {
+	data, err := os.ReadFile(file)
+	if err != nil {
 		return nil
 	}
-	markSeq.last[file] = seq
-	if empty {
-		if err := os.Remove(file); err != nil && !os.IsNotExist(err) {
-			return err
+	var in marksJSON
+	if json.Unmarshal(data, &in) != nil {
+		return nil
+	}
+	var list []LineMark
+	for _, m := range in.Marks {
+		if filepath.IsAbs(m.Path) && m.Line >= 1 {
+			list = append(list, LineMark{Path: filepath.Clean(m.Path), Line: m.Line - 1, Text: m.Text, Note: m.Note})
 		}
-		return nil
 	}
+	sortMarks(list)
+	return list
+}
+
+// queueMarkOp keeps op for the next write of file.
+func queueMarkOp(file string, op markOp) {
+	markOps.Lock()
+	defer markOps.Unlock()
+	if markOps.pending == nil {
+		markOps.pending = map[string][]markOp{}
+	}
+	markOps.pending[file] = append(markOps.pending[file], op)
+}
+
+// marksPending reports whether file has changes not written yet.
+func marksPending(file string) bool {
+	markOps.Lock()
+	defer markOps.Unlock()
+	return len(markOps.pending[file]) > 0
+}
+
+// writeMarks applies the changes kept for file (queueMarkOp) to the marks the
+// file has now, and writes them (no file when no marks are left). The file is
+// locked meanwhile, so that another shj does not write between the read and
+// the write. The answer is the marks the file has after it.
+func writeMarks(file, root string) ([]LineMark, error) {
+	markOps.Lock()
+	defer markOps.Unlock()
+	ops := markOps.pending[file]
+	delete(markOps.pending, file)
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
-		return err
+		return nil, err
+	}
+	lock, err := os.OpenFile(file+".lock", os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return nil, err
+	}
+	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	list := readMarksFile(file)
+	if len(ops) == 0 {
+		return list, nil
+	}
+	for _, op := range ops {
+		list = op(list)
+	}
+	sortMarks(list)
+	if len(list) == 0 {
+		if err := os.Remove(file); err != nil && !os.IsNotExist(err) {
+			return list, err
+		}
+		return list, nil
+	}
+	out := marksJSON{Folder: root, Marks: []markJSON{}}
+	for _, m := range list {
+		out.Marks = append(out.Marks, markJSON{Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
+	}
+	data, err := json.MarshalIndent(out, "", "  ")
+	if err != nil {
+		return list, err
 	}
 	tmp := file + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return err
+		return list, err
 	}
-	return os.Rename(tmp, file)
+	return list, os.Rename(tmp, file)
 }
 
 func sortMarks(list []LineMark) {
@@ -166,61 +222,47 @@ func (a *Core) markList() *markState {
 	return a.marks
 }
 
-// marksChanged is what follows a change of the marks: the views built with
-// the old ones are out of date, and the file is written again (off the main
+// changeMarks applies op to the marks: the views built with the old ones are
+// out of date, and the change is written to the marks file (off the main
 // loop).
-func (a *Core) marksChanged() []Effect {
+func (a *Core) changeMarks(op markOp) []Effect {
 	a.markGen++
 	s := a.markList()
+	s.list = op(s.list)
 	sortMarks(s.list)
-	s.changed = true
-	write := s.writer()
-	if write == nil {
-		return nil
-	}
-	return async(func() Event { return MarksSaved{write()} })
-}
-
-// writer is the write of the marks file with the marks as they are now, to
-// run later (off the main loop, or at the end); nil when they are kept
-// nowhere. A write made after it (a newer one) runs first or drops it.
-func (s *markState) writer() func() error {
 	if s.file == "" {
 		return nil
 	}
-	out := marksJSON{Folder: s.root, Marks: []markJSON{}}
-	for _, m := range s.list {
-		out.Marks = append(out.Marks, markJSON{Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
-	}
-	data, err := json.MarshalIndent(out, "", "  ")
-	if err != nil {
-		return nil
-	}
-	file, empty := s.file, len(s.list) == 0
-	markSeq.Lock()
-	markSeq.n++
-	seq := markSeq.n
-	markSeq.Unlock()
-	return func() error { return writeMarks(file, seq, data, empty) }
+	queueMarkOp(s.file, op)
+	file, root := s.file, s.root
+	return async(func() Event {
+		list, err := writeMarks(file, root)
+		return MarksSaved{File: file, List: list, Err: err}
+	})
 }
 
-// flushMarks writes the marks file now when the marks changed, for the end
-// of the editor: a write asked for by a save just before (:wq) may not have
-// run yet, and one that has run is written again with the same marks.
-func (a *Core) flushMarks() {
-	s := a.marks
-	if s == nil || !s.changed {
-		return
-	}
-	if write := s.writer(); write != nil {
-		_ = write() // the editor is ending: there is no status line to tell a failure on
-	}
-}
-
-// marksSaved reports a write of the marks file that failed.
+// marksSaved takes the marks the file has after a write, which has the changes
+// of other shjs too, unless changes of this one are still to be written (a
+// later write brings them); it reports a write that failed.
 func (a *Core) marksSaved(m MarksSaved) {
 	if m.Err != nil {
 		a.Fail(msg.ErrOf(msg.T("mark.savefail", m.Err)))
+		return
+	}
+	s := a.markList()
+	if m.File != s.file || marksPending(s.file) || slices.Equal(m.List, s.list) {
+		return
+	}
+	s.list = m.List
+	a.markGen++
+}
+
+// flushMarks writes the changes of the marks not written yet, now: the editor
+// is ending, and a write asked for by a save just before (:wq) may not have
+// run yet.
+func (a *Core) flushMarks() {
+	if s := a.marks; s != nil && s.file != "" && marksPending(s.file) {
+		_, _ = writeMarks(s.file, s.root) // the editor is ending: there is no status line to tell a failure on
 	}
 }
 
@@ -326,20 +368,44 @@ func (a *Core) settleMarks(t *Tab) []Effect {
 	if t == nil || t.Kind != TabText {
 		return nil
 	}
-	moved := false
-	s := a.markList()
-	for i, m := range s.list {
+	moved := map[LineMark]LineMark{} // the mark as it was -> where it is now
+	for _, m := range a.markList().list {
 		if m.Path != t.Buf.Path {
 			continue
 		}
 		if l := placeMark(m, t.Buf.Lines); l != m.Line && l < len(t.Buf.Lines) && string(t.Buf.Lines[l]) == m.Text {
-			s.list[i].Line, moved = l, true
+			n := m
+			n.Line = l
+			moved[m] = n
 		}
 	}
-	if !moved {
+	if len(moved) == 0 {
 		return nil
 	}
-	return a.marksChanged()
+	return a.changeMarks(func(list []LineMark) []LineMark {
+		out := slices.Clone(list)
+		for i, m := range out {
+			if n, ok := moved[m]; ok {
+				out[i] = n
+			}
+		}
+		return out
+	})
+}
+
+// removeOp is the change that removes the marks gone (as they were).
+func removeOp(gone []LineMark) markOp {
+	return func(list []LineMark) []LineMark {
+		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool { return slices.Contains(gone, m) })
+	}
+}
+
+// clearOp is the change that removes the marks of the file at path, or all of
+// them when path is "".
+func clearOp(path string) markOp {
+	return func(list []LineMark) []LineMark {
+		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool { return path == "" || m.Path == path })
+	}
 }
 
 // markAtCursor is the note of the mark on the cursor's line of the current
@@ -437,17 +503,18 @@ func (a *Core) removeMarkAtCursor() []Effect {
 		a.Info("mark.noneline")
 		return nil
 	}
-	s := a.markList()
-	n := len(s.list)
-	s.list = slices.DeleteFunc(s.list, func(m LineMark) bool {
-		return m.Path == t.Buf.Path && placeMark(m, t.Buf.Lines) == t.Buf.Cur.Row
-	})
-	if len(s.list) == n {
+	var gone []LineMark
+	for _, m := range a.markList().list {
+		if m.Path == t.Buf.Path && placeMark(m, t.Buf.Lines) == t.Buf.Cur.Row {
+			gone = append(gone, m)
+		}
+	}
+	if len(gone) == 0 {
 		a.Info("mark.noneline")
 		return nil
 	}
 	a.Info("mark.removed")
-	return a.marksChanged()
+	return a.changeMarks(removeOp(gone))
 }
 
 // removeFileMarks removes the marks of the file of the current tab (Space k D).
@@ -457,22 +524,13 @@ func (a *Core) removeFileMarks() []Effect {
 		a.Info("mark.nonefile")
 		return nil
 	}
-	n := a.clearMarks(t.Buf.Path)
+	n := a.MarkCount(t.Buf.Path)
 	if n == 0 {
 		a.Info("mark.nonefile")
 		return nil
 	}
 	a.Info("mark.cleared", n)
-	return a.marksChanged()
-}
-
-// clearMarks removes the marks of the file at path, or all of them when path
-// is "". The answer is how many were removed; the caller saves them.
-func (a *Core) clearMarks(path string) int {
-	s := a.markList()
-	n := len(s.list)
-	s.list = slices.DeleteFunc(s.list, func(m LineMark) bool { return path == "" || m.Path == path })
-	return n - len(s.list)
+	return a.changeMarks(clearOp(t.Buf.Path))
 }
 
 // markPicker lists the marks (Space k l); picking one moves to it.
@@ -515,11 +573,14 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 				path = t.Path() // the name the marks were put by when it is open through a symbolic link
 			}
 		}
-		n := a.clearMarks(path)
+		n := len(a.markList().list)
+		if path != "" {
+			n = a.MarkCount(path)
+		}
 		if n == 0 {
 			return CtlResponse{OK: true}, nil
 		}
-		return CtlResponse{OK: true, Message: msg.T("mark.cleared", n)}, a.marksChanged()
+		return CtlResponse{OK: true, Message: msg.T("mark.cleared", n)}, a.changeMarks(clearOp(path))
 	}
 	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op)}, nil
 }
@@ -548,13 +609,15 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err))}, nil
 	}
 	mk := LineMark{Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
-	s := a.markList()
-	if i := slices.IndexFunc(s.list, func(o LineMark) bool { return o.Path == mk.Path && placeMark(o, lines) == mk.Line }); i >= 0 {
-		s.list[i] = mk
-	} else {
-		s.list = append(s.list, mk)
+	var old []LineMark // the marks on the line, whose note the new one takes
+	for _, o := range a.markList().list {
+		if o.Path == mk.Path && placeMark(o, lines) == mk.Line {
+			old = append(old, o)
+		}
 	}
-	return CtlResponse{OK: true}, a.marksChanged()
+	return CtlResponse{OK: true}, a.changeMarks(func(list []LineMark) []LineMark {
+		return append(removeOp(append(old, mk))(list), mk)
+	})
 }
 
 // ---- the note rows of the plain editor ----

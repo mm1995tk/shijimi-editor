@@ -127,17 +127,41 @@ func TestMarksAreKeptForTheFolder(t *testing.T) {
 	}
 }
 
-// An older write that ends after a newer one does not undo it.
+// Two shjs of one folder keep each other's marks: a write applies this one's
+// changes to what the file has now, and takes the other's marks in.
+func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b.markList() // read before a puts any mark
+	markCall(t, a, "add", fa, "3", "from a")
+	markCall(t, b, "add", fb, "4", "from b")
+	if r := markCall(t, b, "list", "", "", ""); r.Message != "a.txt:3: from a\nb.txt:4: from b" {
+		t.Errorf("b's list = %q", r.Message)
+	}
+	markCall(t, a, "add", fa, "5", "a again")
+	markCall(t, b, "clear", fb, "", "")
+	file, _ := marksFile(a.build().Config, a.Root)
+	var notes []string
+	for _, m := range readMarksFile(file) {
+		notes = append(notes, m.Note)
+	}
+	if got := strings.Join(notes, ","); got != "from a,a again" {
+		t.Errorf("file = %s", got)
+	}
+}
+
+// The changes are written in the order they were made, whichever write runs
+// first.
 func TestMarkWritesKeepTheirOrder(t *testing.T) {
-	file := filepath.Join(t.TempDir(), "m.json")
-	if err := writeMarks(file, 1000002, []byte("new"), false); err != nil {
-		t.Fatal(err)
-	}
-	if err := writeMarks(file, 1000001, []byte("old"), false); err != nil {
-		t.Fatal(err)
-	}
-	if b, _ := os.ReadFile(file); string(b) != "new" {
-		t.Errorf("file = %q", b)
+	a, fa, _ := tourApp(t)
+	ch := make(chan CtlResponse, 2)
+	add := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "x"}, Reply: ch})
+	clear := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "clear"}, Reply: ch})
+	runMarkWrites(t, a, clear) // the later one runs first and writes both
+	runMarkWrites(t, a, add)
+	file, _ := marksFile(a.build().Config, a.Root)
+	if _, err := os.Stat(file); !os.IsNotExist(err) || len(a.markList().list) != 0 {
+		t.Errorf("the mark came back: %v %v", err, a.markList().list)
 	}
 }
 
