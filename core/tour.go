@@ -1,9 +1,6 @@
 package core
 
 import (
-	"path/filepath"
-	"strings"
-
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
@@ -35,14 +32,10 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 		bad := func(m msg.Msg) (CtlResponse, []Effect) {
 			return CtlResponse{Error: msg.Cat(msg.T("ctl.tour.stop", i+1), m)}, nil
 		}
-		start, end, ok := ParseLineRange(s.Line)
-		if !ok {
-			return bad(msg.T("ctl.point.badline", s.Line))
+		p, m := pointerOf(s.Path, s.Line, s.Text)
+		if !m.IsZero() {
+			return bad(m)
 		}
-		if !filepath.IsAbs(s.Path) {
-			return bad(msg.T("ctl.cantopen").Add(s.Path))
-		}
-		p := Pointer{Path: s.Path, Start: start, End: end, Text: strings.TrimSpace(s.Text)}
 		if _, m := a.pointTarget(p); !m.IsZero() {
 			return bad(m)
 		}

@@ -60,20 +60,31 @@ func ParseLineRange(s string) (start, end int, ok bool) {
 
 // ctlPoint handles "point" of the control socket: shj point <path> <lines> [text].
 func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
-	start, end, ok := ParseLineRange(r.Line)
-	if !ok {
-		return CtlResponse{Error: msg.T("ctl.point.badline", r.Line)}, nil
+	p, m := pointerOf(r.Path, r.Line, r.Text)
+	if !m.IsZero() {
+		return CtlResponse{Error: m}, nil
 	}
-	if !filepath.IsAbs(r.Path) {
-		return CtlResponse{Error: msg.T("ctl.cantopen").Add(r.Path)}, nil
-	}
-	p := Pointer{Path: r.Path, Start: start, End: end, Text: strings.TrimSpace(r.Text),
-		Title: msg.T("point.title"), Hint: msg.T("point.hint")}
+	p.Title, p.Hint = msg.T("point.title"), msg.T("point.hint")
 	m, effs := a.pointAt(p, pointFade)
 	if !m.IsZero() {
 		return CtlResponse{Error: m}, nil
 	}
 	return CtlResponse{OK: true}, effs
+}
+
+// pointerOf is the Pointer of a place as the control socket gives it (shj
+// point, a stop of shj tour): an absolute path, lines as "35" or "35-37" and
+// the words of the bubble. The answer is the reason when they are not written
+// as they should be; whether the place is there is pointTarget's.
+func pointerOf(path, lines, text string) (Pointer, msg.Msg) {
+	start, end, ok := ParseLineRange(lines)
+	if !ok {
+		return Pointer{}, msg.T("ctl.point.badline", lines)
+	}
+	if !filepath.IsAbs(path) {
+		return Pointer{}, msg.T("ctl.cantopen").Add(path)
+	}
+	return Pointer{Path: path, Start: start, End: end, Text: strings.TrimSpace(text)}, msg.Msg{}
 }
 
 // pointAt shows p: it opens its file (the diff of it when it is one of the
