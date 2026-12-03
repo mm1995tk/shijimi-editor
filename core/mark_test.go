@@ -164,6 +164,20 @@ func TestMarkOnTheLineOfAnotherEditorsMark(t *testing.T) {
 	}
 }
 
+// shj mark clear clears the marks that another shj put since this one read
+// them.
+func TestMarkClearOfMarksOfAnotherEditor(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b.markList() // read before a puts any mark
+	markCall(t, a, "add", fa, "3", "from a")
+	markCall(t, b, "clear", "", "", "")
+	file, _ := marksFile(a.build().Config, a.Root)
+	if got := readMarksFile(file); len(got) != 0 {
+		t.Errorf("file = %v", got)
+	}
+}
+
 // A mark that another shj moved is still the same mark: removing it removes
 // it.
 func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {

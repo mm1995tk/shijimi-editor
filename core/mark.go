@@ -623,10 +623,13 @@ func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
 		if path != "" {
 			n = a.MarkCount(path)
 		}
-		if n == 0 {
-			return CtlResponse{OK: true}, nil
+		// The change goes to the marks file even when this shj knows of none:
+		// another shj may have put some there since this one read it.
+		resp := CtlResponse{OK: true}
+		if n > 0 {
+			resp.Message = msg.T("mark.cleared", n)
 		}
-		return CtlResponse{OK: true, Message: msg.T("mark.cleared", n)}, a.changeMarks(clearOp(path))
+		return resp, a.changeMarks(clearOp(path))
 	}
 	return CtlResponse{Error: msg.T("ctl.unknowncmd").Add("mark " + r.Op)}, nil
 }
