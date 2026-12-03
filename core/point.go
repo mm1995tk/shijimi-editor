@@ -186,7 +186,7 @@ func (a *Core) lineCount(path string) (int, error) {
 	if t := a.openTab(path); t != nil {
 		return len(a.shownTab(t).Buf.Lines), nil
 	}
-	if f := a.Gd.ByAbs[path]; a.headShown() && f != nil && f.Status != "binary" && f.Status != "deleted" {
+	if f := a.Gd.ByAbs[path]; a.headShown() && hasHeadView(f) {
 		return len(buffer.NewReadOnly(path, a.headText(f)).Lines), nil
 	}
 	b, err := buffer.Open(path)

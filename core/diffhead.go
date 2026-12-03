@@ -56,7 +56,7 @@ func (a *Core) syncHeads() {
 			continue
 		}
 		f := a.Gd.ByAbs[t.Buf.Path]
-		if !on || t.Buf.Path == "" || f == nil || f.Status == "binary" || f.Status == "deleted" {
+		if !on || t.Buf.Path == "" || !hasHeadView(f) {
 			t.head, t.headRev = nil, ""
 			continue
 		}
@@ -70,6 +70,12 @@ func (a *Core) syncHeads() {
 		t.head, t.headRev = h, a.Gd.head
 		a.Follow = true
 	}
+}
+
+// hasHeadView reports whether the changed file f is shown as HEAD has it
+// while diff mode shows HEAD on the right: a text file that HEAD has.
+func hasHeadView(f *diff.File) bool {
+	return f != nil && f.Status != "binary" && f.Status != "deleted"
 }
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
