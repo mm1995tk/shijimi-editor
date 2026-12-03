@@ -404,7 +404,9 @@ func (a *Core) gotoMark(d int) []Effect {
 }
 
 // showMark opens the file of m and puts the cursor on its line, as a
-// pointing does but without the light and the bubble.
+// pointing does but without the light and the bubble, and gives the keys to
+// the editor: the person moved to the mark (Space k n from the file tree, a
+// pick from the list), unlike a pointing of an agent.
 func (a *Core) showMark(m placedMark) []Effect {
 	p, e := a.pointTarget(Pointer{Path: m.Path, Start: m.at, End: m.at})
 	if !e.IsZero() {
@@ -417,7 +419,7 @@ func (a *Core) showMark(m placedMark) []Effect {
 		return nil
 	}
 	a.placeAtPoint(t, p)
-	return nil
+	return a.SetFocus(FocusEditor)
 }
 
 // removeMarkAtCursor removes the marks on the cursor's line (Space k d: the

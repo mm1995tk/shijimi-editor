@@ -486,3 +486,21 @@ func TestMarksMovedAreKeptByEverySave(t *testing.T) {
 		})
 	}
 }
+
+// Moving to a mark gives the keys to the editor, also from the file tree.
+func TestMarkMoveFocusesTheEditor(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "50", "a50")
+	a.Focus = FocusExplorer
+	a.gotoMark(1)
+	if a.Focus != FocusEditor || a.CurText().Buf.Cur.Row != 49 {
+		t.Errorf("after Space k n: focus %v, row %d", a.Focus, a.CurText().Buf.Cur.Row)
+	}
+	a.Focus = FocusExplorer
+	a.markPicker()
+	a.Pal.Close()
+	a.Pal.OnPick(0)
+	if a.Focus != FocusEditor {
+		t.Errorf("after a pick from the list: focus %v", a.Focus)
+	}
+}
