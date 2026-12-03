@@ -544,3 +544,31 @@ func TestPasteWhileAskedDoesNothing(t *testing.T) {
 		t.Fatalf("buffer = %q", got)
 	}
 }
+
+// A filter that the repository's config gains after the folder opened is
+// turned off too.
+func TestRestrictedGitTurnsOffANewFilter(t *testing.T) {
+	untrusted(t)
+	root, marker := gitRepo(t)
+	git := func(a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	// the filter of gitRepo under another name, after restrict
+	git("config", "--unset", "filter.Mark.clean")
+	git("config", "--unset", "filter.Mark.smudge")
+	os.WriteFile(filepath.Join(root, ".gitattributes"), []byte("*.txt filter=New\n"), 0o644)
+	restrict(root, restrictGuard)
+	defer restrict(root, restrictOff)
+	git("config", "filter.New.clean", "touch "+marker+"; cat")
+	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the new filter ran")
+	}
+}

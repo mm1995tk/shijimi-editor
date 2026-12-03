@@ -218,7 +218,6 @@ func needsTrust(root string) bool {
 // (env), and the drivers of diffs are not used. Git that changes the repository or talks to a remote is not run.
 type restriction struct {
 	root string
-	env  []string
 	full bool // restricted mode; false: a folder not trusted that did not ask
 }
 
@@ -251,7 +250,14 @@ func restrict(root string, mode restrictMode) {
 	if mode == restrictOff {
 		return
 	}
-	filters, _ := repoGitCommands(root)
+	restrictions = append(restrictions, restriction{root: root, full: mode == restrictFull})
+}
+
+// env is the environment of the git the editor reads with in the folder. It is
+// made for each git, from the config as it is then: a filter that the config
+// gains after the folder opened is turned off too.
+func (r restriction) env() []string {
+	filters, _ := repoGitCommands(r.root)
 	var kv [][2]string
 	for _, f := range filters {
 		for _, k := range []string{"clean", "smudge", "process"} {
@@ -280,7 +286,7 @@ func restrict(root string, mode restrictMode) {
 	for i, p := range kv {
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, p[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, p[1]))
 	}
-	restrictions = append(restrictions, restriction{root: root, env: env, full: mode == restrictFull})
+	return env
 }
 
 // restrictionOf is the restriction of the folder dir is in, if any.

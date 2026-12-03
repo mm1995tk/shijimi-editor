@@ -82,7 +82,7 @@ func command(dir, name string, args ...string) (*exec.Cmd, error) {
 	}
 	cmd.Dir = dir
 	if withEnv {
-		cmd.Env = append(os.Environ(), r.env...)
+		cmd.Env = append(os.Environ(), r.env()...)
 	}
 	return cmd, nil
 }
