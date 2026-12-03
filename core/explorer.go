@@ -268,6 +268,7 @@ func (e *Explorer) loadGitStatus() {
 		}
 	}
 	report = &ctl.PrimaryGit{Status: map[string]string{}}
+	budget := maxGitBytes
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {
 		p := parts[i]
@@ -281,13 +282,15 @@ func (e *Explorer) loadGitStatus() {
 		if xy == "!!" {
 			abs := filepath.Join(topDir, strings.TrimSuffix(path, "/"))
 			e.ignored[abs] = true
-			if len(report.Ignored) < maxGitMarks {
+			if len(report.Ignored) < maxGitMarks && budget >= len(abs) {
+				budget -= len(abs)
 				report.Ignored = append(report.Ignored, abs)
 			}
 			continue
 		}
-		if len(report.Status) < maxGitMarks {
-			report.Status[filepath.Join(topDir, path)] = xy
+		if abs := filepath.Join(topDir, path); len(report.Status) < maxGitMarks && budget >= len(abs) {
+			budget -= len(abs)
+			report.Status[abs] = xy
 		}
 		letter := "M"
 		switch {
@@ -313,6 +316,10 @@ func (e *Explorer) loadGitStatus() {
 // maxGitMarks is how many entries each part of ctl.PrimaryGit has at most,
 // like maxDiffFiles for the list of changes.
 const maxGitMarks = 5000
+
+// maxGitBytes is how many bytes of paths ctl.PrimaryGit has at most in all,
+// so that the line stays far under its limit however long the paths are.
+const maxGitBytes = 1 << 20
 
 // setReport keeps the status for a GUI, and the value already kept when the
 // status is the same.
