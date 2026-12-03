@@ -1533,12 +1533,39 @@ func BarTarget(i, h, n int) int {
 }
 
 // TextBarClick scrolls the plain editor of t, h rows high, to the part of the
-// file that the scroll bar cell i stands for.
+// file that the scroll bar cell i stands for. The bar counts the rows of the
+// editor, the note rows among them (TextBarRows).
 func (a *Core) TextBarClick(t *Tab, h, i int) {
 	if i < 0 || i >= h {
 		return
 	}
-	t.Buf.ScrollRow = min(BarTarget(i, h, len(t.Buf.Lines)), a.maxScrollRow(t, h))
+	total, _ := a.TextBarRows(t)
+	t.Buf.ScrollRow = min(lineOfRow(a.marksOn(t), len(t.Buf.Lines), BarTarget(i, h, total)), a.maxScrollRow(t, h))
+}
+
+// TextBarRows is the rows the scroll bar of the plain editor of t stands
+// for: all the rows of the file, its lines and the note rows under them, and
+// the row of them at the top of the view.
+func (a *Core) TextBarRows(t *Tab) (total, top int) {
+	notes := a.marksOn(t)
+	n := len(t.Buf.Lines)
+	return n + notesIn(notes, 0, n), t.Buf.ScrollRow + notesIn(notes, 0, t.Buf.ScrollRow)
+}
+
+// lineOfRow is the line of a file of n lines that row r of all its rows
+// (the lines and the note rows under those in notes) belongs to.
+func lineOfRow(notes map[int]string, n, r int) int {
+	row := 0
+	for l := range n {
+		row++
+		if _, ok := notes[l]; ok {
+			row++
+		}
+		if row > r {
+			return l
+		}
+	}
+	return max(0, n-1)
 }
 
 // ---- the diff Panes ----

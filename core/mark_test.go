@@ -447,6 +447,28 @@ func TestMarkRowsKeepTheCursorInView(t *testing.T) {
 	}
 }
 
+// The scroll bar of the plain editor counts the note rows: its last cell
+// reaches the end of the file.
+func TestMarkRowsInTheScrollBar(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	for l := 51; l <= 100; l++ {
+		markCall(t, a, "add", fa, fmt.Sprint(l), "n")
+	}
+	a.OpenFile(fa)
+	tb := a.CurText()
+	if total, _ := a.TextBarRows(tb); total != 151 {
+		t.Errorf("rows = %d, want 151", total)
+	}
+	a.TextBarClick(tb, 20, 19)
+	if want := a.maxScrollRow(tb, 20); tb.Buf.ScrollRow != want {
+		t.Errorf("scroll = %d, want %d", tb.Buf.ScrollRow, want)
+	}
+	tb.Buf.ScrollRow = 60
+	if _, top := a.TextBarRows(tb); top != 70 {
+		t.Errorf("top = %d, want 70", top)
+	}
+}
+
 func TestMarkRowsOfTheDiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
