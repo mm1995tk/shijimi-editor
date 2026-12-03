@@ -199,7 +199,7 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("a command in the repository's config ran")
 	}
-	for _, c := range [][]string{{"git", "checkout", "-q", "HEAD"}, {"git", "stash"}, {"git", "pull"}, {"gh", "pr", "checkout", "1"}} {
+	for _, c := range [][]string{{"git", "checkout", "-q", "HEAD"}, {"git", "stash"}, {"git", "pull"}, {"git", "add", "."}, {"git", "-c", "x=y", "status"}, {"gh", "pr", "checkout", "1"}} {
 		if _, err := run(root, nil, c[0], c[1:]...); !errors.Is(err, errRestricted) {
 			t.Fatalf("%v: err = %v", c, err)
 		}
@@ -389,5 +389,50 @@ func TestTrustKeepsSpacesInThePath(t *testing.T) {
 	}
 	if !isTrusted(o, dir) || isTrusted(o, filepath.Join(parent, "p")) {
 		t.Fatal("the path did not keep its space")
+	}
+}
+
+// In restricted mode a repository that lacks objects does not fetch them from
+// its remote, whatever its config says.
+func TestRestrictedGitFetchesNothing(t *testing.T) {
+	untrusted(t)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	git := func(dir string, a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = dir
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	server := t.TempDir()
+	git(server, "init", "-q")
+	git(server, "config", "user.email", "t@example.com")
+	git(server, "config", "user.name", "t")
+	git(server, "config", "uploadpack.allowFilter", "true")
+	os.WriteFile(filepath.Join(server, "a.txt"), []byte("a\n"), 0o644)
+	git(server, "add", ".")
+	git(server, "commit", "-qm", "init")
+	parent := t.TempDir()
+	git(parent, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+server, "c")
+	root := filepath.Join(parent, "c")
+	marker := filepath.Join(t.TempDir(), "ran")
+	git(root, "config", "remote.origin.uploadpack", "touch "+marker+"; git-upload-pack")
+	git(root, "config", "protocol.file.allow", "always")
+	restrict(root, true)
+	defer restrict(root, false)
+	run(root, nil, "git", "show", "HEAD:a.txt")
+	run(root, nil, "git", "diff", "HEAD", "--", "a.txt")
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the remote was asked for the objects")
+	}
+	restrict(root, false)
+	if _, err := run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("setup: the objects are not fetched outside restricted mode")
 	}
 }

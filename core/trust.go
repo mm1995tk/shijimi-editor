@@ -242,12 +242,24 @@ func restrict(root string, on bool) {
 		}
 		kv = append(kv, [2]string{"filter." + f + ".required", "false"})
 	}
+	// no transport to a remote: a repository that lacks objects would fetch
+	// them, even for status or show (the protocols are named one by one,
+	// because a protocol's own setting wins over protocol.allow)
+	kv = append(kv, [2]string{"protocol.allow", "never"})
+	for _, p := range []string{"file", "ssh", "git", "http", "https", "ext"} {
+		kv = append(kv, [2]string{"protocol." + p + ".allow", "never"})
+	}
 	kv = append(kv,
 		[2]string{"core.hooksPath", os.DevNull},
 		[2]string{"log.showSignature", "false"},
 		// a submodule has a config of its own: do not look into it
 		[2]string{"diff.ignoreSubmodules", "all"}, [2]string{"status.submoduleSummary", "false"})
-	env := []string{fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(kv))}
+	env := []string{
+		"GIT_NO_LAZY_FETCH=1",
+		// status does not write the index (nor run what writing it runs)
+		"GIT_OPTIONAL_LOCKS=0",
+		fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(kv)),
+	}
 	for i, p := range kv {
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, p[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, p[1]))
 	}
@@ -275,23 +287,25 @@ var errRestricted = msg.Err("trust.git.restricted")
 
 // restrictedArgs is how a command (git or gh) with args runs in a folder in
 // restricted mode: the arguments to use, and an error when it is not run.
+// Git runs only when it reads: a git that is not in the list does not run, so
+// a new use of git in the editor is refused until it is added here.
 func restrictedArgs(name string, args []string) ([]string, error) {
-	if len(args) == 0 {
-		return args, nil
-	}
 	switch name {
 	case "gh":
 		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
 			return nil, errRestricted
 		}
 	case "git":
-		switch args[0] {
-		case "checkout", "switch", "fetch", "pull", "push", "stash", "commit", "merge", "rebase", "reset", "clone", "submodule":
+		if len(args) == 0 {
 			return nil, errRestricted
-		case "diff", "show", "log":
-			out := append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...)
-			return out, nil
 		}
+		switch args[0] {
+		case "diff", "show", "log":
+			return append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...), nil
+		case "status", "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
+			return args, nil
+		}
+		return nil, errRestricted
 	}
 	return args, nil
 }
