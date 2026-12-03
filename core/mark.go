@@ -654,7 +654,10 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	if err != nil {
 		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err))}, nil
 	}
-	mk := LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
+	mk, m := a.newMark(p, lines, note)
+	if !m.IsZero() {
+		return CtlResponse{Error: m}, nil
+	}
 	// The marks on the line, whose note the new one takes, are found in the
 	// list the change is applied to: the one in the file has the marks that
 	// another shj put there since this one read it.
@@ -663,6 +666,16 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 			return o.ID == mk.ID || o.Path == mk.Path && placeMark(o, lines) == mk.Line
 		}), mk)
 	})
+}
+
+// newMark is the mark with note on the line p.Start of lines, the lines of
+// the file as read for it. pointTarget checked the line with a read of its
+// own, and the file may have got shorter since.
+func (a *Core) newMark(p Pointer, lines [][]rune, note string) (LineMark, msg.Msg) {
+	if p.Start >= len(lines) {
+		return LineMark{}, msg.T("ctl.point.outside", p.Start+1, a.Rel(p.Path), len(lines))
+	}
+	return LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}, msg.Msg{}
 }
 
 // ---- the note rows of the plain editor ----

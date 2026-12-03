@@ -275,6 +275,15 @@ func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	}
 }
 
+// A file that got shorter between the check of the line and the read the
+// mark is made from refuses the mark.
+func TestNewMarkOnAFileThatGotShorter(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	if _, m := a.newMark(Pointer{Path: fa, Start: 5}, [][]rune{[]rune("a"), []rune("b")}, "x"); m.Key != "ctl.point.outside" {
+		t.Errorf("answer = %v", m)
+	}
+}
+
 func TestPlaceMarkFollowsTheText(t *testing.T) {
 	lines := func(s ...string) [][]rune {
 		var out [][]rune
