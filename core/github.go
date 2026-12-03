@@ -144,7 +144,7 @@ func viewPR(root string, num int) (*PrInfo, error) {
 // git as they are: the branch does not start with "-" (git would read it as
 // an option) and the head is a commit id.
 func usablePR(pr *PrInfo) bool {
-	if pr.BaseRefName == "" || strings.HasPrefix(pr.BaseRefName, "-") {
+	if !branchName(pr.BaseRefName) {
 		return false
 	}
 	if n := len(pr.HeadRefOid); n != 40 && n != 64 {
@@ -152,6 +152,34 @@ func usablePR(pr *PrInfo) bool {
 	}
 	for _, c := range pr.HeadRefOid {
 		if !strings.ContainsRune("0123456789abcdef", c) {
+			return false
+		}
+	}
+	return true
+}
+
+// branchName reports whether name can be the name of a branch, by the rules
+// of git check-ref-format, and does not start with "-" or "+" (so that git
+// does not read it as an option or a forced refspec). The base branch of a
+// pull request comes from GitHub and is passed to git, so a name git would
+// read as something else is not used.
+func branchName(name string) bool {
+	if name == "" || name == "@" || strings.HasPrefix(name, "-") || strings.HasPrefix(name, "+") {
+		return false
+	}
+	if strings.Contains(name, "..") || strings.Contains(name, "@{") || strings.Contains(name, "//") {
+		return false
+	}
+	if strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || strings.HasSuffix(name, ".") {
+		return false
+	}
+	for _, part := range strings.Split(name, "/") {
+		if strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	for _, c := range name {
+		if c < 0x20 || c == 0x7f || strings.ContainsRune(" ~^:?*[\\", c) {
 			return false
 		}
 	}
@@ -195,7 +223,7 @@ func (s PrSync) text() msg.Msg {
 // local repository, so they can be compared with HEAD. Failures are ignored:
 // the comparison then reports what it can.
 func fetchPR(root string, pr *PrInfo) {
-	run(root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), pr.BaseRefName)
+	run(root, nil, "git", "fetch", "--quiet", "origin", fmt.Sprintf("refs/pull/%d/head", pr.Number), "refs/heads/"+pr.BaseRefName)
 }
 
 // SyncWith compares HEAD with the pull request's head commit oid.
