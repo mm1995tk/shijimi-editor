@@ -183,12 +183,8 @@ func projectFiles(root string) []string {
 // readTextLines reads a text file as lines; ok is false for binary, huge or
 // unreadable files.
 func readTextLines(p string) (lines []string, ok bool) {
-	st, err := os.Stat(p)
-	if err != nil || st.Size() > maxSearchFileSize {
-		return nil, false
-	}
-	b, err := os.ReadFile(p)
-	if err != nil || bytes.IndexByte(b[:min(len(b), 8000)], 0) >= 0 || !utf8.Valid(b) {
+	b, ok := readRegular(p, maxSearchFileSize)
+	if !ok || bytes.IndexByte(b[:min(len(b), 8000)], 0) >= 0 || !utf8.Valid(b) {
 		return nil, false
 	}
 	s := strings.ReplaceAll(string(b), "\r\n", "\n")
@@ -220,6 +216,10 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 		}
 	}
 	inc, exc := globMatcher(o.Include), globMatcher(o.Exclude)
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		realRoot = root
+	}
 	for _, rel := range paths {
 		if cancelled() {
 			return res
@@ -230,6 +230,9 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 		p := filepath.Join(root, filepath.FromSlash(rel))
 		lines, ok := open[p]
 		if !ok {
+			if escapes(realRoot, p) {
+				continue // a symlink out of the folder: neither searched nor replaced
+			}
 			if lines, ok = readTextLines(p); !ok {
 				continue
 			}
@@ -253,6 +256,19 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 		}
 	}
 	return res
+}
+
+// escapes reports whether p is a symlink whose target is outside realRoot (the
+// root with its symlinks resolved), or cannot be resolved. Only the file
+// itself is looked at: git and the walk of projectFiles do not go into a
+// symlinked folder.
+func escapes(realRoot, p string) bool {
+	st, err := os.Lstat(p)
+	if err != nil || st.Mode()&os.ModeSymlink == 0 {
+		return false
+	}
+	real, err := filepath.EvalSymlinks(p)
+	return err != nil || !inRoot(realRoot, real)
 }
 
 func inRoot(root, p string) bool {
