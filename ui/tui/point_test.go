@@ -73,7 +73,7 @@ func TestPointDrawsOnTheChangedSideOfADiff(t *testing.T) {
 	}
 	g := a.dvGeom(a.layout())
 	bubble := rows[at+1]
-	if i := strings.Index(bubble, "╭"); i < 0 || ansi.StringWidth(bubble[:i]) != g.RightX {
+	if before, _, ok := strings.Cut(bubble, "╭"); !ok || ansi.StringWidth(before) != g.RightX {
 		t.Errorf("the bubble is not on the changed side (x=%d):\n%s", g.RightX, strings.Join(rows, "\n"))
 	}
 }
