@@ -591,6 +591,7 @@ var en = map[string]string{
 	"space.settings.title":      " Space o  Settings",
 	"space.theme":               "Switch theme",
 	"space.configreload":        "Reload config",
+	"space.trust":               "Trust folder",
 	"space.quit":                "Quit",
 	"space.quit.title":          " Space q  Quit",
 	"space.quit.quit":           "Quit",
