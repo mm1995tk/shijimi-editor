@@ -63,13 +63,14 @@ func gitCommand(args ...string) *exec.Cmd {
 }
 
 // command is the command name (git, gh, or another) with args to run in dir. In
-// a folder in restricted mode, git and gh run with its restriction (see
+// a folder that is not trusted, git and gh run with its restriction (see
 // restrictedArgs), or not at all (the error).
 func command(dir, name string, args ...string) (*exec.Cmd, error) {
 	r, restricted := restrictionOf(dir)
+	withEnv := false
 	if restricted {
 		var err error
-		if args, err = restrictedArgs(name, args); err != nil {
+		if args, withEnv, err = restrictedArgs(name, args, r.full); err != nil {
 			return nil, err
 		}
 	}
@@ -80,8 +81,7 @@ func command(dir, name string, args ...string) (*exec.Cmd, error) {
 		cmd = exec.Command(name, args...)
 	}
 	cmd.Dir = dir
-	if restricted && (name == "git" || name == "gh") {
-		// gh runs git too: the environment reaches it
+	if withEnv {
 		cmd.Env = append(os.Environ(), r.env...)
 	}
 	return cmd, nil

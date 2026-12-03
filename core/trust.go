@@ -217,21 +217,36 @@ func needsTrust(root string) bool {
 type restriction struct {
 	root string
 	env  []string
+	full bool // restricted mode; false: a folder not trusted that did not ask
 }
+
+// restrictMode is how much of the git of a folder restrict restricts.
+type restrictMode int
+
+const (
+	// restrictOff: git runs as the repository's config says (a trusted folder).
+	restrictOff restrictMode = iota
+	// restrictGuard: a folder that is not trusted, in which nothing was found
+	// to ask about. The git the editor reads with runs as in restricted mode,
+	// so that what was missed does not run either; the git the user asks for
+	// (pull, stash, the checkout of a PR) runs as usual.
+	restrictGuard
+	// restrictFull: restricted mode. Only the git that reads runs.
+	restrictFull
+)
 
 var (
 	restrictMu   sync.Mutex
 	restrictions []restriction
 )
 
-// restrict puts the folder root in restricted mode for the git the editor runs
-// in it (on) or takes it out (off).
-func restrict(root string, on bool) {
+// restrict sets how the git the editor runs in the folder root is restricted.
+func restrict(root string, mode restrictMode) {
 	root = canonical(root)
 	restrictMu.Lock()
 	defer restrictMu.Unlock()
 	restrictions = slices.DeleteFunc(restrictions, func(r restriction) bool { return r.root == root })
-	if !on {
+	if mode == restrictOff {
 		return
 	}
 	filters, _ := repoGitCommands(root)
@@ -263,7 +278,7 @@ func restrict(root string, on bool) {
 	for i, p := range kv {
 		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, p[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, p[1]))
 	}
-	restrictions = append(restrictions, restriction{root: root, env: env})
+	restrictions = append(restrictions, restriction{root: root, env: env, full: mode == restrictFull})
 }
 
 // restrictionOf is the restriction of the folder dir is in, if any.
@@ -285,29 +300,34 @@ func restrictionOf(dir string) (restriction, bool) {
 // errRestricted is the error of git that restricted mode does not run.
 var errRestricted = msg.Err("trust.git.restricted")
 
-// restrictedArgs is how a command (git or gh) with args runs in a folder in
-// restricted mode: the arguments to use, and an error when it is not run.
-// Git runs only when it reads: a git that is not in the list does not run, so
-// a new use of git in the editor is refused until it is added here.
-func restrictedArgs(name string, args []string) ([]string, error) {
+// restrictedArgs is how a command (git or gh) with args runs in a folder that
+// is restricted (full: in restricted mode): the arguments to use, whether it
+// runs with the restriction's environment, and an error when it is not run.
+// The git that reads runs with the restriction; in restricted mode no other
+// git runs, so a new use of git in the editor is refused until it is added
+// here.
+func restrictedArgs(name string, args []string, full bool) ([]string, bool, error) {
 	switch name {
 	case "gh":
-		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
-			return nil, errRestricted
+		if full && len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
+			return nil, false, errRestricted
 		}
+		// gh runs git too: the environment reaches it
+		return args, full, nil
 	case "git":
-		if len(args) == 0 {
-			return nil, errRestricted
+		if len(args) > 0 {
+			switch args[0] {
+			case "diff", "show", "log":
+				return append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...), true, nil
+			case "status", "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
+				return args, true, nil
+			}
 		}
-		switch args[0] {
-		case "diff", "show", "log":
-			return append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...), nil
-		case "status", "ls-files", "grep", "rev-parse", "rev-list", "merge-base", "symbolic-ref", "cat-file":
-			return args, nil
+		if full {
+			return nil, false, errRestricted
 		}
-		return nil, errRestricted
 	}
-	return args, nil
+	return args, false, nil
 }
 
 // configOptions are the options the settings of the folder are read with: in
@@ -366,7 +386,7 @@ func (a *Core) answerTrust(choice int) []Effect {
 		failed = msg.Err("trust.err.save", err)
 	}
 	a.Restricted = false
-	restrict(a.Root, false)
+	restrict(a.Root, restrictOff)
 	a.Msg, a.MsgErr = msg.Msg{}, false
 	effects := a.ExecCommand("config-reload")
 	// the mistake in the project's settings, if any, stays on the status line
@@ -423,4 +443,33 @@ func (a *Core) TrustOverlay() screen.Overlay {
 		ov.Active = a.TrustAsk.Sel
 	}
 	return ov
+}
+
+// restrictModeOf is how a folder opens: in restricted mode when it is not
+// trusted and has something to restrict, guarded when it is only not trusted.
+func restrictModeOf(untrusted, restricted bool) restrictMode {
+	switch {
+	case restricted:
+		return restrictFull
+	case untrusted:
+		return restrictGuard
+	}
+	return restrictOff
+}
+
+// restrictIfNeeded puts a folder that is not trusted, and opened with nothing
+// to restrict, in restricted mode once it has something (project settings
+// made after it opened), and asks (single-file mode does not ask).
+func (a *Core) restrictIfNeeded() {
+	if a.Restricted {
+		return
+	}
+	if r, ok := restrictionOf(a.Root); !ok || r.full || !needsTrust(a.Root) {
+		return
+	}
+	a.Restricted = true
+	restrict(a.Root, restrictFull)
+	if !a.single {
+		a.TrustAsk = &TrustAsk{}
+	}
 }

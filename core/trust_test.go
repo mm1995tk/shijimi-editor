@@ -182,8 +182,8 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 	if !needsTrust(root) {
 		t.Fatal("a repository with a filter needs no trust")
 	}
-	restrict(root, true)
-	defer restrict(root, false)
+	restrict(root, restrictFull)
+	defer restrict(root, restrictOff)
 	for _, args := range [][]string{
 		{"status", "--porcelain"},
 		{"diff"},
@@ -210,7 +210,7 @@ func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
 	if _, err := run(sub, nil, "git", "stash"); !errors.Is(err, errRestricted) {
 		t.Fatalf("subfolder: err = %v", err)
 	}
-	restrict(root, false)
+	restrict(root, restrictOff)
 	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
 		t.Fatal(err)
 	}
@@ -324,8 +324,8 @@ func TestRestrictedGitRunsNoHook(t *testing.T) {
 			if !needsTrust(root) {
 				t.Fatal("needs no trust")
 			}
-			restrict(root, true)
-			defer restrict(root, false)
+			restrict(root, restrictFull)
+			defer restrict(root, restrictOff)
 			// a newer modification time makes status refresh the index
 			later := time.Now().Add(time.Hour)
 			os.Chtimes(filepath.Join(root, "a.txt"), later, later)
@@ -421,18 +421,82 @@ func TestRestrictedGitFetchesNothing(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "ran")
 	git(root, "config", "remote.origin.uploadpack", "touch "+marker+"; git-upload-pack")
 	git(root, "config", "protocol.file.allow", "always")
-	restrict(root, true)
-	defer restrict(root, false)
+	restrict(root, restrictFull)
+	defer restrict(root, restrictOff)
 	run(root, nil, "git", "show", "HEAD:a.txt")
 	run(root, nil, "git", "diff", "HEAD", "--", "a.txt")
 	if _, err := os.Stat(marker); err == nil {
 		t.Fatal("the remote was asked for the objects")
 	}
-	restrict(root, false)
+	restrict(root, restrictOff)
 	if _, err := run(root, nil, "git", "show", "HEAD:a.txt"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(marker); err != nil {
 		t.Fatal("setup: the objects are not fetched outside restricted mode")
+	}
+}
+
+// A folder that is not trusted and opened without asking still reads with the
+// restriction, so what was not found does not run; the git the user asks for
+// runs as usual.
+func TestUntrustedFolderIsGuarded(t *testing.T) {
+	untrusted(t)
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	root := t.TempDir()
+	git := func(a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	git("init", "-q")
+	git("config", "user.email", "t@example.com")
+	git("config", "user.name", "t")
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("a\n"), 0o644)
+	git("add", ".")
+	git("commit", "-qm", "init")
+	a := newApp(root, "")
+	defer a.Close()
+	if a.Restricted || a.TrustAsk != nil {
+		t.Fatal("asked for a folder with nothing to restrict")
+	}
+	// what the check did not see: a hook put there after it looked
+	marker := filepath.Join(t.TempDir(), "ran")
+	os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)
+	os.WriteFile(filepath.Join(root, ".git", "hooks", "post-index-change"), []byte("#!/bin/sh\ntouch "+marker+"\n"), 0o755)
+	later := time.Now().Add(time.Hour)
+	os.Chtimes(filepath.Join(root, "a.txt"), later, later)
+	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("the hook ran in a folder that is not trusted")
+	}
+	if _, err := run(root, nil, "git", "stash", "list"); err != nil {
+		t.Fatalf("the git the user asks for is refused: %v", err)
+	}
+}
+
+// Project settings made after a folder that is not trusted opened are not read
+// by :config-reload: it asks first.
+func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
+	untrusted(t)
+	dir := t.TempDir()
+	a := newApp(dir, "")
+	defer a.Close()
+	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
+	a.ExecCommand("config-reload")
+	if !a.Restricted || a.TrustAsk == nil || a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Restricted, a.TrustAsk != nil, a.Cfg.Editor.LineNumber)
+	}
+	keys(a, "enter")
+	if a.Restricted || a.Cfg.Editor.LineNumber != "relative" {
+		t.Fatal("the settings were not read after Trust")
 	}
 }

@@ -171,18 +171,17 @@ func New(p Port, dir, file string, b Build) (*Core, error) {
 
 func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 	abs, _ := filepath.Abs(dir)
-	restricted := !isTrusted(sh.Build.Config, abs) && needsTrust(abs)
-	if restricted {
-		// before the first git the editor runs in it
-		restrict(abs, true)
-	}
+	untrusted := !isTrusted(sh.Build.Config, abs)
+	restricted := untrusted && needsTrust(abs)
+	// before the first git the editor runs in it
+	restrict(abs, restrictModeOf(untrusted, restricted))
 	o := sh.Build.Config
 	o.NoProject = restricted
 	cfg, err := config.Load(abs, o)
 	// also with a mistake: the settings that did read give the language of the report
 	p.ConfigRead(cfg)
 	if err != nil {
-		restrict(abs, false)
+		restrict(abs, restrictOff)
 		return nil, err
 	}
 	a := &Core{
@@ -234,16 +233,15 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	dir := filepath.Dir(abs)
 	// Single-file mode does not ask (it is the $EDITOR of other programs): a
 	// folder that is not trusted opens in restricted mode.
-	restricted := !isTrusted(b.Config, dir) && needsTrust(dir)
-	if restricted {
-		restrict(dir, true)
-	}
+	untrusted := !isTrusted(b.Config, dir)
+	restricted := untrusted && needsTrust(dir)
+	restrict(dir, restrictModeOf(untrusted, restricted))
 	o := b.Config
 	o.NoProject = restricted
 	cfg, err := config.Load(dir, o)
 	p.ConfigRead(cfg)
 	if err != nil {
-		restrict(dir, false)
+		restrict(dir, restrictOff)
 		return nil, err
 	}
 	a := &Core{
@@ -317,9 +315,7 @@ func (a *Core) Close() {
 	if a.ownShared && a.shared != nil {
 		a.shared.Close()
 	}
-	if a.Restricted {
-		restrict(a.Root, false)
-	}
+	restrict(a.Root, restrictOff)
 }
 
 // ---- helpers ----
