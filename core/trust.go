@@ -1,0 +1,369 @@
+package core
+
+import (
+	"bufio"
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
+
+// The trust of a folder (as Workspace Trust of VS Code). Some of what a folder
+// holds is used just by opening it: the project's settings (.shijimi-editor/)
+// and, in the git the editor runs by itself, the commands the repository's
+// config (.git/config) names. Whoever made the folder wrote them, not
+// necessarily the user. A folder that has any of them is opened in restricted
+// mode, without them, until the user trusts it; the user is asked when it
+// opens. Trusting a folder trusts the folders under it too.
+
+// trustFile is the file that lists the trusted folders, one absolute path a
+// line, under the user's state directory: $XDG_STATE_HOME/shijimi-editor (or
+// ~/.local/state/shijimi-editor; shijimi-editor-nightly for a nightly build).
+// It is not in the configuration directory, which the home-manager module may
+// make read-only.
+func trustFile(o config.Options) (string, bool) {
+	base := os.Getenv("XDG_STATE_HOME")
+	if !filepath.IsAbs(base) {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", false
+		}
+		base = filepath.Join(home, ".local", "state")
+	}
+	return filepath.Join(base, "shijimi-editor"+o.DirSuffix, "trusted-folders"), true
+}
+
+// canonical is dir made absolute and with its symbolic links resolved, so
+// that one folder is one path in the list.
+func canonical(dir string) string {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return filepath.Clean(dir)
+	}
+	if real, err := filepath.EvalSymlinks(abs); err == nil {
+		return real
+	}
+	return abs
+}
+
+// within reports whether dir is root or a folder under it.
+func within(dir, root string) bool {
+	rel, err := filepath.Rel(root, dir)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// trustedFolders reads the list of trusted folders. A missing file is an
+// empty list.
+func trustedFolders(o config.Options) []string {
+	path, ok := trustFile(o)
+	if !ok {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	sc := bufio.NewScanner(bytes.NewReader(data))
+	for sc.Scan() {
+		if l := strings.TrimSpace(sc.Text()); filepath.IsAbs(l) {
+			out = append(out, filepath.Clean(l))
+		}
+	}
+	return out
+}
+
+// isTrusted reports whether dir is a trusted folder or is under one.
+func isTrusted(o config.Options, dir string) bool {
+	dir = canonical(dir)
+	for _, t := range trustedFolders(o) {
+		if within(dir, t) {
+			return true
+		}
+	}
+	return false
+}
+
+// trustFolder adds dir to the list of trusted folders.
+func trustFolder(o config.Options, dir string) error {
+	path, ok := trustFile(o)
+	if !ok {
+		return errors.New("no home directory")
+	}
+	dir = canonical(dir)
+	list := trustedFolders(o)
+	if slices.Contains(list, dir) {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	if err != nil {
+		return err
+	}
+	_, err = fmt.Fprintln(f, dir)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
+}
+
+// projectConfigFiles are the files of the project's settings, in
+// .shijimi-editor/ (config.Load reads them).
+var projectConfigFiles = []string{"config.toml", "config.local.toml", "languages.toml", "languages.local.toml"}
+
+// hasProjectConfig reports whether root has project settings that restricted
+// mode would leave out.
+func hasProjectConfig(root string) bool {
+	for _, f := range projectConfigFiles {
+		if st, err := os.Stat(filepath.Join(root, ".shijimi-editor", f)); err == nil && !st.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+// riskyGitKey matches the keys of a git config that name a command which the
+// git the editor runs by itself would run: the filters (status, diff, the
+// list of files) and the drivers of diffs (diff, show, log).
+var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external)$`)
+
+// repoGitCommands lists the filters of the repository's own config (the
+// local and worktree scopes, with what they include) that name a command, and
+// whether it has a driver of diffs that names one. The config is read with
+// `git config`, which runs none of them.
+func repoGitCommands(root string) (filters []string, diff bool) {
+	cmd := gitCommand("config", "--list", "--show-scope", "--includes", "-z")
+	cmd.Dir = root
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, false
+	}
+	// scope NUL key NEWLINE value NUL, for each entry
+	fields := strings.Split(string(out), "\x00")
+	for i := 0; i+1 < len(fields); i += 2 {
+		scope := fields[i]
+		if scope != "local" && scope != "worktree" {
+			continue
+		}
+		key, _, _ := strings.Cut(fields[i+1], "\n")
+		m := riskyGitKey.FindStringSubmatch(strings.ToLower(key))
+		if m == nil {
+			continue
+		}
+		if m[2] != "" {
+			// the name keeps its case: the subsection of filter.<name>.* is case-sensitive
+			name := key[len("filter.") : len(key)-len(m[3])-1]
+			if !slices.Contains(filters, name) {
+				filters = append(filters, name)
+			}
+		} else {
+			diff = true
+		}
+	}
+	return filters, diff
+}
+
+// needsTrust reports whether root has anything restricted mode leaves out, so
+// that opening it asks whether to trust it.
+func needsTrust(root string) bool {
+	if hasProjectConfig(root) {
+		return true
+	}
+	filters, diff := repoGitCommands(root)
+	return len(filters) > 0 || diff
+}
+
+// restriction is how the git of a folder in restricted mode runs: the filters
+// of the repository are turned off (env), and the drivers of diffs are not
+// used. Git that changes the repository or talks to a remote is not run.
+type restriction struct {
+	root string
+	env  []string
+}
+
+var (
+	restrictMu   sync.Mutex
+	restrictions []restriction
+)
+
+// restrict puts the folder root in restricted mode for the git the editor runs
+// in it (on) or takes it out (off).
+func restrict(root string, on bool) {
+	root = canonical(root)
+	restrictMu.Lock()
+	defer restrictMu.Unlock()
+	restrictions = slices.DeleteFunc(restrictions, func(r restriction) bool { return r.root == root })
+	if !on {
+		return
+	}
+	filters, _ := repoGitCommands(root)
+	var kv [][2]string
+	for _, f := range filters {
+		for _, k := range []string{"clean", "smudge", "process"} {
+			kv = append(kv, [2]string{"filter." + f + "." + k, ""})
+		}
+		kv = append(kv, [2]string{"filter." + f + ".required", "false"})
+	}
+	// a submodule has a config of its own: do not look into it
+	kv = append(kv, [2]string{"diff.ignoreSubmodules", "all"}, [2]string{"status.submoduleSummary", "false"})
+	env := []string{fmt.Sprintf("GIT_CONFIG_COUNT=%d", len(kv))}
+	for i, p := range kv {
+		env = append(env, fmt.Sprintf("GIT_CONFIG_KEY_%d=%s", i, p[0]), fmt.Sprintf("GIT_CONFIG_VALUE_%d=%s", i, p[1]))
+	}
+	restrictions = append(restrictions, restriction{root: root, env: env})
+}
+
+// restrictionOf is the restriction of the folder dir is in, if any.
+func restrictionOf(dir string) (restriction, bool) {
+	restrictMu.Lock()
+	defer restrictMu.Unlock()
+	if len(restrictions) == 0 {
+		return restriction{}, false
+	}
+	dir = canonical(dir)
+	for _, r := range restrictions {
+		if within(dir, r.root) {
+			return r, true
+		}
+	}
+	return restriction{}, false
+}
+
+// errRestricted is the error of git that restricted mode does not run.
+var errRestricted = msg.Err("trust.git.restricted")
+
+// restrictedArgs is how a command (git or gh) with args runs in a folder in
+// restricted mode: the arguments to use, and an error when it is not run.
+func restrictedArgs(name string, args []string) ([]string, error) {
+	if len(args) == 0 {
+		return args, nil
+	}
+	switch name {
+	case "gh":
+		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
+			return nil, errRestricted
+		}
+	case "git":
+		switch args[0] {
+		case "checkout", "switch", "fetch", "pull", "push", "stash", "commit", "merge", "rebase", "reset", "clone", "submodule":
+			return nil, errRestricted
+		case "diff", "show", "log":
+			out := append([]string{args[0], "--no-ext-diff", "--no-textconv"}, args[1:]...)
+			return out, nil
+		}
+	}
+	return args, nil
+}
+
+// configOptions are the options the settings of the folder are read with: in
+// restricted mode, without the project's.
+func (a *Core) configOptions() config.Options {
+	o := a.build().Config
+	o.NoProject = a.Restricted
+	return o
+}
+
+// TrustAsk is the question, when a folder that is not trusted opens, whether
+// to trust it. Sel is the row picked: one of the trustChoices.
+type TrustAsk struct {
+	Sel int
+}
+
+// The rows of the question, in order.
+const (
+	trustThis = iota
+	trustParent
+	trustNot
+	trustChoices
+)
+
+// handleTrustKey takes the keys while the question is open: every key goes to
+// it, and nothing else happens until it is answered.
+func (a *Core) handleTrustKey(key string) []Effect {
+	q := a.TrustAsk
+	switch key {
+	case "down", "j", "ctrl+j", "tab":
+		q.Sel = (q.Sel + 1) % trustChoices
+	case "up", "k", "ctrl+k", "shift+tab":
+		q.Sel = (q.Sel + trustChoices - 1) % trustChoices
+	case "enter":
+		return a.answerTrust(q.Sel)
+	case "esc", "ctrl+c":
+		return a.answerTrust(trustNot)
+	}
+	return nil
+}
+
+// answerTrust closes the question with choice. Trusting reads the folder's
+// settings and lets its git run as configured from then on.
+func (a *Core) answerTrust(choice int) []Effect {
+	a.TrustAsk = nil
+	if choice == trustNot {
+		return nil
+	}
+	dir := a.Root
+	if choice == trustParent {
+		dir = filepath.Dir(a.Root)
+	}
+	if err := trustFolder(a.build().Config, dir); err != nil {
+		// still trusted while this editor runs
+		a.Fail(msg.Err("trust.err.save", err))
+	}
+	a.Restricted = false
+	restrict(a.Root, false)
+	effects := a.ExecCommand("config-reload")
+	effects = append(effects, a.ExecCommand("lsp-restart")...)
+	a.Explorer.loadGitStatus()
+	if a.Msg.IsZero() || !a.MsgErr {
+		a.Info("trust.trusted", dir)
+	}
+	return effects
+}
+
+// TrustOverlay is the question as a screen.Overlay: the title, the lines that
+// explain it (a dim line is a note), and the rows to pick, with Active the
+// picked one. It has no place in a pane (the TUI centres it). It changes
+// nothing.
+func (a *Core) TrustOverlay() screen.Overlay {
+	line := func(m msg.Msg, dim bool) screen.Line {
+		if m.IsZero() {
+			return screen.Line{}
+		}
+		return screen.Line{Spans: []screen.Span{{Text: a.text(m)}}, Dim: dim}
+	}
+	ov := screen.Overlay{
+		Kind:  screen.OverlayTrust,
+		Title: msg.T("trust.title"),
+		Lines: []screen.Line{
+			// the path is drawn as it is, its control characters as signs
+			line(msg.S(Visible(a.Root)), true),
+			line(msg.Msg{}, false),
+			line(msg.T("trust.uses"), false),
+			line(msg.T("trust.uses.project"), false),
+			line(msg.T("trust.uses.git"), false),
+			line(msg.T("trust.restricted"), false),
+			line(msg.T("trust.always"), true),
+		},
+		Items: []screen.Item{
+			{Label: msg.T("trust.choice.this")},
+			{Label: msg.T("trust.choice.parent", Visible(filepath.Dir(a.Root)))},
+			{Label: msg.T("trust.choice.not")},
+		},
+		Hint: msg.T("trust.hint"),
+	}
+	if a.TrustAsk != nil {
+		ov.Active = a.TrustAsk.Sel
+	}
+	return ov
+}

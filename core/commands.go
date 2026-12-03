@@ -308,7 +308,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		}
 		a.InfoText(msg.T("ex.lsprestarted"))
 	case "config-reload":
-		cfg, err := config.Load(a.Root, a.build().Config)
+		cfg, err := config.Load(a.Root, a.configOptions())
 		if err != nil {
 			// Unlike at startup the editor is running: keep the settings it has
 			// and say what is wrong.

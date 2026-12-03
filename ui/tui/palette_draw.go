@@ -27,6 +27,34 @@ func drawPalette(ov screen.Overlay, in *core.InputField, w int) []string {
 	return out
 }
 
+// drawTrust draws the question whether to trust the folder as a box w cells
+// wide: the title, the lines that explain it (a dim one is a note), the
+// answers, and the hint.
+func drawTrust(ov screen.Overlay, w int) []string {
+	text := func(s string) string { return core.Fit(" "+core.Visible(s), w) }
+	out := []string{stPaletteBox.Render(text(tr(ov.Title)))}
+	for _, l := range ov.Lines {
+		var sb strings.Builder
+		for _, sp := range l.Spans {
+			sb.WriteString(sp.Text)
+		}
+		if l.Dim {
+			out = append(out, stPaletteDim.Render(text(sb.String())))
+		} else {
+			out = append(out, stPalette.Render(text(sb.String())))
+		}
+	}
+	out = append(out, stPalette.Render(text("")))
+	for i, it := range ov.Items {
+		if i == ov.Active {
+			out = append(out, stPaletteSel.Render(text(tr(it.Label))))
+		} else {
+			out = append(out, stPalette.Render(text(tr(it.Label))))
+		}
+	}
+	return append(out, stPalette.Render(text("")), stPaletteDim.Render(text(tr(ov.Hint))))
+}
+
 func renderItem(it screen.Item, w int, selected bool) string {
 	base, hi := stPalette, stPaletteHi
 	if selected {

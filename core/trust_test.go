@@ -1,0 +1,265 @@
+package core
+
+import (
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/config"
+)
+
+// untrusted gives the test a state directory with no trusted folders.
+func untrusted(t *testing.T) {
+	t.Helper()
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+}
+
+// projectWithConfig is a folder whose project settings make line numbers
+// relative (the default is absolute).
+func projectWithConfig(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
+	if err := os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestTrustCoversTheFolderAndItsSubfolders(t *testing.T) {
+	untrusted(t)
+	o := config.Options{}
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	os.Mkdir(sub, 0o755)
+	if isTrusted(o, dir) {
+		t.Fatal("trusted before it was trusted")
+	}
+	if err := trustFolder(o, dir); err != nil {
+		t.Fatal(err)
+	}
+	if !isTrusted(o, dir) || !isTrusted(o, sub) {
+		t.Fatal("the folder or its subfolder is not trusted")
+	}
+	if isTrusted(o, filepath.Dir(dir)) || isTrusted(o, dir+"x") {
+		t.Fatal("a folder outside is trusted")
+	}
+	// a nightly build keeps a list of its own
+	if isTrusted(config.Options{DirSuffix: "-nightly"}, dir) {
+		t.Fatal("the nightly build shares the list")
+	}
+}
+
+// A folder with project settings that is not trusted opens in restricted
+// mode without them, and asks. Trusting it reads them.
+func TestUntrustedFolderOpensRestrictedAndAsks(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	a := newApp(dir, "")
+	if !a.Restricted || a.TrustAsk == nil {
+		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
+	}
+	if a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatal("the project settings were read")
+	}
+	if a.StatusOf().Restricted.IsZero() {
+		t.Fatal("the status line does not say restricted mode")
+	}
+	keys(a, "j") // the question has the keys
+	if a.TrustAsk == nil || a.TrustAsk.Sel != trustParent {
+		t.Fatal("j did not move to the next answer")
+	}
+	keys(a, "k", "enter")
+	if a.Restricted || a.TrustAsk != nil {
+		t.Fatal("still restricted after Trust")
+	}
+	if a.Cfg.Editor.LineNumber != "relative" {
+		t.Fatal("the project settings were not read after Trust")
+	}
+	if !isTrusted(a.build().Config, dir) {
+		t.Fatal("the answer was not kept")
+	}
+	if b := newApp(dir, ""); b.Restricted || b.TrustAsk != nil {
+		t.Fatal("a trusted folder asks again")
+	}
+}
+
+func TestDontTrustKeepsRestrictedModeAndAsksNextTime(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	a := newApp(dir, "")
+	keys(a, "esc")
+	if !a.Restricted || a.TrustAsk != nil {
+		t.Fatalf("restricted = %v, asked = %v", a.Restricted, a.TrustAsk != nil)
+	}
+	// :config-reload keeps the project settings out too
+	a.ExecCommand("config-reload")
+	if a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatal("config-reload read the project settings")
+	}
+	if b := newApp(dir, ""); b.TrustAsk == nil {
+		t.Fatal("not asked the next time")
+	}
+}
+
+func TestTrustParentFolder(t *testing.T) {
+	untrusted(t)
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "p")
+	os.MkdirAll(filepath.Join(dir, ".shijimi-editor"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".shijimi-editor", "config.toml"), []byte("[editor]\nline-number = \"relative\"\n"), 0o644)
+	a := newApp(dir, "")
+	keys(a, "j", "enter")
+	if a.Restricted || !isTrusted(a.build().Config, filepath.Join(parent, "other")) {
+		t.Fatal("the parent folder is not trusted")
+	}
+}
+
+// A folder with nothing to restrict opens as it is, without asking.
+func TestFolderWithNothingToRestrictDoesNotAsk(t *testing.T) {
+	untrusted(t)
+	a := newApp(t.TempDir(), "")
+	if a.Restricted || a.TrustAsk != nil {
+		t.Fatal("asked for a folder with nothing to restrict")
+	}
+}
+
+// Single-file mode does not ask: an untrusted folder opens restricted.
+func TestSingleFileModeDoesNotAsk(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	a, err := newSingleCore(filepath.Join(dir, "a.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if !a.Restricted || a.TrustAsk != nil || a.Cfg.Editor.LineNumber != "absolute" {
+		t.Fatalf("restricted = %v, asked = %v, line-number = %s", a.Restricted, a.TrustAsk != nil, a.Cfg.Editor.LineNumber)
+	}
+}
+
+// gitRepo makes a repository whose own config has a filter and a diff driver
+// that leave marker when they run, and a.txt that uses them and has a change.
+func gitRepo(t *testing.T) (root, marker string) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	root = t.TempDir()
+	marker = filepath.Join(t.TempDir(), "ran")
+	git := func(a ...string) {
+		t.Helper()
+		cmd := exec.Command("git", a...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+	git("init", "-q")
+	git("config", "user.email", "t@example.com")
+	git("config", "user.name", "t")
+	os.WriteFile(filepath.Join(root, ".gitattributes"), []byte("*.txt filter=Mark diff=mark\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("a\n"), 0o644)
+	git("add", ".")
+	git("commit", "-qm", "init")
+	git("config", "filter.Mark.clean", "touch "+marker+"; cat")
+	git("config", "filter.Mark.smudge", "touch "+marker+"; cat")
+	git("config", "diff.mark.textconv", "touch "+marker+"; cat")
+	git("config", "diff.mark.command", "touch "+marker+"; true")
+	os.WriteFile(filepath.Join(root, "a.txt"), []byte("b\n"), 0o644)
+	return root, marker
+}
+
+// In restricted mode the git the editor runs uses none of the commands of the
+// repository's config, and the git that changes the repository does not run.
+func TestRestrictedGitRunsNoRepositoryCommand(t *testing.T) {
+	untrusted(t)
+	root, marker := gitRepo(t)
+	if !needsTrust(root) {
+		t.Fatal("a repository with a filter needs no trust")
+	}
+	restrict(root, true)
+	defer restrict(root, false)
+	for _, args := range [][]string{
+		{"status", "--porcelain"},
+		{"diff"},
+		{"diff", "HEAD"},
+		{"show", "HEAD"},
+		{"log", "-p", "-1"},
+	} {
+		if _, err := run(root, nil, "git", args...); err != nil {
+			t.Fatalf("git %v: %v", args, err)
+		}
+	}
+	projectFiles(root)
+	if _, err := os.Stat(marker); err == nil {
+		t.Fatal("a command in the repository's config ran")
+	}
+	for _, c := range [][]string{{"git", "checkout", "-q", "HEAD"}, {"git", "stash"}, {"git", "pull"}, {"gh", "pr", "checkout", "1"}} {
+		if _, err := run(root, nil, c[0], c[1:]...); !errors.Is(err, errRestricted) {
+			t.Fatalf("%v: err = %v", c, err)
+		}
+	}
+	// a subfolder of the folder is restricted too
+	sub := filepath.Join(root, "sub")
+	os.Mkdir(sub, 0o755)
+	if _, err := run(sub, nil, "git", "stash"); !errors.Is(err, errRestricted) {
+		t.Fatalf("subfolder: err = %v", err)
+	}
+	restrict(root, false)
+	if _, err := run(root, nil, "git", "status", "--porcelain"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(marker); err != nil {
+		t.Fatal("setup: the filter does not run outside restricted mode")
+	}
+}
+
+// What the user's own git config names is not a reason to ask.
+func TestUserGitConfigNeedsNoTrust(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not found")
+	}
+	global := filepath.Join(t.TempDir(), "gitconfig")
+	os.WriteFile(global, []byte("[filter \"lfs\"]\n\tclean = git-lfs clean -- %f\n"), 0o644)
+	t.Setenv("GIT_CONFIG_GLOBAL", global)
+	root := t.TempDir()
+	cmd := exec.Command("git", "init", "-q")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if needsTrust(root) {
+		t.Fatal("the user's own filter needs trust")
+	}
+	// what the repository's config includes counts as its own
+	os.WriteFile(filepath.Join(root, ".git", "more"), []byte("[diff]\n\texternal = x\n"), 0o644)
+	cmd = exec.Command("git", "config", "include.path", "more")
+	cmd.Dir = root
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v %s", err, out)
+	}
+	if !needsTrust(root) {
+		t.Fatal("an included diff.external needs no trust")
+	}
+}
+
+// The question names the folder and its parent, and the answers are in order.
+func TestTrustOverlay(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	a := newApp(dir, "")
+	ov := a.TrustOverlay()
+	if len(ov.Items) != trustChoices || ov.Active != trustThis {
+		t.Fatalf("items = %d, active = %d", len(ov.Items), ov.Active)
+	}
+	if got := ov.Lines[0].Spans[0].Text; got != dir {
+		t.Fatalf("path = %q", got)
+	}
+	if !strings.Contains(a.text(ov.Items[trustParent].Label), filepath.Dir(dir)) {
+		t.Fatalf("parent = %q", a.text(ov.Items[trustParent].Label))
+	}
+}
