@@ -86,8 +86,12 @@ func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
 func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	p.Path = filepath.Clean(p.Path)
 	rel := a.Rel(p.Path)
-	if st, err := os.Stat(p.Path); err != nil || st.IsDir() {
+	st, err := os.Stat(p.Path)
+	if err != nil || st.IsDir() {
 		return msg.T("ctl.point.nofile", rel), nil
+	}
+	if st.Size() > 10<<20 && a.openTab(p.Path) == nil {
+		return msg.T("app.toolarge", rel), nil // as OpenFile, before reading it to count the lines
 	}
 	n, err := a.lineCount(p.Path)
 	if err != nil {
@@ -103,12 +107,21 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	if !a.OpenFile(p.Path) {
 		return msg.T("ctl.cantopen").Add(rel), nil
 	}
+	a.syncHeads() // a tab just opened gets its HEAD view now, which is what is shown
 	t := a.CurText()
 	if t == nil || t.Path() != p.Path {
 		return msg.T("ctl.cantopen").Add(rel), nil // not text (an image, a video)
 	}
-	// The HEAD view of diff mode (diffhead.go) is made after this message from
-	// where the tab is; when it is there already, it is what is shown.
+	if t.Preview == PreviewFull {
+		t.Preview, t.scanned = PreviewSplit, false // the lines are not shown in the full preview
+	}
+	// The popups that hang from the cursor, and a completion that would replace
+	// up to it, belong to where it was.
+	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
+	a.closeSignature()
+	a.endSnippet()
+	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
+	// itself goes to the same place, for when the view is dropped.
 	for _, tab := range []*Tab{a.curTab(), t} {
 		b := tab.Buf
 		last := max(0, len(b.Lines)-1)
@@ -119,7 +132,6 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 		b.ScrollCol = 0
 		a.scrollToPoint(tab, start, end, p.Text)
 	}
-	a.HoverText, a.HoverAt = "", nil
 	a.pointSeq++
 	p.Lit, p.Bubble = true, p.Text != ""
 	a.Point = &p
@@ -130,18 +142,31 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 }
 
 // lineCount is the number of lines of the file at path as the editor would
-// show it: its open tab's (with the edits not saved yet), or the disk's.
+// show it: its open tab's (with the edits not saved yet), HEAD's when diff
+// mode shows HEAD on the right and the file is one of the changes (the tab
+// opened for it will show that), or the disk's.
 func (a *Core) lineCount(path string) (int, error) {
-	for _, t := range a.Tabs {
-		if t.Kind == TabText && t.Path() == path {
-			return len(a.shownTab(t).Buf.Lines), nil
-		}
+	if t := a.openTab(path); t != nil {
+		return len(a.shownTab(t).Buf.Lines), nil
+	}
+	if f := a.Gd.ByAbs[path]; a.headShown() && f != nil && f.Status != "binary" && f.Status != "deleted" {
+		return len(buffer.NewReadOnly(path, a.headText(f)).Lines), nil
 	}
 	b, err := buffer.Open(path)
 	if err != nil {
 		return 0, err
 	}
 	return len(b.Lines), nil
+}
+
+// openTab is the text tab of the file at path, or nil when it is not open.
+func (a *Core) openTab(path string) *Tab {
+	for _, t := range a.Tabs {
+		if t.Kind == TabText && t.Path() == path {
+			return t
+		}
+	}
+	return nil
 }
 
 // scrollToPoint scrolls t so that lines start to end and a bubble of text

@@ -236,3 +236,75 @@ func TestPointLinesWrap(t *testing.T) {
 		t.Errorf("cut overlay = %+v", ov.Lines)
 	}
 }
+
+func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.md")
+	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	a.CurText().Preview = PreviewFull
+	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	if a.CurText().Preview != PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview)
+	}
+}
+
+func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(numbered(20)), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	tb := a.CurText()
+	a.Mode = ModeInsert
+	a.Comp = &CompletionPopup{Tab: tb}
+	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	if a.Comp != nil {
+		t.Error("the completion of the old cursor is still open")
+	}
+}
+
+func TestPointRefusesALargeFileBeforeReadingIt(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "big.log")
+	if err := os.WriteFile(f, make([]byte, 0), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Truncate(f, 11<<20); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := newTestCore(t, dir, "", 100, 30)
+	if r, _ := pointCall(a, f, "1", "x"); r.OK || r.Error != "app.toolarge(big.log)" {
+		t.Errorf("large file: %+v", r)
+	}
+}
+
+func TestPointCountsTheLinesOfTheHeadSide(t *testing.T) {
+	a, file := sidesApp(t)
+	keys(a, "space", "g", "x") // the right side is HEAD
+	loadSides(a)
+	if !a.headShown() {
+		t.Fatal("HEAD is not shown on the right")
+	}
+	a.CloseTab(true)
+	// The working tree is shorter than HEAD (20 lines): the lines of HEAD count.
+	os.WriteFile(file, []byte("a\nb\n"), 0o644)
+	if r, _ := pointCall(a, file, "15", "x"); !r.OK {
+		t.Fatalf("point at a line of HEAD: %+v", r)
+	}
+	if a.Cur().Buf.Cur.Row != 14 || !a.Cur().Buf.ReadOnly {
+		t.Errorf("cursor row = %d, HEAD view = %v", a.Cur().Buf.Cur.Row, a.Cur().Buf.ReadOnly)
+	}
+	// HEAD ends with a newline: 20 lines and the empty 21st.
+	if r, _ := pointCall(a, file, "22", "x"); r.OK {
+		t.Error("a line past HEAD's end was taken")
+	}
+	if a.Cur().Buf.Cur.Row != 14 {
+		t.Errorf("cursor row = %d", a.Cur().Buf.Cur.Row)
+	}
+}

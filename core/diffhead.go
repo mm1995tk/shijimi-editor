@@ -2,6 +2,7 @@ package core
 
 import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -62,17 +63,21 @@ func (a *Core) syncHeads() {
 		if t.head != nil && t.headRev == a.Gd.head {
 			continue
 		}
-		text := ""
-		if out, err := run(a.GitTopDir(), nil, "git", "show", a.Gd.head+":"+f.Path()); err == nil {
-			text = string(out)
-		}
-		h := NewTab(buffer.NewReadOnly(t.Buf.Path, text))
+		h := NewTab(buffer.NewReadOnly(t.Buf.Path, a.headText(f)))
 		h.Buf.UseTabs = t.Buf.UseTabs
 		h.Buf.Cur = h.Buf.ClampPos(buffer.Pos{Row: t.Buf.Cur.Row})
 		h.Buf.ScrollRow = min(t.Buf.ScrollRow, max(0, len(h.Buf.Lines)-1))
 		t.head, t.headRev = h, a.Gd.head
 		a.Follow = true
 	}
+}
+
+// headText is the file of f at the commit HEAD ("" when git cannot show it).
+func (a *Core) headText(f *diff.File) string {
+	if out, err := run(a.GitTopDir(), nil, "git", "show", a.Gd.head+":"+f.Path()); err == nil {
+		return string(out)
+	}
+	return ""
 }
 
 // heads is the HEAD views of the open tabs.
