@@ -222,3 +222,28 @@ func TestPointDuringATour(t *testing.T) {
 		t.Errorf("q: tour=%v point=%+v", a.Tour, a.Point)
 	}
 }
+
+// An image, a video or a PDF is not a stop: the tour is refused before
+// anything opens, and the tour that was running goes on.
+func TestTourRefusesAStopThatIsNotText(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fb, Line: "2"}, ctl.TourStop{Path: fb, Line: "4"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	dir := filepath.Dir(fa)
+	for _, name := range []string{"pic.png", "clip.mp4", "doc.pdf"} {
+		f := filepath.Join(dir, name)
+		os.WriteFile(f, []byte("1\n2\n3\n"), 0o644) // lines enough to count
+		r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "1"}, ctl.TourStop{Path: f, Line: "2"})
+		if want := "ctl.tour.stop(2)ctl.cantopen()" + name; r.OK || r.Error != want {
+			t.Errorf("%s: %+v, want %q", name, r, want)
+		}
+		if r, _ := pointCall(a, f, "1", ""); r.OK {
+			t.Errorf("point %s: %+v", name, r)
+		}
+	}
+	at(t, a, 0, 2, fb, 1)
+	if len(a.Tabs) != 1 {
+		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs))
+	}
+}
