@@ -181,12 +181,12 @@ func repoGitCommands(root string) (filters []string, other bool) {
 			other = true
 		}
 	}
-	return filters, other || hasIndexHook(root)
+	return filters, other
 }
 
 // hasIndexHook reports whether the repository's own folder of hooks has
 // post-index-change, the hook that git status can run. A folder of hooks that
-// the repository's config names counts as other above.
+// the repository's config names counts as other in repoGitCommands.
 func hasIndexHook(root string) bool {
 	// the hooks are shared by the worktrees of a repository
 	cmd := gitCommand("rev-parse", "--git-common-dir")
@@ -210,7 +210,7 @@ func needsTrust(root string) bool {
 		return true
 	}
 	filters, other := repoGitCommands(root)
-	return len(filters) > 0 || other
+	return len(filters) > 0 || other || hasIndexHook(root)
 }
 
 // restriction is how the git of a folder in restricted mode runs: the filters
