@@ -523,3 +523,24 @@ func TestTrustCommandAsks(t *testing.T) {
 		t.Fatal("asked for a trusted folder")
 	}
 }
+
+// A paste while the question is open changes nothing behind it.
+func TestPasteWhileAskedDoesNothing(t *testing.T) {
+	untrusted(t)
+	dir := projectWithConfig(t)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o644)
+	a := newApp(dir, filepath.Join(dir, "a.txt"))
+	defer a.Close()
+	if a.TrustAsk == nil {
+		t.Fatal("not asked")
+	}
+	// insert mode, as with a key bound to :trust in [keys.insert]
+	q := a.TrustAsk
+	a.TrustAsk = nil
+	keys(a, "i")
+	a.TrustAsk = q
+	a.HandlePaste(Paste{Content: "x"})
+	if got := a.CurText().Buf.Text(); got != "a\n" {
+		t.Fatalf("buffer = %q", got)
+	}
+}
