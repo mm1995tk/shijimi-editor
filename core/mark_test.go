@@ -150,6 +150,48 @@ func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
 	}
 }
 
+// A new mark on a line takes the place of the one another shj put there
+// since this one read the marks.
+func TestMarkOnTheLineOfAnotherEditorsMark(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b.markList() // read before a puts any mark
+	markCall(t, a, "add", fa, "3", "from a")
+	markCall(t, b, "add", fa, "3", "from b")
+	file, _ := marksFile(a.build().Config, a.Root)
+	if got := readMarksFile(file); len(got) != 1 || got[0].Note != "from b" {
+		t.Fatalf("file after the same line = %v", got)
+	}
+}
+
+// A mark that another shj moved is still the same mark: removing it removes
+// it.
+func TestMarkMovedByAnotherEditorIsRemoved(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "3", "look")
+	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	b.markList() // read before a moves it
+	file, _ := marksFile(a.build().Config, a.Root)
+	a.OpenFile(fa)
+	ta := a.CurText()
+	ta.Buf.SetCursor(0, 0, false)
+	ta.Buf.Insert("new\n")
+	runMarkWrites(t, a, a.ExecCommand("wa")) // the mark moves to line 4 in the file
+	if got := readMarksFile(file); len(got) != 1 || got[0].Line != 3 {
+		t.Fatalf("file after the save = %v", got)
+	}
+	b.OpenFile(fa)
+	tb := b.CurText()
+	tb.Buf.SetCursor(3, 0, false)
+	runMarkWrites(t, b, b.removeMarkAtCursor())
+	if got := readMarksFile(file); len(got) != 0 {
+		t.Errorf("file after b removed it = %v", got)
+	}
+	if got := b.markList().list; len(got) != 0 {
+		t.Errorf("b = %v", got)
+	}
+}
+
 // A change whose write failed is written by the next write, and stays in the
 // editor meanwhile.
 func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {

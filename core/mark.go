@@ -2,6 +2,7 @@ package core
 
 import (
 	"cmp"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -35,6 +36,7 @@ import (
 
 // LineMark is one mark.
 type LineMark struct {
+	ID   string // made when it is put; tells the mark from others when its line has moved (in this shj or in another)
 	Path string // the file, an absolute path
 	Line int    // the line, 0-based, where it was put (or last found)
 	Text string // the text of the line when it was put, to follow the line when the file changes
@@ -101,6 +103,7 @@ type marksJSON struct {
 }
 
 type markJSON struct {
+	ID   string `json:"id"`
 	Path string `json:"path"`
 	Line int    `json:"line"`
 	Text string `json:"text"`
@@ -135,7 +138,12 @@ func readMarksFile(file string) []LineMark {
 	var list []LineMark
 	for _, m := range in.Marks {
 		if filepath.IsAbs(m.Path) && m.Line >= 1 {
-			list = append(list, LineMark{Path: filepath.Clean(m.Path), Line: m.Line - 1, Text: m.Text, Note: m.Note})
+			id := m.ID
+			if id == "" { // written by hand: an ID that every shj makes alike from the mark
+				sum := sha256.Sum256(fmt.Appendf(nil, "%s\x00%d\x00%s\x00%s", m.Path, m.Line, m.Text, m.Note))
+				id = hex.EncodeToString(sum[:8])
+			}
+			list = append(list, LineMark{ID: id, Path: filepath.Clean(m.Path), Line: m.Line - 1, Text: m.Text, Note: m.Note})
 		}
 	}
 	sortMarks(list)
@@ -209,7 +217,7 @@ func writeMarksLocked(file, root string, ops []markOp) ([]LineMark, error) {
 	}
 	out := marksJSON{Folder: root, Marks: []markJSON{}}
 	for _, m := range list {
-		out.Marks = append(out.Marks, markJSON{Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
+		out.Marks = append(out.Marks, markJSON{ID: m.ID, Path: m.Path, Line: m.Line + 1, Text: m.Text, Note: m.Note})
 	}
 	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
@@ -397,15 +405,13 @@ func (a *Core) settleMarks(t *Tab) []Effect {
 	if t == nil || t.Kind != TabText {
 		return nil
 	}
-	moved := map[LineMark]LineMark{} // the mark as it was -> where it is now
+	moved := map[string]int{} // the ID of a mark -> the line it is on now
 	for _, m := range a.markList().list {
 		if m.Path != t.Buf.Path {
 			continue
 		}
 		if l := placeMark(m, t.Buf.Lines); l != m.Line && l < len(t.Buf.Lines) && string(t.Buf.Lines[l]) == m.Text {
-			n := m
-			n.Line = l
-			moved[m] = n
+			moved[m.ID] = l
 		}
 	}
 	if len(moved) == 0 {
@@ -414,19 +420,30 @@ func (a *Core) settleMarks(t *Tab) []Effect {
 	return a.changeMarks(func(list []LineMark) []LineMark {
 		out := slices.Clone(list)
 		for i, m := range out {
-			if n, ok := moved[m]; ok {
-				out[i] = n
+			if l, ok := moved[m.ID]; ok {
+				out[i].Line = l
 			}
 		}
 		return out
 	})
 }
 
-// removeOp is the change that removes the marks gone (as they were).
+// removeOp is the change that removes the marks gone, by their IDs: another
+// shj may have moved them since.
 func removeOp(gone []LineMark) markOp {
 	return func(list []LineMark) []LineMark {
-		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool { return slices.Contains(gone, m) })
+		return slices.DeleteFunc(slices.Clone(list), func(m LineMark) bool {
+			return slices.ContainsFunc(gone, func(g LineMark) bool { return g.ID == m.ID })
+		})
 	}
+}
+
+// newMarkID is the ID of a mark put now: random, so that the marks that two
+// shjs put in one folder do not share one.
+func newMarkID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:]) // crypto/rand.Read does not fail
+	return hex.EncodeToString(b[:])
 }
 
 // clearOp is the change that removes the marks of the file at path, or all of
@@ -637,15 +654,14 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	if err != nil {
 		return CtlResponse{Error: msg.Cat(msg.T("ctl.cantopen"), a.Rel(p.Path), ": ", msg.Of(err))}, nil
 	}
-	mk := LineMark{Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
-	var old []LineMark // the marks on the line, whose note the new one takes
-	for _, o := range a.markList().list {
-		if o.Path == mk.Path && placeMark(o, lines) == mk.Line {
-			old = append(old, o)
-		}
-	}
+	mk := LineMark{ID: newMarkID(), Path: p.Path, Line: p.Start, Text: string(lines[p.Start]), Note: note}
+	// The marks on the line, whose note the new one takes, are found in the
+	// list the change is applied to: the one in the file has the marks that
+	// another shj put there since this one read it.
 	return CtlResponse{OK: true}, a.changeMarks(func(list []LineMark) []LineMark {
-		return append(removeOp(append(old, mk))(list), mk)
+		return append(slices.DeleteFunc(slices.Clone(list), func(o LineMark) bool {
+			return o.ID == mk.ID || o.Path == mk.Path && placeMark(o, lines) == mk.Line
+		}), mk)
 	})
 }
 
