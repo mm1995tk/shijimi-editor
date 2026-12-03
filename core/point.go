@@ -82,44 +82,84 @@ func (a *Core) ctlPoint(r ctl.Request) (CtlResponse, []Effect) {
 // lights the lines; the light ends after fade (0 = it stays). The keys stay
 // where they are, so a person talking to the agent in the terminal goes on
 // doing so. The answer is the reason when p cannot be shown; a file or a
-// line that is not there is found before anything changes.
+// line that is not there is found before anything changes (pointTarget).
 func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
+	p, m := a.pointTarget(p)
+	if !m.IsZero() {
+		return m, nil
+	}
+	t, m := a.openPointed(p)
+	if !m.IsZero() {
+		return m, nil
+	}
+	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
+	a.placeAtPoint(t, p)
+	a.pointSeq++
+	p.Lit, p.Bubble = true, p.Text != ""
+	a.Point = &p
+	if fade <= 0 {
+		return msg.Msg{}, nil
+	}
+	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.pointSeq}}}
+}
+
+// pointTarget checks, changing nothing, that p can be shown: the file is
+// there, not too large, and has the lines. The answer is p with the path it
+// is opened by (the name of a tab open through a symbolic link), or the
+// reason it cannot be shown.
+func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 	p.Path = filepath.Clean(p.Path)
 	rel := a.Rel(p.Path)
 	st, err := os.Stat(p.Path)
 	if err != nil || st.IsDir() {
-		return msg.T("ctl.point.nofile", rel), nil
+		return p, msg.T("ctl.point.nofile", rel)
 	}
-	if st.Size() > 10<<20 && a.openTab(p.Path) == nil {
-		return msg.T("app.toolarge", rel), nil // as OpenFile, before reading it to count the lines
+	open := a.openTab(p.Path)
+	if st.Size() > 10<<20 && open == nil {
+		return p, msg.T("app.toolarge", rel) // as OpenFile, before reading it to count the lines
 	}
 	n, err := a.lineCount(p.Path)
 	if err != nil {
-		return msg.Cat(msg.T("ctl.cantopen"), rel, ": ", msg.Of(err)), nil
+		return p, msg.Cat(msg.T("ctl.cantopen"), rel, ": ", msg.Of(err))
 	}
 	if p.End >= n {
-		return msg.T("ctl.point.outside", p.End+1, rel, n), nil
+		return p, msg.T("ctl.point.outside", p.End+1, rel, n)
 	}
-	if t := a.openTab(p.Path); t != nil {
-		p.Path = t.Path() // the tab open through a symbolic link, not a second one
+	if open != nil {
+		p.Path = open.Path() // the tab open through a symbolic link, not a second one
 	}
+	return p, msg.Msg{}
+}
+
+// openPointed shows the file of p, which pointTarget checked: in the diff of
+// diff mode at its changed side when it is one of the changes, with its
+// source in view when it is a Markdown file shown as a full preview. The
+// answer is the tab that shows it (the HEAD view of diff mode when there is
+// one), or the reason it cannot be shown (not text: an image, a video).
+func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
+	rel := a.Rel(p.Path)
 	a.pushJump()
 	if f := a.Gd.ByAbs[p.Path]; a.Gd.On && f != nil {
 		a.Gd.Left = false // the changed side, where the lines are
 	}
 	if !a.OpenFile(p.Path) {
-		return msg.T("ctl.cantopen").Add(rel), nil
+		return nil, msg.T("ctl.cantopen").Add(rel)
 	}
 	a.syncHeads() // a tab just opened gets its HEAD view now, which is what is shown
 	t := a.CurText()
 	if t == nil || !sameFile(t.Path(), p.Path) {
-		return msg.T("ctl.cantopen").Add(rel), nil // not text (an image, a video)
+		return nil, msg.T("ctl.cantopen").Add(rel)
 	}
-	// A file open through a symbolic link keeps the name it was opened by.
-	p.Path = t.Path()
 	if t.Preview == PreviewFull {
 		t.Preview, t.scanned = PreviewSplit, false // the lines are not shown in the full preview
 	}
+	return t, msg.Msg{}
+}
+
+// placeAtPoint closes what hangs from the cursor, puts the cursor on the
+// first line of p in t and scrolls t so that the lines and the bubble are in
+// view.
+func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
 	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
@@ -136,13 +176,6 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 		b.ScrollCol = 0
 		a.scrollToPoint(tab, start, end, p.Text)
 	}
-	a.pointSeq++
-	p.Lit, p.Bubble = true, p.Text != ""
-	a.Point = &p
-	if fade <= 0 {
-		return msg.Msg{}, nil
-	}
-	return msg.Msg{}, []Effect{StartTimer{After: fade, Fire: PointFade{a.pointSeq}}}
 }
 
 // lineCount is the number of lines of the file at path as the editor would
