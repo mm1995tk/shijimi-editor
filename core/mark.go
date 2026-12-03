@@ -658,6 +658,12 @@ func (a *Core) ctlMarkAdd(r ctl.Request) (CtlResponse, []Effect) {
 	if !m.IsZero() {
 		return CtlResponse{Error: m}, nil
 	}
+	// The change is applied again when the file is written, later: it keeps a
+	// copy of the lines, since those of an open buffer change as it is edited.
+	lines = slices.Clone(lines)
+	for i, l := range lines {
+		lines[i] = slices.Clone(l)
+	}
 	// The marks on the line, whose note the new one takes, are found in the
 	// list the change is applied to: the one in the file has the marks that
 	// another shj put there since this one read it.

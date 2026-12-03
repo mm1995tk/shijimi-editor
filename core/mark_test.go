@@ -275,6 +275,28 @@ func TestMarkWritesKeepTheirOrder(t *testing.T) {
 	}
 }
 
+// A mark added to an open file replaces the mark on the line it had when it
+// was added, though the lines move before the change is written.
+func TestMarkAddKeepsItsLines(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	a.OpenFile(fa)
+	markCall(t, a, "add", fa, "3", "three")
+	markCall(t, a, "add", fa, "4", "four")
+	ch := make(chan CtlResponse, 1)
+	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "3", Text: "new"}, Reply: ch})
+	ls := a.CurText().Buf.Lines
+	ls[2], ls[3] = ls[3], ls[2] // the lines swap in place before the write
+	runMarkWrites(t, a, effs)
+	file, _ := marksFile(a.build().Config, a.Root)
+	var notes []string
+	for _, m := range readMarksFile(file) {
+		notes = append(notes, m.Note)
+	}
+	if got := strings.Join(notes, ","); got != "new,four" {
+		t.Errorf("file = %s", got)
+	}
+}
+
 // A file that got shorter between the check of the line and the read the
 // mark is made from refuses the mark.
 func TestNewMarkOnAFileThatGotShorter(t *testing.T) {
