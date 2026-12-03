@@ -6,7 +6,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
@@ -53,19 +52,13 @@ func readTour(name string) ([]ctl.TourStop, error) {
 	return out, nil
 }
 
-// tourLine is the lines of a stop as "point" takes them: a JSON string as it
-// is, a number as its digits. Anything else is passed on as written, for the
-// editor to answer that it is not a line.
+// tourLine is the lines of a stop as "point" takes them: a JSON string is its
+// contents, anything else is passed on as written (a number as its digits),
+// for the editor to answer when it is not a line.
 func tourLine(raw json.RawMessage) string {
 	var s string
 	if json.Unmarshal(raw, &s) == nil {
 		return s
-	}
-	var n json.Number
-	if json.Unmarshal(raw, &n) == nil {
-		if i, err := strconv.Atoi(n.String()); err == nil {
-			return strconv.Itoa(i)
-		}
 	}
 	return strings.TrimSpace(string(raw))
 }
