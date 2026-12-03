@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
@@ -282,14 +283,14 @@ func (e *Explorer) loadGitStatus() {
 		if xy == "!!" {
 			abs := filepath.Join(topDir, strings.TrimSuffix(path, "/"))
 			e.ignored[abs] = true
-			if len(report.Ignored) < maxGitMarks && budget >= len(abs) {
-				budget -= len(abs)
+			if n := jsonLen(abs); len(report.Ignored) < maxGitMarks && budget >= n {
+				budget -= n
 				report.Ignored = append(report.Ignored, abs)
 			}
 			continue
 		}
-		if abs := filepath.Join(topDir, path); len(report.Status) < maxGitMarks && budget >= len(abs) {
-			budget -= len(abs)
+		if abs := filepath.Join(topDir, path); len(report.Status) < maxGitMarks && budget >= jsonLen(abs) {
+			budget -= jsonLen(abs)
 			report.Status[abs] = xy
 		}
 		letter := "M"
@@ -317,9 +318,28 @@ func (e *Explorer) loadGitStatus() {
 // like maxDiffFiles for the list of changes.
 const maxGitMarks = 5000
 
-// maxGitBytes is how many bytes of paths ctl.PrimaryGit has at most in all,
-// so that the line stays far under its limit however long the paths are.
+// maxGitBytes is how many bytes the paths of ctl.PrimaryGit take in JSON at
+// most in all, so that the line stays far under its limit however long the
+// paths are.
 const maxGitBytes = 1 << 20
+
+// jsonLen is at most how many bytes s takes as a JSON string: a byte that JSON
+// escapes (a control character, ", \, <, > and &, or one that is not UTF-8)
+// takes up to 6.
+func jsonLen(s string) int {
+	n := 2
+	for i := 0; i < len(s); {
+		r, size := utf8.DecodeRuneInString(s[i:])
+		switch {
+		case r == utf8.RuneError && size == 1, r < 0x20, r == '"', r == '\\', r == '<', r == '>', r == '&', r == 0x2028, r == 0x2029:
+			n += 6
+		default:
+			n += size
+		}
+		i += size
+	}
+	return n
+}
 
 // setReport keeps the status for a GUI, and the value already kept when the
 // status is the same.

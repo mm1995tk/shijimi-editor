@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -94,5 +95,15 @@ func TestExplorerGitReportKeepsUnderTheBytes(t *testing.T) {
 	}
 	if n > maxGitBytes || len(r.Status) == 0 || len(r.Status) == 5000 {
 		t.Errorf("%d paths, %d bytes", len(r.Status), n)
+	}
+}
+
+// jsonLen is never less than the length of the JSON string.
+func TestJSONLenCoversTheEscapes(t *testing.T) {
+	for _, s := range []string{"", "a/b.txt", "<&>", "\x01\x1f", "\"\\", "\xff\xfe", "日本語", " "} {
+		b, _ := json.Marshal(s)
+		if jsonLen(s) < len(b) {
+			t.Errorf("%q: %d < %d", s, jsonLen(s), len(b))
+		}
 	}
 }
