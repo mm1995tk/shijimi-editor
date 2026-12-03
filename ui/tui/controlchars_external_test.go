@@ -23,6 +23,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 	item := screen.Item{Label: msg.S(bad), Detail: msg.S(bad), Kind: msg.S(bad)}
 	card := ov
 	card.View = &screen.Viewport{Rows: 1, Cols: 30, Total: 1}
+	pr := &core.PrInfo{Number: 1, Title: bad, State: bad, BaseRefName: bad}
+	pr.Author.Login = bad
 	a := mustNew(t.TempDir(), "")
 	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
@@ -39,6 +41,8 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Count: 1, Items: []core.AgentOffer{{Title: bad, Detail: bad}}, Started: true, Name: bad,
 			Perms: [][]string{{bad}}, Hint: bad,
 		}, 60, 12, false),
+		"compare bar":   {drawCompareBar(bad, pr, core.RightWork, 300)},
+		"changes error": drawChanges(core.ChangesList{Err: msg.S(bad)}, 60, 2, false, false),
 		"diagnostic": drawTextPane(screen.Pane{Kind: screen.KindText, Viewport: screen.Viewport{Rows: 1, Cols: 60},
 			Lines: []screen.Line{{Spans: []screen.Span{{Text: "code"}}, Diag: []screen.Diagnostic{{Severity: screen.SeverityError, Message: bad}}}}},
 			80, 1, core.EditorOpts{}),
