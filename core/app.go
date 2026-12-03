@@ -114,6 +114,8 @@ type Core struct {
 	hoverPosOK  bool
 	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
 	Ctx         *CtxPreview
+	Point       *Pointer // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq    int      // bumped on every pointing; the timer of an older one's light is dropped
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -1148,6 +1150,15 @@ func (a *Core) HandleKey(in Key) []Effect {
 			return cmd
 		}
 	}
+	if a.Point != nil && a.Point.Bubble && a.Focus != FocusTerminal {
+		// The bubble of a pointing closes at a key that does not go to the
+		// terminal (where the person may be talking to the agent): Esc only
+		// closes it, any other key closes it and goes on.
+		a.closePointBubble()
+		if key == "esc" {
+			return nil
+		}
+	}
 	if a.HoverText != "" {
 		if d := hoverScrollKey(key); d != 0 {
 			a.ScrollHover(d)
@@ -1628,6 +1639,9 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		IndentGuides: a.Cfg.Editor.IndentGuides,
 		title:        a.TitleOf(t),
 		diags:        a.Lsp.diagnostics(t.Buf.Path),
+	}
+	if s, e, ok := a.pointLit(t); ok {
+		o.point = &[2]int{s, e}
 	}
 	if a.FindOpen {
 		o.Query = a.FindInput.Value()
