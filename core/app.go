@@ -118,6 +118,7 @@ type Core struct {
 	pointSeq    int        // bumped on every pointing; the timer of an older one's light is dropped
 	marks       *markState // the marks of agents (mark.go); nil until first needed
 	markGen     int        // bumped on every change of the marks; a diff view built before it is out of date
+	noteFit     noteFit    // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 	Tour        *Tour      // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)

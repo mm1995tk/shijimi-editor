@@ -375,6 +375,33 @@ func TestMarkRowsInTheScroll(t *testing.T) {
 	}
 }
 
+// Note rows that come above a cursor in view keep it in view; a view the
+// person scrolled away from the cursor stays where it is.
+func TestMarkRowsKeepTheCursorInView(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	a.OpenFile(fa)
+	tb := a.CurText()
+	tb.Buf.SetCursor(18, 0, false)
+	a.FitCursor(tb, 80, 20)
+	tb.Buf.ScrollRow = 0 // the cursor on the row before the bottom one
+	a.FitCursor(tb, 80, 20)
+	for _, l := range []string{"3", "5", "7"} {
+		markCall(t, a, "add", fa, l, "n"+l)
+	}
+	a.FitCursor(tb, 80, 20)
+	if r := a.TextRowOf(tb, 18); r < 0 || r >= 20 {
+		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
+	}
+
+	tb.Buf.ScrollRow = 50 // scrolled away from the cursor
+	a.FitCursor(tb, 80, 20)
+	markCall(t, a, "add", fa, "9", "n9")
+	a.FitCursor(tb, 80, 20)
+	if tb.Buf.ScrollRow != 50 {
+		t.Errorf("scroll = %d, want 50", tb.Buf.ScrollRow)
+	}
+}
+
 func TestMarkRowsOfTheDiff(t *testing.T) {
 	a, file := gitDiffApp(t)
 	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
