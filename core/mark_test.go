@@ -1,0 +1,373 @@
+package core
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/screen"
+)
+
+// markCall sends "mark" and returns the reply; the writes of the marks file it
+// asked for are carried out.
+func markCall(t *testing.T, a *App, op, path, line, text string) ctl.Response {
+	t.Helper()
+	ch := make(chan CtlResponse, 1)
+	effs := a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: op, Path: path, Line: line, Text: text}, Reply: ch})
+	runMarkWrites(t, a, effs)
+	for _, e := range effs {
+		if rc, ok := e.(ReplyCtl); ok {
+			rc.To <- rc.Resp
+		}
+	}
+	return (<-ch).Wire(tt)
+}
+
+// runMarkWrites carries out the writes of the marks file among effs.
+func runMarkWrites(t *testing.T, a *App, effs []Effect) {
+	t.Helper()
+	for _, e := range effs {
+		if r, ok := e.(Run); ok {
+			if ev := r.Run(); ev != nil {
+				if s, ok := ev.(MarksSaved); ok && s.Err != nil {
+					t.Fatalf("write: %v", s.Err)
+				}
+				a.Update(ev)
+			}
+		}
+	}
+}
+
+func TestMarkAddListClear(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	if r := markCall(t, a, "add", fa, "37", "  check\nthis  "); !r.OK {
+		t.Fatalf("add: %+v", r)
+	}
+	if r := markCall(t, a, "add", fb, "2", "b two"); !r.OK {
+		t.Fatalf("add: %+v", r)
+	}
+	if r := markCall(t, a, "add", fa, "5", "a five"); !r.OK {
+		t.Fatalf("add: %+v", r)
+	}
+	// the same line again takes the new words
+	if r := markCall(t, a, "add", fa, "5", "a five again"); !r.OK {
+		t.Fatalf("add: %+v", r)
+	}
+	r := markCall(t, a, "list", "", "", "")
+	want := "a.txt:5: a five again\na.txt:37: check this\nb.txt:2: b two"
+	if !r.OK || r.Message != want {
+		t.Fatalf("list = %+v, want %q", r, want)
+	}
+	if a.MarkCount(fa) != 2 || a.MarkCount(fb) != 1 {
+		t.Errorf("counts = %d %d", a.MarkCount(fa), a.MarkCount(fb))
+	}
+	if r := markCall(t, a, "clear", fa, "", ""); !r.OK || r.Message != tt(msg.T("mark.cleared", 2)) {
+		t.Errorf("clear a = %+v", r)
+	}
+	if r := markCall(t, a, "list", "", "", ""); r.Message != "b.txt:2: b two" {
+		t.Errorf("list after clear = %q", r.Message)
+	}
+	if r := markCall(t, a, "clear", "", "", ""); !r.OK {
+		t.Errorf("clear = %+v", r)
+	}
+	if r := markCall(t, a, "list", "", "", ""); r.Message != "" {
+		t.Errorf("list after clear all = %q", r.Message)
+	}
+}
+
+func TestMarkRefusesWhatIsNotThere(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	for _, c := range []struct{ path, line, text, why string }{
+		{fa, "102", "x", "outside"},
+		{fa, "0", "x", "line 0"},
+		{fa, "3-4", "x", "a range"},
+		{fa, "3", "  ", "no words"},
+		{filepath.Join(a.Root, "none.txt"), "1", "x", "no file"},
+		{"rel.txt", "1", "x", "relative"},
+	} {
+		if r := markCall(t, a, "add", c.path, c.line, c.text); r.OK || r.Error == "" {
+			t.Errorf("%s: %+v", c.why, r)
+		}
+	}
+	if r := markCall(t, a, "nope", "", "", ""); r.OK {
+		t.Errorf("unknown op: %+v", r)
+	}
+	if len(a.markList().list) != 0 {
+		t.Errorf("marks = %v", a.markList().list)
+	}
+}
+
+// The marks of a folder are kept in the user's state directory and read by
+// the next editor of the folder.
+func TestMarksAreKeptForTheFolder(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "3", "kept")
+	file, _ := marksFile(a.build().Config, a.Root)
+	if !strings.HasPrefix(file, os.Getenv("XDG_STATE_HOME")) {
+		t.Fatalf("marks file %s is not in the state directory", file)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatalf("no marks file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(a.Root, ".shijimi-editor")); err == nil {
+		t.Error("something was written in the folder")
+	}
+	b, _ := newTestCore(t, a.Root, "", 100, 30)
+	if got := b.markList().list; len(got) != 1 || got[0].Path != fa || got[0].Line != 2 || got[0].Note != "kept" || got[0].Text != "line 3" {
+		t.Errorf("read back = %+v", got)
+	}
+	markCall(t, b, "clear", "", "", "")
+	if _, err := os.Stat(file); !os.IsNotExist(err) {
+		t.Errorf("the file of no marks is still there: %v", err)
+	}
+}
+
+// An older write that ends after a newer one does not undo it.
+func TestMarkWritesKeepTheirOrder(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "m.json")
+	if err := writeMarks(file, 1000002, []byte("new"), false); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeMarks(file, 1000001, []byte("old"), false); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != "new" {
+		t.Errorf("file = %q", b)
+	}
+}
+
+func TestPlaceMarkFollowsTheText(t *testing.T) {
+	lines := func(s ...string) [][]rune {
+		var out [][]rune
+		for _, l := range s {
+			out = append(out, []rune(l))
+		}
+		return out
+	}
+	m := LineMark{Line: 2, Text: "c"}
+	for _, c := range []struct {
+		lines [][]rune
+		want  int
+	}{
+		{lines("a", "b", "c", "d"), 2},           // still there
+		{lines("x", "a", "b", "c", "d"), 3},      // moved down
+		{lines("b", "c", "d"), 1},                // moved up
+		{lines("c", "a", "b", "z", "y", "c"), 0}, // the nearer of two
+		{lines("a", "b", "z", "d"), 2},           // gone: its own line
+		{lines("a"), 0},                          // gone and past the end
+	} {
+		if got := placeMark(m, c.lines); got != c.want {
+			t.Errorf("%q: %d, want %d", c.lines, got, c.want)
+		}
+	}
+}
+
+// A line with a mark has ◆ and the note row under it; the note row moves
+// with the line when lines are inserted above it, and is saved where it is
+// when the file is saved.
+func TestMarkRowsOfThePlainEditor(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "3", "look")
+	a.OpenFile(fa)
+	tb := a.CurText()
+	p := BuildTextPane(tb, 80, 6, a.EditorOpts(tb, true).PaneOpts)
+	var got []string
+	for _, l := range p.Lines {
+		switch {
+		case l.Note != "":
+			got = append(got, "note:"+l.Note)
+		case l.HasMark(screen.MarkNote):
+			got = append(got, fmt.Sprintf("◆%d", l.No+1))
+		default:
+			got = append(got, fmt.Sprint(l.No+1))
+		}
+	}
+	if s := strings.Join(got, " "); s != "1 2 ◆3 note:look 4 5" {
+		t.Errorf("rows = %s", s)
+	}
+	if l, note := a.TextLineAt(tb, 3); l != 2 || !note {
+		t.Errorf("row 3 = %d %v", l, note)
+	}
+	if l, note := a.TextLineAt(tb, 4); l != 3 || note {
+		t.Errorf("row 4 = %d %v", l, note)
+	}
+	if r := a.TextRowOf(tb, 3); r != 4 {
+		t.Errorf("line 4 is on row %d", r)
+	}
+
+	tb.Buf.SetCursor(0, 0, false)
+	tb.Buf.Insert("new\n")
+	if n := a.marksOn(tb); n[3] != "look" {
+		t.Fatalf("marks after an insert = %v", n)
+	}
+	effs := a.saveTab(tb)
+	runMarkWrites(t, a, effs)
+	if m := a.markList().list[0]; m.Line != 3 {
+		t.Errorf("saved line = %d", m.Line)
+	}
+}
+
+// The note rows count in the scroll: the last line can still reach the
+// bottom row, and the cursor stays above the margin.
+func TestMarkRowsInTheScroll(t *testing.T) {
+	notes := map[int]string{97: "x", 99: "y"}
+	if got := maxScrollNotes(100, 10, notes); got != 92 {
+		t.Errorf("max scroll = %d, want 92", got)
+	}
+	if got := maxScrollNotes(100, 10, nil); got != 90 {
+		t.Errorf("max scroll without notes = %d", got)
+	}
+	if got := maxScrollNotes(1, 1, map[int]string{0: "x"}); got != 0 {
+		t.Errorf("max scroll of one line = %d", got)
+	}
+
+	a, fa, _ := tourApp(t)
+	for _, l := range []string{"10", "11", "12", "13"} {
+		markCall(t, a, "add", fa, l, "n"+l)
+	}
+	a.OpenFile(fa)
+	tb := a.CurText()
+	tb.Buf.ScrollRow = 0
+	tb.Buf.SetCursor(14, 0, false)
+	a.FollowCursor()
+	a.FitCursor(tb, 80, 20)
+	if r := a.TextRowOf(tb, 14); r >= 20-3 {
+		t.Errorf("cursor row = %d of 20 (scroll %d)", r, tb.Buf.ScrollRow)
+	}
+}
+
+func TestMarkRowsOfTheDiff(t *testing.T) {
+	a, file := gitDiffApp(t)
+	// a.txt is "a c d x e" against "a b c d e": line 4 (x) is added.
+	if r := markCall(t, a, "add", file, "4", "why x"); !r.OK {
+		t.Fatalf("add: %+v", r)
+	}
+	a.OpenFile(file)
+	tb := a.CurText()
+	dv := a.DiffFor(tb)
+	if dv == nil {
+		t.Fatal("no diff view")
+	}
+	i := dv.NewIdx[3]
+	if r := dv.Rows[i+1]; !r.note || r.noteOf != 3 || r.hunk != dv.Rows[i].hunk {
+		t.Fatalf("row under x = %+v", r)
+	}
+	panes := a.BuildDiffPanes(tb, dv, DiffGeom{Top: 1, H: 20, RightW: 40, LeftW: 40}, a.EditorOpts(tb, true).PaneOpts)
+	if len(panes) != 2 {
+		t.Fatalf("panes = %d", len(panes))
+	}
+	left, right := panes[0].Lines, panes[1].Lines
+	if !right[i].HasMark(screen.MarkNote) || right[i+1].Note != "why x" || !left[i+1].Blank {
+		t.Errorf("rows: %+v / %+v", right[i:i+2], left[i:i+2])
+	}
+	// a change of the marks makes the view again
+	markCall(t, a, "clear", "", "", "")
+	if dv := a.DiffFor(tb); len(dv.Rows) != i+3 || dv.Rows[i+1].note {
+		t.Errorf("rows after clear = %+v", dv.Rows)
+	}
+}
+
+func TestMarkKeysMoveAcrossFiles(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	markCall(t, a, "add", fa, "50", "a50")
+	markCall(t, a, "add", fa, "20", "a20")
+	markCall(t, a, "add", fb, "3", "b3")
+	a.OpenFile(fa)
+	a.CurText().Buf.SetCursor(30, 0, false)
+	at := func(path string, row int) {
+		t.Helper()
+		tb := a.CurText()
+		if tb.Buf.Path != path || tb.Buf.Cur.Row != row {
+			t.Fatalf("at %s:%d, want %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1, path, row+1)
+		}
+	}
+	keys(a, "]", "m")
+	at(fa, 49)
+	keys(a, "]", "m")
+	at(fb, 2)
+	keys(a, "]", "m") // round to the first
+	at(fa, 19)
+	keys(a, "[", "m")
+	at(fb, 2)
+	keys(a, "space", "k", "p")
+	at(fa, 49)
+	keys(a, "space", "k", "n")
+	at(fb, 2)
+
+	// the hint shows on a line with a mark
+	if h := a.StatusOf().Msg; h.Key != "mark.hint" {
+		t.Errorf("status on a mark = %v", h)
+	}
+	keys(a, "space", "k", "d")
+	if a.MarkCount(fb) != 0 || a.MarkCount(fa) != 2 {
+		t.Errorf("after done: %d %d", a.MarkCount(fa), a.MarkCount(fb))
+	}
+	if h := a.StatusOf().Msg; h.Key == "mark.hint" {
+		t.Error("the hint stays after the mark is gone")
+	}
+	keys(a, "space", "k", "d")
+	if a.Msg.Key != "mark.noneline" {
+		t.Errorf("done on a line without a mark: %v", a.Msg)
+	}
+	a.OpenFile(fa)
+	keys(a, "space", "k", "D")
+	if a.MarkCount(fa) != 0 {
+		t.Errorf("after D: %d", a.MarkCount(fa))
+	}
+	keys(a, "]", "m")
+	if a.Msg.Key != "mark.none" {
+		t.Errorf("]m with no marks: %v", a.Msg)
+	}
+}
+
+func TestMarkList(t *testing.T) {
+	a, fa, fb := tourApp(t)
+	markCall(t, a, "add", fa, "50", "a50")
+	markCall(t, a, "add", fb, "3", "b3")
+	keys(a, "space", "k", "l")
+	if !a.Pal.Open {
+		t.Fatal("the list did not open")
+	}
+	var labels []string
+	for _, it := range a.Pal.pickAll {
+		labels = append(labels, tt(it.Label))
+	}
+	if s := strings.Join(labels, " | "); s != "a.txt:50 a50 | b.txt:3 b3" {
+		t.Errorf("items = %s", s)
+	}
+	a.Pal.Close()
+	a.Pal.OnPick(0)
+	if tb := a.CurText(); tb.Buf.Path != fa || tb.Buf.Cur.Row != 49 {
+		t.Errorf("picked: %s:%d", tb.Buf.Path, tb.Buf.Cur.Row+1)
+	}
+}
+
+func TestMarkCountInChanges(t *testing.T) {
+	a, file := gitDiffApp(t)
+	markCall(t, a, "add", file, "1", "one")
+	markCall(t, a, "add", file, "2", "two")
+	l := a.ChangesOf(10)
+	found := false
+	for _, r := range l.Rows {
+		if r.Name == "a.txt" {
+			found = r.Marks == 2
+		}
+	}
+	if !found {
+		t.Errorf("rows = %+v", l.Rows)
+	}
+	a.SetChangesInGUI(true)
+	d, _ := a.ChangesReport()
+	if d == nil {
+		t.Fatal("no report")
+	}
+	for _, f := range d.Files {
+		if want := map[bool]int{true: 2, false: 0}[f.Path == file]; f.Marks != want {
+			t.Errorf("%s: marks %d", f.Path, f.Marks)
+		}
+	}
+}

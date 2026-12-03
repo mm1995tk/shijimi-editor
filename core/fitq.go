@@ -27,6 +27,7 @@ func (a *Core) FitCursor(t *Tab, editW, editH int) {
 			}
 		} else if !a.FullPreview(t) { // the hidden editor is 0 wide: following it would scroll to the cursor column
 			EnsureCursorVisible(t.Buf, editW, editH)
+			a.keepCursorAboveNotes(t, editH)
 		}
 		a.Follow = false
 	}
@@ -50,7 +51,7 @@ func (a *Core) maxScrollRow(t *Tab, editH int) int {
 	if dv := a.DiffFor(t); dv != nil {
 		return dv.maxScroll(diffRows(editH))
 	}
-	return MaxScrollRow(len(t.Buf.Lines), editH)
+	return maxScrollNotes(len(t.Buf.Lines), editH, a.marksOn(t))
 }
 
 // maxScrollRowOf is maxScrollRow for the buffer b of the current tab, with

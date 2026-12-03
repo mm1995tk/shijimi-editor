@@ -114,9 +114,11 @@ type Core struct {
 	hoverPosOK  bool
 	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
 	Ctx         *CtxPreview
-	Point       *Pointer // the lines an agent points at and its bubble (point.go); nil = none
-	pointSeq    int      // bumped on every pointing; the timer of an older one's light is dropped
-	Tour        *Tour    // the tour being shown (tour.go); nil = none
+	Point       *Pointer   // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq    int        // bumped on every pointing; the timer of an older one's light is dropped
+	marks       *markState // the marks of agents (mark.go); nil until first needed
+	markGen     int        // bumped on every change of the marks; a diff view built before it is out of date
+	Tour        *Tour      // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -202,6 +204,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
+	a.markList() // the marks of agents kept for the folder (mark.go)
 	a.Explorer.Icons = cfg.Editor.FileIcons
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
@@ -264,6 +267,7 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
+	a.markList()
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
 	}
@@ -506,7 +510,7 @@ func (a *Core) saveTab(t *Tab) []Effect {
 	}
 	a.Explorer.loadGitStatus()
 	a.Info("app.saved", a.Rel(t.Buf.Path))
-	return a.afterSave()
+	return Batch(a.settleMarks(t), a.afterSave())
 }
 
 func (a *Core) saveAll() []Effect {
@@ -1658,6 +1662,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if s, e, ok := a.pointLit(t); ok {
 		o.point = &[2]int{s, e}
 	}
+	o.marks = a.marksOn(t)
 	if a.FindOpen {
 		o.Query = a.FindInput.Value()
 	}
