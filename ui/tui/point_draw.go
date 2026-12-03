@@ -67,6 +67,9 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		row := func(line int) int { return top + dv.NewIdx[min(line, len(dv.NewIdx)-1)] - first }
 		ys, ye = row(start), row(end)
 	}
+	if a.HasNoteRow(t, end) {
+		ye++ // under the note row of the last line, which it would hide
+	}
 	if w < 8 || h < 3 || ye < top || ys >= top+h {
 		return nil, 0, 0, false
 	}

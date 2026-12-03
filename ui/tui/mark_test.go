@@ -62,3 +62,26 @@ func TestMarkDrawsTheDiamondAndTheNoteRow(t *testing.T) {
 		t.Errorf("the mark is still drawn:\n%s", s)
 	}
 }
+
+// A pointing at a line with a mark hangs its bubble under the note row, not
+// over it.
+func TestPointBubbleUnderTheNoteRow(t *testing.T) {
+	var src strings.Builder
+	for i := 1; i <= 40; i++ {
+		fmt.Fprintf(&src, "line %d\n", i)
+	}
+	a := newTestApp(t, src.String())
+	path := a.CurText().Buf.Path
+	mark(t, a, path, "10", "the note")
+	point(t, a, path, "10", "the bubble")
+	rows := frameRows(a)
+	for i, r := range rows {
+		if strings.Contains(r, "line 10") {
+			if i+2 >= len(rows) || !strings.Contains(rows[i+1], "◆ the note") || !strings.Contains(rows[i+2], "╭─ AI ─") {
+				t.Errorf("rows:\n%s", strings.Join(rows[i:min(i+4, len(rows))], "\n"))
+			}
+			return
+		}
+	}
+	t.Fatalf("line 10 not in view:\n%s", strings.Join(rows, "\n"))
+}

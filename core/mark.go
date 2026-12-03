@@ -271,6 +271,13 @@ func (a *Core) marksOn(t *Tab) map[int]string {
 	return out
 }
 
+// HasNoteRow reports whether the editor shows a note row under line of t (in
+// the plain editor and in the diff view alike, right under the line).
+func (a *Core) HasNoteRow(t *Tab, line int) bool {
+	_, ok := a.marksOn(t)[line]
+	return ok
+}
+
 // MarkCount is how many marks the file at path (absolute) has.
 func (a *Core) MarkCount(path string) int {
 	n := 0

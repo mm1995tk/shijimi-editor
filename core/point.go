@@ -273,7 +273,7 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
-	notes := a.marksOn(t) // the note rows of the plain editor
+	notes := a.marksOn(t) // the lines with a note row under them
 	row := func(line int) int { return line + notesIn(notes, 0, line) }
 	dv := a.DiffFor(t)
 	if dv != nil && len(dv.NewIdx) > 0 {
@@ -281,6 +281,9 @@ func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 		row = func(line int) int { return dv.NewIdx[min(line, len(dv.NewIdx)-1)] }
 	}
 	s, e := row(start), row(end)
+	if _, ok := notes[end]; ok {
+		e++ // the bubble hangs under the note row of the last line
+	}
 	top := max(0, s-3)
 	if need := e + bubble + 1 - h; need > top {
 		top = need
