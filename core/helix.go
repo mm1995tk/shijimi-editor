@@ -246,9 +246,9 @@ func (a *Core) helixPending(p, key string, msg Key) []Effect {
 		case "t":
 			b.SetCursor(b.ScrollRow, 0, ext)
 		case "b":
-			b.SetCursor(b.ScrollRow+a.EditRows()-1, 0, ext)
+			b.SetCursor(a.screenLine(b, a.EditRows()-1), 0, ext)
 		case "c":
-			b.SetCursor(b.ScrollRow+a.EditRows()/2, 0, ext)
+			b.SetCursor(a.screenLine(b, a.EditRows()/2), 0, ext)
 		}
 	case "m":
 		switch key {

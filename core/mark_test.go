@@ -371,3 +371,43 @@ func TestMarkCountInChanges(t *testing.T) {
 		}
 	}
 }
+
+// Ctrl+Alt+U / Ctrl+Alt+D, Ctrl+D and gb count the note rows: the cursor's
+// line stays on the screen.
+func TestMarkRowsInTheScrollKeys(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(numbered(200)), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	a.Focus = FocusEditor
+	for _, l := range []string{"12", "13", "14", "15", "16"} {
+		markCall(t, a, "add", f, l, "n"+l)
+	}
+	tb := a.CurText()
+	h := a.EditRows()
+	inView := func(what string) {
+		t.Helper()
+		if r := a.TextRowOf(tb, tb.Buf.Cur.Row); r < 0 || r >= h {
+			t.Errorf("%s: the cursor's line %d is on row %d of %d (scroll %d)", what, tb.Buf.Cur.Row+1, r, h, tb.Buf.ScrollRow)
+		}
+	}
+	tb.Buf.SetCursor(39, 0, false)
+	a.Follow = true
+	a.FitCursor(tb, a.TextCols(), h)
+	for range 8 {
+		a.Update(ctrlAltU)
+		inView("Ctrl+Alt+U")
+	}
+	for range 8 {
+		a.Update(ctrlAltD)
+		inView("Ctrl+Alt+D")
+	}
+	tb.Buf.ScrollRow = 0
+	keys(a, "g", "b")
+	inView("gb")
+	tb.Buf.ScrollRow = 0
+	tb.Buf.SetCursor(0, 0, false)
+	a.Update(ctrlD)
+	inView("Ctrl+D")
+}

@@ -15,6 +15,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -567,6 +568,26 @@ func (a *Core) TextLineAt(t *Tab, row int) (line int, note bool) {
 			r++
 		}
 	}
+}
+
+// plainTab is the current text tab when b is its buffer and it is shown in
+// the plain editor, whose rows have the note rows among its lines; nil in the
+// diff view (which counts its display rows on its own) and elsewhere.
+func (a *Core) plainTab(b *buffer.Buffer) *Tab {
+	if t := a.CurText(); t != nil && t.Buf == b && a.DiffFor(t) == nil {
+		return t
+	}
+	return nil
+}
+
+// screenLine is the line of b the editor shows on row (0 = the first row of
+// the text), counting the note rows of the plain editor (TextLineAt).
+func (a *Core) screenLine(b *buffer.Buffer, row int) int {
+	if t := a.plainTab(b); t != nil {
+		l, _ := a.TextLineAt(t, row)
+		return l
+	}
+	return b.ScrollRow + row
 }
 
 // keepCursorAboveNotes scrolls the plain editor of t, h rows high, further
