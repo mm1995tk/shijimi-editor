@@ -381,3 +381,20 @@ func TestPointLinesShowControlCharacters(t *testing.T) {
 		t.Errorf("lines = %q", got)
 	}
 }
+
+func TestPointDropsAPendingMouseHover(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "a.txt")
+	os.WriteFile(f, []byte(numbered(20)), 0o644)
+	a, _ := newTestCore(t, dir, f, 100, 30)
+	resized(a, 100, 30)
+	a.Focus = FocusEditor
+	pending := &MouseHover{Tab: a.Cur(), Seq: a.HoverSeq} // asked before the pointing
+	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
+		t.Fatalf("point: %+v", r)
+	}
+	a.Update(HoverMsg{Text: "old docs", Mouse: pending})
+	if a.Hovering() {
+		t.Error("the hover asked for before the pointing came over it")
+	}
+}
