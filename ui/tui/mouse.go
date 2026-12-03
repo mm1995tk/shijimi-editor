@@ -335,8 +335,8 @@ func (a *App) mouseToCursor(l layout, row, col int, extend bool) bool {
 		b.MoveLines(1, extend)
 	}
 	r, note := a.TextLineAt(t, core.Clamp(body, 0, max(0, l.editH-1)))
+	onText := body >= 0 && body < l.editH && !note && r < len(b.Lines) && col >= core.GutterWidth(b) // before r is kept in the file: below its end is not text
 	r = min(r, max(0, len(b.Lines)-1))
-	onText := body >= 0 && body < l.editH && !note && r < len(b.Lines) && col >= core.GutterWidth(b)
 	vis := max(0, col-core.GutterWidth(b)) + b.ScrollCol
 	if extend {
 		b.SetCursorDrag(r, vis)
