@@ -646,6 +646,15 @@ func leftCompletionWord(b *buffer.Buffer, start buffer.Pos) bool {
 	return b.Cur.Less(start) || b.Cur.Row != start.Row
 }
 
+// completionApplies reports whether the completion popup is open and can be
+// used: it is the current tab's, with the cursor still on its word. Something
+// other than typing (shj point, the IDE connection's openFile, ...) may have
+// moved the cursor away; such a popup is not drawn, and goes at the next key.
+func (a *Core) completionApplies() bool {
+	c := a.Comp
+	return c != nil && a.CurText() == c.Tab && !leftCompletionWord(c.Tab.Buf, c.start)
+}
+
 func (a *Core) acceptCompletion() {
 	c := a.Comp
 	a.Comp = nil

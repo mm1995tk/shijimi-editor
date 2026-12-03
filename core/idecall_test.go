@@ -234,6 +234,9 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	if _, r, _ := ideCallRaw(a, "openFile", map[string]any{"filePath": "a.txt", "startText": "line 15"}); r.Err != nil {
 		t.Fatalf("openFile: %+v", r)
 	}
+	if a.Completing() {
+		t.Error("the popup of the old word is still drawn")
+	}
 	n := len(tb.Buf.Lines)
 	a.Update(Key{Code: KeyEnter})
 	if len(tb.Buf.Lines) != n+1 || a.Comp != nil {
