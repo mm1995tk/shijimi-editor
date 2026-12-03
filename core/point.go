@@ -115,7 +115,7 @@ func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 		return p, msg.T("ctl.point.nofile", rel)
 	}
 	open := a.openTab(p.Path)
-	if st.Size() > 10<<20 && open == nil {
+	if st.Size() > maxOpenSize && open == nil {
 		return p, msg.T("app.toolarge", rel) // as OpenFile, before reading it to count the lines
 	}
 	n, err := a.lineCount(p.Path)

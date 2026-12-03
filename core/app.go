@@ -391,6 +391,9 @@ func (a *Core) reveal(path string) {
 	}
 }
 
+// maxOpenSize is the largest file (in bytes) the editor opens as text.
+const maxOpenSize = 10 << 20
+
 // OpenFile shows the file at path, opening a tab for it unless one is open. It
 // reports whether the file is shown.
 func (a *Core) OpenFile(path string) bool {
@@ -424,7 +427,7 @@ func (a *Core) OpenFile(path string) bool {
 			a.reveal(abs)
 			return true
 		}
-		if st.Size() > 10<<20 {
+		if st.Size() > maxOpenSize {
 			a.Fail(msg.Err("app.toolarge", a.Rel(abs)))
 			return false
 		}
