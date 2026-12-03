@@ -56,8 +56,9 @@ type markState struct {
 type markOp func([]LineMark) []LineMark
 
 // markOps is the changes of the marks not written to their files yet, by
-// file, in the order they were made. A write takes all of a file's changes,
-// so a write that runs late finds none left and changes nothing.
+// file, in the order they were made. A write that succeeds takes all of a
+// file's changes, so a write that runs late finds none left and changes
+// nothing; a write that fails leaves them for the next one.
 var markOps struct {
 	sync.Mutex
 	pending map[string][]markOp
@@ -151,12 +152,21 @@ func marksPending(file string) bool {
 // writeMarks applies the changes kept for file (queueMarkOp) to the marks the
 // file has now, and writes them (no file when no marks are left). The file is
 // locked meanwhile, so that another shj does not write between the read and
-// the write. The answer is the marks the file has after it.
+// the write. The answer is the marks the file has after it. The changes are
+// let go only when the file has them: when the write fails, they stay for the
+// next write (and the one when the editor ends, flushMarks).
 func writeMarks(file, root string) ([]LineMark, error) {
 	markOps.Lock()
 	defer markOps.Unlock()
-	ops := markOps.pending[file]
-	delete(markOps.pending, file)
+	list, err := writeMarksLocked(file, root, markOps.pending[file])
+	if err == nil {
+		delete(markOps.pending, file)
+	}
+	return list, err
+}
+
+// writeMarksLocked is writeMarks with markOps held: it applies ops.
+func writeMarksLocked(file, root string, ops []markOp) ([]LineMark, error) {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return nil, err
 	}

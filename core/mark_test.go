@@ -150,6 +150,51 @@ func TestMarksOfTwoEditorsOfOneFolder(t *testing.T) {
 	}
 }
 
+// A change whose write failed is written by the next write, and stays in the
+// editor meanwhile.
+func TestMarkWriteThatFailedIsWrittenNext(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "3", "first")
+	file, _ := marksFile(a.build().Config, a.Root)
+	if err := os.Remove(file + ".lock"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(file+".lock", 0o700); err != nil { // the lock cannot be opened
+		t.Fatal(err)
+	}
+	ch := make(chan CtlResponse, 1)
+	failed := false
+	for _, e := range a.Update(CtlRequest{Req: ctl.Request{Cmd: "mark", Op: "add", Path: fa, Line: "5", Text: "second"}, Reply: ch}) {
+		if r, ok := e.(Run); ok {
+			ev := r.Run()
+			if s, ok := ev.(MarksSaved); ok && s.Err != nil {
+				failed = true
+			}
+			a.Update(ev)
+		}
+	}
+	if !failed {
+		t.Fatal("the write did not fail")
+	}
+	if err := os.Remove(file + ".lock"); err != nil {
+		t.Fatal(err)
+	}
+	markCall(t, a, "add", fa, "7", "third")
+	notes := func(list []LineMark) string {
+		var out []string
+		for _, m := range list {
+			out = append(out, m.Note)
+		}
+		return strings.Join(out, ",")
+	}
+	if got := notes(readMarksFile(file)); got != "first,second,third" {
+		t.Errorf("file = %s", got)
+	}
+	if got := notes(a.markList().list); got != "first,second,third" {
+		t.Errorf("editor = %s", got)
+	}
+}
+
 // The changes are written in the order they were made, whichever write runs
 // first.
 func TestMarkWritesKeepTheirOrder(t *testing.T) {
