@@ -514,8 +514,16 @@ func TestTrustCommandAsks(t *testing.T) {
 	if a.TrustAsk == nil {
 		t.Fatal("not asked")
 	}
+	keys(a, "esc")
+	if !a.Restricted || a.StatusOf().Restricted.IsZero() {
+		t.Fatal("Don't trust did not go into restricted mode")
+	}
+	if _, err := run(dir, nil, "git", "stash"); !errors.Is(err, errRestricted) {
+		t.Fatalf("git stash: err = %v", err)
+	}
+	a.ExecCommand("trust")
 	keys(a, "enter")
-	if !isTrusted(a.build().Config, dir) {
+	if !isTrusted(a.build().Config, dir) || a.Restricted {
 		t.Fatal("not trusted")
 	}
 	a.ExecCommand("trust")

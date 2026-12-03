@@ -386,7 +386,14 @@ func (a *Core) handleTrustKey(key string) []Effect {
 func (a *Core) answerTrust(choice int) []Effect {
 	a.TrustAsk = nil
 	if choice == trustNot {
-		return nil
+		if a.Restricted {
+			return nil
+		}
+		// asked by :trust in a folder that opened without asking: it goes into
+		// restricted mode, as the question says
+		a.Restricted = true
+		restrict(a.Root, restrictFull)
+		return a.ExecCommand("config-reload")
 	}
 	dir := a.Root
 	if choice == trustParent {
