@@ -1,6 +1,7 @@
 package core
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -438,5 +439,50 @@ func TestMarksAreNotInSingleFileMode(t *testing.T) {
 	}
 	if r := markCall(t, s, "list", "", "", ""); r.OK {
 		t.Errorf("list in single-file mode: %+v", r)
+	}
+}
+
+// keptLine is the line (1-based) of the first mark in the marks file of a.
+func keptLine(t *testing.T, a *App) int {
+	t.Helper()
+	file, _ := marksFile(a.build().Config, a.Root)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var in marksJSON
+	if err := json.Unmarshal(data, &in); err != nil || len(in.Marks) == 0 {
+		t.Fatalf("marks file %s: %v", data, err)
+	}
+	return in.Marks[0].Line
+}
+
+// Every way of saving writes the lines the marks moved to: Space b S / :wa,
+// and :wq / :wqa, which end the editor right after.
+func TestMarksMovedAreKeptByEverySave(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		save func(a *App) []Effect
+	}{
+		{"wa", func(a *App) []Effect { return a.ExecCommand("wa") }},
+		{"wq", func(a *App) []Effect { a.ExecCommand("wq"); return nil }},
+		{"x", func(a *App) []Effect { a.ExecCommand("x"); return nil }},
+		{"wqa", func(a *App) []Effect { a.ExecCommand("wqa"); return nil }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			a, fa, _ := tourApp(t)
+			markCall(t, a, "add", fa, "3", "look")
+			a.OpenFile(fa)
+			tb := a.CurText()
+			tb.Buf.SetCursor(0, 0, false)
+			tb.Buf.Insert("new\n")
+			runMarkWrites(t, a, c.save(a))
+			if a.MsgErr {
+				t.Fatalf("save: %v", a.Msg)
+			}
+			if got := keptLine(t, a); got != 4 {
+				t.Errorf("kept line = %d, want 4", got)
+			}
+		})
 	}
 }

@@ -42,9 +42,10 @@ type LineMark struct {
 
 // markState is the marks of the folder the editor has open.
 type markState struct {
-	root string     // the folder they belong to (Core.Root when they were read)
-	file string     // where they are kept; "" = nowhere (no state directory)
-	list []LineMark // sorted by path, then line
+	root    string     // the folder they belong to (Core.Root when they were read)
+	file    string     // where they are kept; "" = nowhere (no state directory)
+	list    []LineMark // sorted by path, then line
+	changed bool       // changed since they were read; flushMarks writes them when the editor ends
 }
 
 // markSeq numbers the writes of the marks file, so that a write that was
@@ -172,6 +173,18 @@ func (a *Core) marksChanged() []Effect {
 	a.markGen++
 	s := a.markList()
 	sortMarks(s.list)
+	s.changed = true
+	write := s.writer()
+	if write == nil {
+		return nil
+	}
+	return async(func() Event { return MarksSaved{write()} })
+}
+
+// writer is the write of the marks file with the marks as they are now, to
+// run later (off the main loop, or at the end); nil when they are kept
+// nowhere. A write made after it (a newer one) runs first or drops it.
+func (s *markState) writer() func() error {
 	if s.file == "" {
 		return nil
 	}
@@ -188,7 +201,20 @@ func (a *Core) marksChanged() []Effect {
 	markSeq.n++
 	seq := markSeq.n
 	markSeq.Unlock()
-	return async(func() Event { return MarksSaved{writeMarks(file, seq, data, empty)} })
+	return func() error { return writeMarks(file, seq, data, empty) }
+}
+
+// flushMarks writes the marks file now when the marks changed, for the end
+// of the editor: a write asked for by a save just before (:wq) may not have
+// run yet, and one that has run is written again with the same marks.
+func (a *Core) flushMarks() {
+	s := a.marks
+	if s == nil || !s.changed {
+		return
+	}
+	if write := s.writer(); write != nil {
+		_ = write() // the editor is ending: there is no status line to tell a failure on
+	}
 }
 
 // marksSaved reports a write of the marks file that failed.
