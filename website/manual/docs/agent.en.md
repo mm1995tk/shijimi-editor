@@ -204,7 +204,7 @@ shj point server.go 35-37 "The request's context gets s.timeout and goes to the 
 - The lines turn yellow for 3 seconds, with a yellow band left of the line numbers. Lines of a diff turn yellow too.
 - The text appears in a bubble under the lines (above them when there is no room below), as wide as the pane, with the heading `AI`. It stays until you press the next key in the editor or the agent points again. `Esc` only closes it; any other key closes it and then works as usual. Without text, only the lines are lit.
 - The keys stay where they are: while the agent runs in the terminal panel, you go on talking to it.
-- Lines count from 1. Without a last line, it points at one line. A file that does not exist, or a line outside the file, is an error: `shj` writes it to standard error and exits with code 1.
+- Lines count from 1. Without a last line, it points at one line. A file that does not exist, a line outside the file, or an image, a video or a PDF is an error: `shj` writes it to standard error and exits with code 1.
 
 ### Tours
 
@@ -235,7 +235,7 @@ shj tour tour.json     # - reads the JSON from standard input
 
 - The bubble shows the keys you can use there: no `p prev` on the first stop and no `n next` on the last. A stop without text still gets a bubble, with only its heading and keys.
 - `Esc` only closes the bubble. The tour goes on, and `n` / `p` show the bubble again.
-- Every stop is checked before the tour starts. When one cannot be shown (no such file, a line outside the file), `shj` writes an error that names the stop and exits with code 1, and nothing changes. A new tour replaces the one running.
+- Every stop is checked before the tour starts. When one cannot be shown (no such file, a line outside the file, an image, a video or a PDF), `shj` writes an error that names the stop and exits with code 1, and nothing changes. A new tour replaces the one running.
 - Paths are relative to the current directory, as in `shj point`.
 
 ## Inside herdr, tmux, zellij and cmux
