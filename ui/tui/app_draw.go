@@ -306,7 +306,9 @@ func (a *App) hoverOverlay(l layout) screen.Overlay {
 }
 
 // hoverBox is the hover popup as a box of cells.
-func (a *App) hoverBox(l layout) []string { return drawHover(a.hoverOverlay(l)) }
+func (a *App) hoverBox(l layout) []string {
+	return drawHover(a.hoverOverlay(l), a.hoverSelCols(a.hoverView(l)))
+}
 
 // fit brings the state that depends on the window size and on what is open
 // up to date for the frame about to be drawn: the scroll that follows the
