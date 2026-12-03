@@ -116,6 +116,7 @@ type Core struct {
 	Ctx         *CtxPreview
 	Point       *Pointer // the lines an agent points at and its bubble (point.go); nil = none
 	pointSeq    int      // bumped on every pointing; the timer of an older one's light is dropped
+	Tour        *Tour    // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -1255,6 +1256,13 @@ func (a *Core) HandleKey(in Key) []Effect {
 			a.Pending = " "
 		}
 		return nil
+	}
+	if a.tourHasKeys() {
+		// n, p, q and ? are the tour's while it lasts (the editor's n and p come
+		// back when it ends); any other key goes on to the editor.
+		if cmd, handled := a.areaKey(AreaTour, key); handled {
+			return cmd
+		}
 	}
 	if l := a.DiffLeft(t); l != nil {
 		return a.keyOnLeft(t, l, in)
