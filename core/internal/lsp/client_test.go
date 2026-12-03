@@ -1,9 +1,11 @@
 package lsp
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -154,6 +156,25 @@ func TestSemanticTokensNoFull(t *testing.T) {
 		got, err := c.SemanticTokens(context.Background(), "/x.go")
 		if got != nil || err != nil {
 			t.Fatalf("%v: got %v, %v", p, got, err)
+		}
+	}
+}
+
+// A message whose header cannot be trusted is refused, not read.
+func TestReadMessageChecksTheHeader(t *testing.T) {
+	read := func(s string) ([]byte, error) { return readMessage(bufio.NewReader(strings.NewReader(s))) }
+	if body, err := read("Content-Length: 2\r\n\r\n{}"); err != nil || string(body) != "{}" {
+		t.Fatalf("good message: %q, %v", body, err)
+	}
+	for _, bad := range []string{
+		"Content-Length: -1\r\n\r\n",
+		"Content-Length: 99999999999\r\n\r\n",
+		"Content-Length: x\r\n\r\n",
+		"Content-Type: a\r\n\r\n{}",
+		"Content-Length: 2" + strings.Repeat(" ", maxHeaderLine) + "\r\n\r\n{}",
+	} {
+		if _, err := read(bad); err == nil {
+			t.Errorf("%.40q: read, want refused", bad)
 		}
 	}
 }
