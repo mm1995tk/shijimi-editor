@@ -1011,8 +1011,7 @@ func (a *Core) handleInput(in Input) []Effect {
 			a.stopHoldScroll() // another key ends the scroll
 		}
 		a.lineFlipOtherKey(msg)
-		a.HoverSeq++ // a pending mouse hover is stale once the user types
-		a.HoverWord = WordSpan{}
+		a.staleMouseHover() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -1024,8 +1023,7 @@ func (a *Core) handleInput(in Input) []Effect {
 		}
 		return a.HandleKey(msg)
 	case Paste:
-		a.HoverSeq++
-		a.HoverWord = WordSpan{}
+		a.staleMouseHover()
 		return a.HandlePaste(msg)
 	case Sizes:
 		a.SetSizes(msg)

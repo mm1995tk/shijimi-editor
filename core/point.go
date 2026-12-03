@@ -163,8 +163,7 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
 	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
-	a.HoverSeq++ // a hover the pointer asked for and not answered yet is for there too
-	a.HoverWord = WordSpan{}
+	a.staleMouseHover() // a hover the pointer asked for and not answered yet is for there too
 	a.closeSignature()
 	a.endSnippet()
 	// t is the HEAD view of diff mode (diffhead.go) when it shows one; the tab
