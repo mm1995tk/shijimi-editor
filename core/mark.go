@@ -148,8 +148,16 @@ func sortMarks(list []LineMark) {
 }
 
 // markList is the marks of the folder open now, read when they are first
-// needed (and again when the folder changed).
+// needed (and again when the folder changed). Single-file mode has none: it
+// has no folder of its own (its Root is the folder of the file), and none of
+// the keys of the marks (Space k).
 func (a *Core) markList() *markState {
+	if a.single {
+		if a.marks == nil {
+			a.marks = &markState{root: a.Root}
+		}
+		return a.marks
+	}
 	if a.marks == nil || a.marks.root != a.Root {
 		a.marks = readMarks(a.build().Config, a.Root)
 		a.markGen++
@@ -337,14 +345,14 @@ func (a *Core) MarkHint() msg.Msg {
 // the cursor, going on into the next file and round from the last mark to
 // the first.
 func (a *Core) gotoMark(d int) []Effect {
+	if a.single {
+		return nil // single-file mode has no marks
+	}
 	path, row := "", -1
 	if t := a.CurText(); t != nil {
 		path, row = t.Buf.Path, t.Buf.Cur.Row
 	}
 	ms := a.placedMarks()
-	if a.single { // single-file mode opens no other file
-		ms = slices.DeleteFunc(ms, func(m placedMark) bool { return m.Path != path })
-	}
 	if len(ms) == 0 {
 		a.Info("mark.none")
 		return nil
@@ -449,6 +457,9 @@ func (a *Core) markPicker() []Effect {
 // ctlMark handles "mark" of the control socket: shj mark add <path> <line>
 // <note>, shj mark list and shj mark clear [path].
 func (a *Core) ctlMark(r ctl.Request) (CtlResponse, []Effect) {
+	if a.single {
+		return CtlResponse{Error: msg.T("ctl.mark.single")}, nil
+	}
 	switch r.Op {
 	case "add":
 		return a.ctlMarkAdd(r)

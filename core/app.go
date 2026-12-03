@@ -267,7 +267,6 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		port:       portOrNop(p),
 	}
 	a.Pal.tr = a.text
-	a.markList()
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))
 	}

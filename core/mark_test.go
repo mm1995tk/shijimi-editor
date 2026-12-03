@@ -411,3 +411,32 @@ func TestMarkRowsInTheScrollKeys(t *testing.T) {
 	a.Update(ctrlD)
 	inView("Ctrl+D")
 }
+
+// Single-file mode has no marks: none are read, drawn or hinted, ]m does
+// nothing, and shj mark is refused.
+func TestMarksAreNotInSingleFileMode(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	markCall(t, a, "add", fa, "3", "look")
+	s, err := newSingleCore(fa)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb := s.CurText()
+	tb.Buf.SetCursor(2, 0, false)
+	if n := s.marksOn(tb); n != nil {
+		t.Errorf("marks = %v", n)
+	}
+	if h := s.StatusOf().Msg; h.Key == "mark.hint" {
+		t.Error("the keys of the marks are hinted")
+	}
+	keys(s, "]", "m")
+	if tb.Buf.Cur.Row != 2 || !s.Msg.IsZero() {
+		t.Errorf("]m: row %d, msg %v", tb.Buf.Cur.Row, s.Msg)
+	}
+	if r := markCall(t, s, "add", fa, "4", "x"); r.OK {
+		t.Errorf("add in single-file mode: %+v", r)
+	}
+	if r := markCall(t, s, "list", "", "", ""); r.OK {
+		t.Errorf("list in single-file mode: %+v", r)
+	}
+}

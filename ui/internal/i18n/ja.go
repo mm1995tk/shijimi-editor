@@ -279,6 +279,7 @@ var ja = map[string]string{
 	"ctl.point.outside":         "%d 行目は %s の外です（全 %d 行）",
 	"ctl.mark.badline":          "行の番号ではありません: %s",
 	"ctl.mark.nonote":           "印の一言がありません",
+	"ctl.mark.single":           "単体編集モードでは印を使いません",
 	"ctl.tour.badjson":          "ツアーを読めません（{\"path\", \"line\", \"text\"} の JSON の配列）: %s",
 	"ctl.tour.empty":            "ツアーに止まる所がありません",
 	"ctl.tour.stop":             "%d 番目の所: ",

@@ -279,6 +279,7 @@ var en = map[string]string{
 	"ctl.point.outside":         "Line %d is outside %s (%d lines)",
 	"ctl.mark.badline":          "Not a line number: %s",
 	"ctl.mark.nonote":           "The mark has no words",
+	"ctl.mark.single":           "Marks are not used in single-file mode",
 	"ctl.tour.badjson":          "Cannot read the tour (a JSON array of {\"path\", \"line\", \"text\"}): %s",
 	"ctl.tour.empty":            "The tour has no stops",
 	"ctl.tour.stop":             "Stop %d: ",
