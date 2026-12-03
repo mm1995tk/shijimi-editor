@@ -51,8 +51,9 @@ func (a *Core) ctlTour(r ctl.Request) (CtlResponse, []Effect) {
 }
 
 // tourShow shows stop i of the tour as a pointing that stays lit. The answer
-// is the reason when it cannot be shown (the file went away, it is not text);
-// the tour then stays at the stop it was at.
+// is the reason when it cannot be shown (since the tour began, the file went
+// away, lost the lines or cannot be read); the tour then stays at the stop it
+// was at.
 func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
 	tr := a.Tour
 	p := tr.Stops[i]

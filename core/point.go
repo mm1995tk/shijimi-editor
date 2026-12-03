@@ -164,7 +164,8 @@ func (a *Core) pointTarget(p Pointer) (Pointer, msg.Msg) {
 // diff mode at its changed side when it is one of the changes, with its
 // source in view when it is a Markdown file shown as a full preview. The
 // answer is the tab that shows it (the HEAD view of diff mode when there is
-// one), or the reason it cannot be shown (not text: an image, a video).
+// one), or the reason it cannot be shown (the file went away or cannot be
+// read since pointTarget checked it).
 func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 	rel := a.Rel(p.Path)
 	a.pushJump()
