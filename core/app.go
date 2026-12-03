@@ -1274,6 +1274,13 @@ func (a *Core) dispatchEditorKey(in Key) []Effect {
 
 func (a *Core) handleCompletionKey(msg Key) ([]Effect, bool) {
 	c := a.Comp
+	if a.CurText() != c.Tab || leftCompletionWord(c.Tab.Buf, c.start) {
+		// Something other than typing moved the cursor (shj point, the IDE
+		// connection's openFile, ...): the popup would replace from where it was
+		// opened to the cursor. It goes, and the key goes on.
+		a.Comp = nil
+		return nil, false
+	}
 	switch msg.String() {
 	case "up", "ctrl+k", "shift+tab":
 		c.Sel = (c.Sel - 1 + len(c.Items)) % len(c.Items)
@@ -1619,8 +1626,7 @@ func (a *Core) refreshCompletion() []Effect {
 	if a.Comp == nil {
 		return nil
 	}
-	b := a.Comp.Tab.Buf
-	if b.Cur.Less(a.Comp.start) || b.Cur.Row != a.Comp.start.Row {
+	if leftCompletionWord(a.Comp.Tab.Buf, a.Comp.start) {
 		a.Comp = nil
 		return nil
 	}
