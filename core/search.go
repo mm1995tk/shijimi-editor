@@ -3,7 +3,6 @@ package core
 import (
 	"bytes"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -258,22 +257,24 @@ func SearchProject(root string, o SearchOpts, open map[string][]string, cancelle
 	return res
 }
 
-// escapes reports whether p is a symlink whose target is outside realRoot (the
-// root with its symlinks resolved), or cannot be resolved. Only the file
-// itself is looked at: git and the walk of projectFiles do not go into a
-// symlinked folder.
+// escapes reports whether p, with every symlink on its way resolved (the
+// file itself and the folders above it), is outside realRoot (the root with
+// its symlinks resolved), or cannot be resolved. The folders are resolved too
+// because git lists the index, and a folder of the index may be a symlink in
+// the working tree.
 func escapes(realRoot, p string) bool {
-	st, err := os.Lstat(p)
-	if err != nil || st.Mode()&os.ModeSymlink == 0 {
-		return false
-	}
 	real, err := filepath.EvalSymlinks(p)
 	return err != nil || !inRoot(realRoot, real)
 }
 
+// inRoot reports whether p is root or inside it. A name that only starts with
+// two dots (such as "..notes") is inside.
 func inRoot(root, p string) bool {
 	r, err := filepath.Rel(root, p)
-	return err == nil && !strings.HasPrefix(r, "..")
+	if err != nil {
+		return false
+	}
+	return r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
 }
 
 // HitEdits builds the buffer edits for hits (all in one file) against the

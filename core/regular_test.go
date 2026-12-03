@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"hash/crc32"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"syscall"
@@ -63,6 +64,56 @@ func TestSearchSkipsSymlinksOutOfTheFolder(t *testing.T) {
 	joined := strings.Join(got, ",")
 	if strings.Contains(joined, "out.txt") || !strings.Contains(joined, "in.txt") || !strings.Contains(joined, "alias.txt") {
 		t.Fatalf("hits = %v", got)
+	}
+}
+
+// A folder that git lists from its index but that is a symlink out of the
+// folder in the working tree is not searched.
+func TestSearchSkipsFoldersLinkedOutOfTheFolder(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git is not installed")
+	}
+	outside := t.TempDir()
+	os.WriteFile(filepath.Join(outside, "x.txt"), []byte("needle\n"), 0o644)
+	root := t.TempDir()
+	os.Mkdir(filepath.Join(root, "d"), 0o755)
+	os.WriteFile(filepath.Join(root, "d", "x.txt"), []byte("other\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "in.txt"), []byte("needle\n"), 0o644)
+	for _, args := range [][]string{{"init", "-q"}, {"add", "d/x.txt", "in.txt"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = root
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	os.RemoveAll(filepath.Join(root, "d"))
+	if err := os.Symlink(outside, filepath.Join(root, "d")); err != nil {
+		t.Fatal(err)
+	}
+	res := SearchProject(root, SearchOpts{Query: "needle"}, nil, func() bool { return false })
+	var got []string
+	for _, h := range res.Hits {
+		got = append(got, h.Path)
+	}
+	if len(got) != 1 || filepath.Base(got[0]) != "in.txt" {
+		t.Fatalf("hits = %v", got)
+	}
+}
+
+// A name inside the folder that starts with two dots is inside.
+func TestInRootTwoDots(t *testing.T) {
+	root := filepath.Join(string(filepath.Separator), "p")
+	for p, want := range map[string]bool{
+		"/p/..notes.txt": true,
+		"/p/a/..b":       true,
+		"/p":             true,
+		"/q":             false,
+		"/p/../q":        false,
+		"/":              false,
+	} {
+		if got := inRoot(root, filepath.FromSlash(p)); got != want {
+			t.Errorf("inRoot(%s) = %v, want %v", p, got, want)
+		}
 	}
 }
 
