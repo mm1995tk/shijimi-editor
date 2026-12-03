@@ -125,3 +125,17 @@ func TestHoverMouseSelectBlankSpaceKeepsClipboard(t *testing.T) {
 		t.Fatalf("clipboard = %q hovering=%v", a.Clipboard, a.Hovering())
 	}
 }
+
+func TestHoverSelectionGoneWhenPopupClosesAndReopens(t *testing.T) {
+	a := newTestApp(t, "hello world\nsecond\n")
+	bx, by := openPointerHover(t, a, "alpha beta\n")
+	hoverMouse(a, core.MousePress, bx+2, by+1)
+	hoverMouse(a, core.MouseMotion, bx+2+3, by+1)
+	hoverMouse(a, core.MouseRelease, bx+2+3, by+1)
+	a.CloseHover()
+	a.fit()
+	a.HoverText = "alpha beta\n"
+	if strings.Contains(strings.Join(a.hoverBox(a.layout()), "\n"), "\x1b[7;") {
+		t.Fatal("the old selection came back with the reopened popup")
+	}
+}

@@ -317,6 +317,9 @@ func (a *App) hoverBox(l layout) []string {
 // images sent to the terminal. It runs before renderFrame, which only reads
 // the state.
 func (a *App) fit() {
+	if !a.Hovering() && !a.hsel.dragging {
+		a.hsel = hoverSel{} // a popup that opens again starts without the old selection
+	}
 	// Key releases let Ctrl+D / Ctrl+U scroll only while held. Some terminals
 	// (herdr 0.9.5) then drop text committed by an IME, so they are asked
 	// for only where those keys scroll. The request is frozen once quitting
