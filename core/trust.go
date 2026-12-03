@@ -75,7 +75,8 @@ func trustedFolders(o config.Options) []string {
 	var out []string
 	sc := bufio.NewScanner(bytes.NewReader(data))
 	for sc.Scan() {
-		if l := strings.TrimSpace(sc.Text()); filepath.IsAbs(l) {
+		// the line is the path as it is: a path may begin or end with spaces
+		if l := sc.Text(); filepath.IsAbs(l) {
 			out = append(out, filepath.Clean(l))
 		}
 	}
@@ -185,7 +186,8 @@ func repoGitCommands(root string) (filters []string, other bool) {
 // post-index-change, the hook that git status can run. A folder of hooks that
 // the repository's config names counts as other above.
 func hasIndexHook(root string) bool {
-	cmd := gitCommand("rev-parse", "--git-dir")
+	// the hooks are shared by the worktrees of a repository
+	cmd := gitCommand("rev-parse", "--git-common-dir")
 	cmd.Dir = root
 	out, err := cmd.Output()
 	if err != nil {

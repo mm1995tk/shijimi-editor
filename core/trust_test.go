@@ -281,6 +281,11 @@ func TestRestrictedGitRunsNoHook(t *testing.T) {
 			os.Link(script, filepath.Join(root, ".git", "hooks", "post-index-change"))
 			return nil
 		}},
+		{"worktree", func(root, script string) [][]string {
+			os.MkdirAll(filepath.Join(root, ".git", "hooks"), 0o755)
+			os.Link(script, filepath.Join(root, ".git", "hooks", "post-index-change"))
+			return nil
+		}},
 		{"hooksPath", func(root, script string) [][]string {
 			os.MkdirAll(filepath.Join(root, "h"), 0o755)
 			os.Link(script, filepath.Join(root, "h", "post-index-change"))
@@ -308,6 +313,13 @@ func TestRestrictedGitRunsNoHook(t *testing.T) {
 			git("commit", "-qm", "init", "--no-verify")
 			for _, a := range c.setup(root, script) {
 				git(a...)
+			}
+			if c.name == "worktree" {
+				// a linked worktree of the repository shares its hooks
+				wt := filepath.Join(t.TempDir(), "wt")
+				git("worktree", "add", "-q", wt)
+				root = wt
+				os.Remove(marker) // adding it ran the hook
 			}
 			if !needsTrust(root) {
 				t.Fatal("needs no trust")
@@ -360,5 +372,22 @@ func TestTrustShowsTheMistakeAndSetsTheSearch(t *testing.T) {
 	keys(b, "enter")
 	if !b.MsgErr || !strings.Contains(b.text(b.Msg), "config.toml") {
 		t.Fatalf("msg = %q, err = %v", b.text(b.Msg), b.MsgErr)
+	}
+}
+
+// A folder whose name ends with a space is trusted as itself, not as the
+// folder without the space.
+func TestTrustKeepsSpacesInThePath(t *testing.T) {
+	untrusted(t)
+	o := config.Options{}
+	parent := t.TempDir()
+	dir := filepath.Join(parent, "p ")
+	os.Mkdir(dir, 0o755)
+	os.Mkdir(filepath.Join(parent, "p"), 0o755)
+	if err := trustFolder(o, dir); err != nil {
+		t.Fatal(err)
+	}
+	if !isTrusted(o, dir) || isTrusted(o, filepath.Join(parent, "p")) {
+		t.Fatal("the path did not keep its space")
 	}
 }
