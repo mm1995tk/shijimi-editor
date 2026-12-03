@@ -3,8 +3,12 @@ package core
 import (
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/mm1995tk/shijimi-editor/core/ctl"
 )
 
 // Node is a file or directory in the file tree.
@@ -30,6 +34,10 @@ type Explorer struct {
 	// A directory entry stands for everything under it.
 	ignored map[string]bool
 	Icons   bool // Nerd Font icons; off falls back to ▸/▾
+	// report is the same status for a GUI (ctl.PrimaryFile.Git). It is a new
+	// value only when the status changes, so that the one already told is
+	// found equal without comparing it.
+	report *ctl.PrimaryGit
 }
 
 // NewExplorer is the file tree of root, with root expanded.
@@ -244,6 +252,8 @@ func (e *Explorer) IsIgnored(n *Node) bool {
 func (e *Explorer) loadGitStatus() {
 	e.Git = map[string]string{}
 	e.ignored = map[string]bool{}
+	var report *ctl.PrimaryGit
+	defer func() { e.setReport(report) }()
 	topDir, err := gitTop(e.root.Path)
 	if err != nil {
 		return
@@ -257,6 +267,7 @@ func (e *Explorer) loadGitStatus() {
 			return
 		}
 	}
+	report = &ctl.PrimaryGit{Status: map[string]string{}}
 	parts := strings.Split(string(out), "\x00")
 	for i := 0; i < len(parts); i++ {
 		p := parts[i]
@@ -268,8 +279,15 @@ func (e *Explorer) loadGitStatus() {
 			i++ // the original path follows
 		}
 		if xy == "!!" {
-			e.ignored[filepath.Join(topDir, strings.TrimSuffix(path, "/"))] = true
+			abs := filepath.Join(topDir, strings.TrimSuffix(path, "/"))
+			e.ignored[abs] = true
+			if len(report.Ignored) < maxGitMarks {
+				report.Ignored = append(report.Ignored, abs)
+			}
 			continue
+		}
+		if len(report.Status) < maxGitMarks {
+			report.Status[filepath.Join(topDir, path)] = xy
 		}
 		letter := "M"
 		switch {
@@ -291,6 +309,25 @@ func (e *Explorer) loadGitStatus() {
 		}
 	}
 }
+
+// maxGitMarks is how many entries each part of ctl.PrimaryGit has at most,
+// like maxDiffFiles for the list of changes.
+const maxGitMarks = 5000
+
+// setReport keeps the status for a GUI, and the value already kept when the
+// status is the same.
+func (e *Explorer) setReport(r *ctl.PrimaryGit) {
+	if r != nil {
+		slices.Sort(r.Ignored)
+	}
+	if !reflect.DeepEqual(r, e.report) {
+		e.report = r
+	}
+}
+
+// GitReport is the git status of the folder of the tree for a GUI, or nil when
+// the folder is not in a git repository.
+func (e *Explorer) GitReport() *ctl.PrimaryGit { return e.report }
 
 // IsDir reports whether n is a directory.
 func (n *Node) IsDir() bool { return n.isDir }
