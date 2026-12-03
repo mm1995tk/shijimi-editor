@@ -58,6 +58,7 @@ func (a *Core) tourShow(i int) (msg.Msg, []Effect) {
 	p := tr.Stops[i]
 	p.Title = msg.T("tour.title", i+1, len(tr.Stops))
 	p.Hint = tourHint(i, len(tr.Stops))
+	p.Bare = true // without text too, the bubble shows where the tour is and its keys
 	if m, effs := a.pointAt(p, 0); !m.IsZero() {
 		return m, effs
 	}

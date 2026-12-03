@@ -247,3 +247,34 @@ func TestTourRefusesAStopThatIsNotText(t *testing.T) {
 		t.Errorf("a refused stop opened a tab: %d", len(a.Tabs))
 	}
 }
+
+// A stop without text still has a bubble, with its heading and keys only: the
+// bubble is where the person sees where the tour is and how to go on.
+func TestTourStopWithoutTextHasABareBubble(t *testing.T) {
+	a, fa, _ := tourApp(t)
+	if r, _ := tourCall(a, ctl.TourStop{Path: fa, Line: "50"}, ctl.TourStop{Path: fa, Line: "60", Text: "x"}); !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	tb := a.CurText()
+	if s, e, ok := a.PointBubble(tb); !ok || s != 49 || e != 49 {
+		t.Fatalf("bubble = %d %d %v", s, e, ok)
+	}
+	ov := a.PointOverlay(40, 5)
+	if len(ov.Lines) != 0 || ov.Title.Key != "tour.title" || !strings.Contains(ov.Hint.String(), "tour.key.next") {
+		t.Errorf("overlay = %+v", ov)
+	}
+	// Esc closes it as any bubble, and n / p show it again
+	keys(a, "esc")
+	if a.Point.Bubble {
+		t.Error("Esc did not close the bubble")
+	}
+	keys(a, "n", "p")
+	if !a.Point.Bubble {
+		t.Error("p did not show the bubble again")
+	}
+	// shj point without text still has no bubble
+	pointCall(a, fa, "3", "")
+	if _, _, ok := a.PointBubble(a.CurText()); ok {
+		t.Error("a pointing without text has a bubble")
+	}
+}

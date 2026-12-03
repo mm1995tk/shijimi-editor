@@ -233,7 +233,7 @@ shj tour tour.json     # - reads the JSON from standard input
 | `q` | End the tour |
 | `?` | Show the list of the tour's keys at the bottom right of the screen. `Esc` or `?` closes it |
 
-- The bubble shows the keys you can use there: no `p prev` on the first stop and no `n next` on the last.
+- The bubble shows the keys you can use there: no `p prev` on the first stop and no `n next` on the last. A stop without text still gets a bubble, with only its heading and keys.
 - `Esc` only closes the bubble. The tour goes on, and `n` / `p` show the bubble again.
 - Every stop is checked before the tour starts. When one cannot be shown (no such file, a line outside the file), `shj` writes an error that names the stop and exits with code 1, and nothing changes. A new tour replaces the one running.
 - Paths are relative to the current directory, as in `shj point`.

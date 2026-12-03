@@ -34,6 +34,20 @@ type Pointer struct {
 	Hint       msg.Msg // the keys on the bubble's bottom border
 	Lit        bool    // the lines are lit
 	Bubble     bool    // the bubble is shown
+	Bare       bool    // the bubble is shown also without text, with its heading and keys only (a stop of a tour)
+}
+
+// hasBubble reports whether p is shown with a bubble: it has text, or it is
+// a stop of a tour, whose bubble shows where the tour is and its keys.
+func (p Pointer) hasBubble() bool { return p.Text != "" || p.Bare }
+
+// bubbleLines is the lines of text in the bubble of text, w cells wide: none
+// for a bubble without text (a stop of a tour), pointLines otherwise.
+func bubbleLines(text string, w int) [][]rune {
+	if text == "" {
+		return nil
+	}
+	return pointLines(text, w)
 }
 
 // PointFade ends the light of the pointing seq when it is still the one shown.
@@ -106,7 +120,7 @@ func (a *Core) pointAt(p Pointer, fade time.Duration) (msg.Msg, []Effect) {
 	p.Path = t.Path() // a file open through a symbolic link keeps the name it was opened by
 	a.placeAtPoint(t, p)
 	a.pointSeq++
-	p.Lit, p.Bubble = true, p.Text != ""
+	p.Lit, p.Bubble = true, p.hasBubble()
 	a.Point = &p
 	if fade <= 0 {
 		return msg.Msg{}, nil
@@ -190,7 +204,7 @@ func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 		b.ClearExtra()
 		b.SetCursor(start, 0, false) // also ends the column kept for j/k and the undo step being typed
 		b.ScrollCol = 0
-		a.scrollToPoint(tab, start, end, p.Text)
+		a.scrollToPoint(tab, start, end, p)
 	}
 }
 
@@ -236,18 +250,18 @@ func sameFile(a, b string) bool {
 	return err == nil && os.SameFile(sa, sb)
 }
 
-// scrollToPoint scrolls t so that lines start to end and a bubble of text
-// under them are in view, with a few lines above them when there is room.
+// scrollToPoint scrolls t so that lines start to end and the bubble of p
+// under them (if it has one) are in view, with a few lines above them when there is room.
 // The cursor is on start, so the scroll that follows the cursor leaves it.
-func (a *Core) scrollToPoint(t *Tab, start, end int, text string) {
+func (a *Core) scrollToPoint(t *Tab, start, end int, p Pointer) {
 	h := a.EditRows()
 	if h <= 0 {
 		a.Follow = true // no size yet: follow the cursor once there is one
 		return
 	}
 	bubble := 0
-	if text != "" {
-		bubble = len(pointLines(text, pointTextW(a.TextCols()))) + 2
+	if p.hasBubble() {
+		bubble = len(bubbleLines(p.Text, pointTextW(a.TextCols()))) + 2
 	}
 	// top is the first row in view, in the rows of the view: the buffer's
 	// lines, or the diff's rows (which count the deleted lines too).
@@ -398,7 +412,7 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 		return ov
 	}
 	tw := pointTextW(w)
-	lines := pointLines(p.Text, tw)
+	lines := bubbleLines(p.Text, tw)
 	rows = max(1, rows)
 	cut := len(lines) > rows
 	if cut {

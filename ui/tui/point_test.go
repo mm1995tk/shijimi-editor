@@ -135,3 +135,28 @@ func TestTourDrawsItsBubbleAndTheStatusLine(t *testing.T) {
 		t.Error("the tour is still on the status line after q")
 	}
 }
+
+func TestTourStopWithoutTextDrawsTheHeadingAndKeys(t *testing.T) {
+	var src strings.Builder
+	for i := 1; i <= 30; i++ {
+		fmt.Fprintf(&src, "line %d\n", i)
+	}
+	a := newTestApp(t, src.String())
+	a.Focus = core.FocusEditor
+	path := a.CurText().Buf.Path
+	ch := make(chan core.CtlResponse, 1)
+	a.Update(core.CtlRequest{Req: ctl.Request{Cmd: "tour", Stops: []ctl.TourStop{{Path: path, Line: "5"}, {Path: path, Line: "9"}}}, Reply: ch})
+	if r := <-ch; !r.OK {
+		t.Fatalf("tour: %+v", r)
+	}
+	rows := frameRows(a)
+	for i, r := range rows {
+		if strings.Contains(r, "line 5 ") || strings.HasSuffix(strings.TrimRight(r, " "), "line 5") {
+			if i+2 >= len(rows) || !strings.Contains(rows[i+1], "╭─ Tour 1/2 ─") || !strings.Contains(rows[i+2], " n next  q end ─╯") {
+				t.Errorf("bubble:\n%s", strings.Join(rows[i:min(i+3, len(rows))], "\n"))
+			}
+			return
+		}
+	}
+	t.Fatalf("line 5 not in view:\n%s", strings.Join(rows, "\n"))
+}
