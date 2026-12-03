@@ -203,15 +203,32 @@ func (v HoverView) SelText(a, b HoverPt) string {
 		}
 		s0, s1 := v.SelCols(row, a, b)
 		var sb []rune
-		x := 0
-		for _, c := range l.cells {
-			w := ansi.StringWidth(string(c.R))
-			if x+w > s0 && x < s1 {
-				sb = append(sb, c.R)
+		for i, in := range SelectedCells(l.cells, s0, s1) {
+			if in {
+				sb = append(sb, l.cells[i].R)
 			}
-			x += w
 		}
 		out = append(out, string(sb))
 	}
 	return strings.Join(out, "\n")
+}
+
+// SelectedCells says for each cell of a line whether the columns [s0, s1)
+// cover it. A character of width 0 (a combining mark) goes with the character
+// before it. The drawing and the copy both use this, so they agree.
+func SelectedCells(cs []HoverCell, s0, s1 int) []bool {
+	out := make([]bool, len(cs))
+	x := 0
+	prev := false
+	for i, c := range cs {
+		w := ansi.StringWidth(string(c.R))
+		if w == 0 {
+			out[i] = prev
+			continue
+		}
+		prev = x+w > s0 && x < s1
+		out[i] = prev
+		x += w
+	}
+	return out
 }

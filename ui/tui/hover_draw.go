@@ -15,14 +15,14 @@ import (
 func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 	var sb strings.Builder
 	width := 0
-	selected := func(x, cw int) bool { return x+cw > s0 && x < s1 }
+	ins := core.SelectedCells(cs, s0, s1)
 	for i := 0; i < len(cs); {
 		j := i
 		var run strings.Builder
-		sel := selected(width, ansi.StringWidth(string(cs[i].R)))
+		sel := ins[i]
 		for j < len(cs) && cs[j].St == cs[i].St {
 			cw := ansi.StringWidth(string(cs[j].R))
-			if selected(width, cw) != sel {
+			if ins[j] != sel {
 				break
 			}
 			run.WriteRune(cs[j].R)
