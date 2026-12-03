@@ -419,6 +419,9 @@ func TestRestrictedGitFetchesNothing(t *testing.T) {
 	git(parent, "clone", "-q", "--no-checkout", "--filter=blob:none", "file://"+server, "c")
 	root := filepath.Join(parent, "c")
 	marker := filepath.Join(t.TempDir(), "ran")
+	if !needsTrust(root) {
+		t.Fatal("a partial clone does not ask")
+	}
 	git(root, "config", "remote.origin.uploadpack", "touch "+marker+"; git-upload-pack")
 	git(root, "config", "protocol.file.allow", "always")
 	restrict(root, restrictFull)
@@ -498,5 +501,25 @@ func TestConfigReloadAsksForNewProjectSettings(t *testing.T) {
 	keys(a, "enter")
 	if a.Restricted || a.Cfg.Editor.LineNumber != "relative" {
 		t.Fatal("the settings were not read after Trust")
+	}
+}
+
+// :trust asks for a folder that opened without asking.
+func TestTrustCommandAsks(t *testing.T) {
+	untrusted(t)
+	dir := t.TempDir()
+	a := newApp(dir, "")
+	defer a.Close()
+	a.ExecCommand("trust")
+	if a.TrustAsk == nil {
+		t.Fatal("not asked")
+	}
+	keys(a, "enter")
+	if !isTrusted(a.build().Config, dir) {
+		t.Fatal("not trusted")
+	}
+	a.ExecCommand("trust")
+	if a.TrustAsk != nil {
+		t.Fatal("asked for a trusted folder")
 	}
 }

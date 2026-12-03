@@ -307,6 +307,8 @@ func (a *Core) ExecCommand(line string) []Effect {
 			}
 		}
 		a.InfoText(msg.T("ex.lsprestarted"))
+	case "trust":
+		a.trustCommand()
 	case "config-reload":
 		a.restrictIfNeeded()
 		cfg, err := config.Load(a.Root, a.configOptions())

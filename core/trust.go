@@ -141,10 +141,12 @@ func hasProjectConfig(root string) bool {
 // riskyGitKey matches the keys of a git config that name a command which the
 // git the editor runs by itself would run: the filters (status, diff, the
 // list of files), the drivers of diffs (diff, show, log), the folder of the
-// hooks (status runs post-index-change) and the program that checks
-// signatures (log, show). The file system monitor is off for every git the
+// hooks (status runs post-index-change), the program that checks signatures
+// (log, show), and a partial clone, which fetches the objects it lacks with
+// the remote's commands (restricted, diff and show of an old version fail, so
+// it asks). The file system monitor is off for every git the
 // editor runs (gitSafeConfig).
-var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external|core\.hookspath|gpg\.program|gpg\.[^.]+\.program)$`)
+var riskyGitKey = regexp.MustCompile(`^(filter\.(.+)\.(clean|smudge|process)|diff\.(.+)\.(textconv|command)|diff\.external|core\.hookspath|gpg\.program|gpg\.[^.]+\.program|extensions\.partialclone|remote\.(.+)\.promisor)$`)
 
 // repoGitCommands lists the filters of the repository's own config (the
 // local and worktree scopes, with what they include) that name a command, and
@@ -309,11 +311,15 @@ var errRestricted = msg.Err("trust.git.restricted")
 func restrictedArgs(name string, args []string, full bool) ([]string, bool, error) {
 	switch name {
 	case "gh":
-		if full && len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
-			return nil, false, errRestricted
+		if len(args) >= 2 && args[0] == "pr" && args[1] == "checkout" {
+			// the git the user asks for: as usual unless in restricted mode
+			if full {
+				return nil, false, errRestricted
+			}
+			return args, false, nil
 		}
 		// gh runs git too: the environment reaches it
-		return args, full, nil
+		return args, true, nil
 	case "git":
 		if len(args) > 0 {
 			switch args[0] {
@@ -472,4 +478,17 @@ func (a *Core) restrictIfNeeded() {
 	if !a.single {
 		a.TrustAsk = &TrustAsk{}
 	}
+}
+
+// trustCommand is :trust: it asks whether to trust the folder, also one that
+// opened without asking.
+func (a *Core) trustCommand() {
+	if a.single {
+		return
+	}
+	if isTrusted(a.build().Config, a.Root) {
+		a.Info("trust.already", a.Root)
+		return
+	}
+	a.TrustAsk = &TrustAsk{}
 }
