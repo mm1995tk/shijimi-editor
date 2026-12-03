@@ -134,7 +134,28 @@ func viewPR(root string, num int) (*PrInfo, error) {
 	if err := json.Unmarshal(out, &pr); err != nil {
 		return nil, err
 	}
+	if !usablePR(&pr) {
+		return nil, msg.Err("gd.badpr")
+	}
 	return &pr, nil
+}
+
+// usablePR reports whether pr's base branch and head commit can be passed to
+// git as they are: the branch does not start with "-" (git would read it as
+// an option) and the head is a commit id.
+func usablePR(pr *PrInfo) bool {
+	if pr.BaseRefName == "" || strings.HasPrefix(pr.BaseRefName, "-") {
+		return false
+	}
+	if n := len(pr.HeadRefOid); n != 40 && n != 64 {
+		return false
+	}
+	for _, c := range pr.HeadRefOid {
+		if !strings.ContainsRune("0123456789abcdef", c) {
+			return false
+		}
+	}
+	return true
 }
 
 // branchPRs returns the open pull requests whose head is branch.
