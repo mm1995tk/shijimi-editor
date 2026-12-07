@@ -6,21 +6,24 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
-// startArgs is what the arguments after the first one (or after a leading
-// option) ask for: the path to open and whether to open it with the Markdown
-// preview shown.
+// startArgs is what the arguments of a start ask for: a directory to open, or
+// a file to edit alone (single is true), and whether to show the Markdown
+// preview beside the file when it opens.
 type startArgs struct {
-	path    string
+	dir     string
+	file    string
+	single  bool
 	preview bool
 }
 
 // parseStartArgs reads the arguments of a start that is not a subcommand,
-// --help or --version. Options come before the path. "--" ends the options,
-// so that a file name may begin with "-". An option it does not know is an
-// error, not a file name, and so is --preview without a file. Arguments after
-// the path are ignored, as before.
+// --help or --version (args is os.Args[1:]). Options come before the path.
+// "--" ends the options, so that a file name may begin with "-". An option it
+// does not know is an error, not a file name, and so is --preview without a
+// file or with a directory. Arguments after the path are ignored, so that a
+// caller that passes more to $EDITOR still gets the file opened.
 func parseStartArgs(args []string) (startArgs, error) {
-	var s startArgs
+	s := startArgs{dir: "."}
 	i := 0
 	for ; i < len(args); i++ {
 		a := args[i]
@@ -37,16 +40,20 @@ func parseStartArgs(args []string) (startArgs, error) {
 		}
 		return s, msg.Err("cli.arg.unknown", a)
 	}
-	if i < len(args) {
-		s.path = args[i]
-	}
-	if s.preview {
-		if s.path == "" {
+	if i >= len(args) {
+		if s.preview {
 			return s, msg.Err("cli.arg.previewfile")
 		}
-		if st, err := os.Stat(s.path); err == nil && st.IsDir() {
-			return s, msg.Err("cli.arg.previewdir", s.path)
-		}
+		return s, nil
 	}
+	path := args[i]
+	if st, err := os.Stat(path); err == nil && st.IsDir() {
+		if s.preview {
+			return s, msg.Err("cli.arg.previewdir", path)
+		}
+		s.dir = path
+		return s, nil
+	}
+	s.file, s.single = path, true
 	return s, nil
 }

@@ -18,13 +18,13 @@ func TestParseStartArgs(t *testing.T) {
 		want    startArgs
 		wantErr bool
 	}{
-		{"file", []string{file}, startArgs{path: file}, false},
-		{"directory", []string{dir}, startArgs{path: dir}, false},
-		{"preview file", []string{"--preview", file}, startArgs{path: file, preview: true}, false},
-		{"preview then --", []string{"--preview", "--", "-x.md"}, startArgs{path: "-x.md", preview: true}, false},
-		{"-- then a dash name", []string{"--", "-x.md"}, startArgs{path: "-x.md"}, false},
-		{"after -- an option is a file", []string{"--", "--preview"}, startArgs{path: "--preview"}, false},
-		{"preview a missing file", []string{"--preview", filepath.Join(dir, "new.md")}, startArgs{path: filepath.Join(dir, "new.md"), preview: true}, false},
+		{"file", []string{file}, startArgs{dir: ".", file: file, single: true}, false},
+		{"directory", []string{dir}, startArgs{dir: dir}, false},
+		{"preview file", []string{"--preview", file}, startArgs{dir: ".", file: file, single: true, preview: true}, false},
+		{"preview then --", []string{"--preview", "--", "-x.md"}, startArgs{dir: ".", file: "-x.md", single: true, preview: true}, false},
+		{"-- then a dash name", []string{"--", "-x.md"}, startArgs{dir: ".", file: "-x.md", single: true}, false},
+		{"after -- an option is a file", []string{"--", "--preview"}, startArgs{dir: ".", file: "--preview", single: true}, false},
+		{"preview a missing file", []string{"--preview", filepath.Join(dir, "new.md")}, startArgs{dir: ".", file: filepath.Join(dir, "new.md"), single: true, preview: true}, false},
 		{"unknown option", []string{"-x"}, startArgs{}, true},
 		{"unknown option before file", []string{"--nope", file}, startArgs{}, true},
 		{"preview alone", []string{"--preview"}, startArgs{}, true},

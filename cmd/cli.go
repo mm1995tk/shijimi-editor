@@ -52,14 +52,7 @@ func Main() {
 			fmt.Fprintln(os.Stderr, cli.ErrText(err))
 			os.Exit(2)
 		}
-		preview = sa.preview
-		if p := sa.path; p != "" {
-			if st, err := os.Stat(p); err == nil && st.IsDir() {
-				dir = p
-			} else {
-				file, single = p, true
-			}
-		}
+		dir, file, single, preview = sa.dir, sa.file, sa.single, sa.preview
 	}
 	var app *tui.App
 	if single {
