@@ -278,7 +278,8 @@ func repoTop(dir string) string {
 	if err != nil {
 		return ""
 	}
-	top := strings.TrimSpace(string(out))
+	// only the line end: a folder's name may end in spaces
+	top := strings.TrimSuffix(strings.TrimSuffix(string(out), "\n"), "\r")
 	if top == "" {
 		return ""
 	}
