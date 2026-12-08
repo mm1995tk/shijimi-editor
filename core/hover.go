@@ -63,11 +63,12 @@ func cutCells(cs []HoverCell, w int) [][]HoverCell {
 	for {
 		width, cut := 0, len(cs)
 		for i, c := range cs {
-			if width+cellWidth(c) > w {
+			cw := cellWidth(c)
+			if width+cw > w {
 				cut = i
 				break
 			}
-			width += cellWidth(c)
+			width += cw
 		}
 		if cut == len(cs) {
 			return append(out, cs)
@@ -80,16 +81,23 @@ func cutCells(cs []HoverCell, w int) [][]HoverCell {
 	}
 }
 
-// breakCells wraps a text line at the line break opportunities of UAX #14.
-// Spaces at the end of a row are dropped. A segment wider than w (a long word
-// or URL) is cut at the width.
-func breakCells(cs []HoverCell, w int) [][]HoverCell {
+func cellsWidth(cs []HoverCell) int {
+	w := 0
+	for _, c := range cs {
+		w += cellWidth(c)
+	}
+	return w
+}
+
+// lineSegments splits cs at the line break opportunities of UAX #14. Each
+// segment is [start, end) in cells and ends with the spaces that follow it.
+func lineSegments(cs []HoverCell) [][2]int {
 	rs := make([]rune, len(cs))
 	for i, c := range cs {
 		rs[i] = c.R
 	}
 	rest, state := string(rs), -1
-	var segs [][2]int // [start, end) in cells
+	var segs [][2]int
 	for at := 0; rest != ""; {
 		var seg string
 		seg, rest, _, state = uniseg.FirstLineSegmentInString(rest, state)
@@ -97,6 +105,13 @@ func breakCells(cs []HoverCell, w int) [][]HoverCell {
 		segs = append(segs, [2]int{at, at + n})
 		at += n
 	}
+	return segs
+}
+
+// breakCells fills rows of at most w cells with the segments of lineSegments.
+// Spaces at the end of a row are dropped. A segment wider than w (a long word
+// or URL) is cut at the width.
+func breakCells(cs []HoverCell, w int) [][]HoverCell {
 	trimEnd := func(a, b int) int {
 		for b > a && cs[b-1].R == ' ' {
 			b--
@@ -104,14 +119,10 @@ func breakCells(cs []HoverCell, w int) [][]HoverCell {
 		return b
 	}
 	var out [][]HoverCell
-	start, width := 0, 0 // the row being filled: cs[start:end of the last seg]
-	end := 0
-	for _, sg := range segs {
+	start, end, width := 0, 0, 0 // the row being filled is cs[start:end]
+	for _, sg := range lineSegments(cs) {
 		body := trimEnd(sg[0], sg[1])
-		bw := 0
-		for _, c := range cs[sg[0]:body] {
-			bw += cellWidth(c)
-		}
+		bw := cellsWidth(cs[sg[0]:body])
 		if end > start && width+bw > w {
 			out = append(out, cs[start:trimEnd(start, end)])
 			start, width = sg[0], 0
@@ -120,18 +131,12 @@ func breakCells(cs []HoverCell, w int) [][]HoverCell {
 			rows := cutCells(cs[sg[0]:body], w)
 			out = append(out, rows[:len(rows)-1]...)
 			last := rows[len(rows)-1]
-			start = body - len(last)
-			width = 0
-			for _, c := range last {
-				width += cellWidth(c)
-			}
+			start, width = body-len(last), cellsWidth(last)
 		} else {
 			width += bw
 		}
 		// the spaces after the segment count only if more follows on the row
-		for _, c := range cs[body:sg[1]] {
-			width += cellWidth(c)
-		}
+		width += cellsWidth(cs[body:sg[1]])
 		end = sg[1]
 	}
 	return append(out, cs[start:trimEnd(start, end)])
@@ -173,11 +178,7 @@ func NewHoverView(text string, boxW, boxH int) HoverView {
 	lines := hoverLines(text, cw)
 	w := 0
 	for _, l := range lines {
-		cells := 0
-		for _, c := range l.cells {
-			cells += ansi.StringWidth(string(c.R))
-		}
-		w = max(w, cells)
+		w = max(w, cellsWidth(l.cells))
 	}
 	return HoverView{lines: lines, Width: max(w, 1), Height: max(boxH-2, 1)}
 }
