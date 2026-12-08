@@ -2,10 +2,8 @@ package core
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rivo/uniseg"
 
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
@@ -31,22 +29,17 @@ func wrapHover(lines []hoverLine, w int) []hoverLine {
 	return out
 }
 
-// wrapCells wraps each logical line to w cells. A code line is cut at the
-// width. A text line breaks where the Unicode line breaking rules (UAX #14)
-// allow: at a space between words, and between the characters of Japanese
-// text, but not before 。 or a small kana. Breaking at the last space only
-// would leave most of a Japanese line empty when it holds one space.
+// wrapCells wraps each logical line to w cells with wrapUnits: a text line as
+// prose, a code line cut at the width.
 func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 	var out []hoverLine
 	for _, cs := range lines {
-		var rows [][]HoverCell
-		if code {
-			rows = cutCells(cs, w)
-		} else {
-			rows = breakCells(cs, w)
+		texts, widths := make([]string, len(cs)), make([]int, len(cs))
+		for i, c := range cs {
+			texts[i], widths[i] = string(c.R), cellWidth(c)
 		}
-		for _, r := range rows {
-			out = append(out, hoverLine{cells: r, code: code})
+		for _, r := range wrapUnits(texts, widths, w, !code) {
+			out = append(out, hoverLine{cells: cs[r.Start:r.End], code: code})
 		}
 	}
 	if len(lines) == 0 {
@@ -57,89 +50,12 @@ func wrapCells(lines [][]HoverCell, w int, code bool) []hoverLine {
 
 func cellWidth(c HoverCell) int { return ansi.StringWidth(string(c.R)) }
 
-// cutCells cuts cs into rows of at most w cells, wherever the width runs out.
-func cutCells(cs []HoverCell, w int) [][]HoverCell {
-	var out [][]HoverCell
-	for {
-		width, cut := 0, len(cs)
-		for i, c := range cs {
-			cw := cellWidth(c)
-			if width+cw > w {
-				cut = i
-				break
-			}
-			width += cw
-		}
-		if cut == len(cs) {
-			return append(out, cs)
-		}
-		if cut == 0 { // first rune wider than w: still make progress
-			cut = 1
-		}
-		out = append(out, cs[:cut])
-		cs = cs[cut:]
-	}
-}
-
 func cellsWidth(cs []HoverCell) int {
 	w := 0
 	for _, c := range cs {
 		w += cellWidth(c)
 	}
 	return w
-}
-
-// lineSegments splits cs at the line break opportunities of UAX #14. Each
-// segment is [start, end) in cells and ends with the spaces that follow it.
-func lineSegments(cs []HoverCell) [][2]int {
-	rs := make([]rune, len(cs))
-	for i, c := range cs {
-		rs[i] = c.R
-	}
-	rest, state := string(rs), -1
-	var segs [][2]int
-	for at := 0; rest != ""; {
-		var seg string
-		seg, rest, _, state = uniseg.FirstLineSegmentInString(rest, state)
-		n := utf8.RuneCountInString(seg)
-		segs = append(segs, [2]int{at, at + n})
-		at += n
-	}
-	return segs
-}
-
-// breakCells fills rows of at most w cells with the segments of lineSegments.
-// Spaces at the end of a row are dropped. A segment wider than w (a long word
-// or URL) is cut at the width.
-func breakCells(cs []HoverCell, w int) [][]HoverCell {
-	trimEnd := func(a, b int) int {
-		for b > a && cs[b-1].R == ' ' {
-			b--
-		}
-		return b
-	}
-	var out [][]HoverCell
-	start, end, width := 0, 0, 0 // the row being filled is cs[start:end]
-	for _, sg := range lineSegments(cs) {
-		body := trimEnd(sg[0], sg[1])
-		bw := cellsWidth(cs[sg[0]:body])
-		if end > start && width+bw > w {
-			out = append(out, cs[start:trimEnd(start, end)])
-			start, width = sg[0], 0
-		}
-		if end == start && bw > w { // a segment wider than the row
-			rows := cutCells(cs[sg[0]:body], w)
-			out = append(out, rows[:len(rows)-1]...)
-			last := rows[len(rows)-1]
-			start, width = body-len(last), cellsWidth(last)
-		} else {
-			width += bw
-		}
-		// the spaces after the segment count only if more follows on the row
-		width += cellsWidth(cs[body:sg[1]])
-		end = sg[1]
-	}
-	return append(out, cs[start:trimEnd(start, end)])
 }
 
 // HoverCopyLabel is the click target drawn on the top border's right end.
