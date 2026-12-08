@@ -1,6 +1,8 @@
 package core
 
-import "github.com/rivo/uniseg"
+import (
+	"github.com/rivo/uniseg"
+)
 
 // lineRow is one row of a wrapped line, in units of the line (runes or
 // graphemes): [Start, End) is drawn, and [End, Next) are the spaces dropped
@@ -8,9 +10,10 @@ import "github.com/rivo/uniseg"
 type lineRow struct{ Start, End, Next int }
 
 // wrapUnits wraps one line, given the text and the width in cells of each of
-// its units, to rows of at most w cells. Every wrapped text on the screen
-// (hover, Markdown preview, the bubble of shj point, the agent panel) goes
-// through it, so they break the same way.
+// its units, to rows of at most w cells. Every wrapped text that is read, not
+// edited (hover, Markdown preview, the bubble of shj point, the agent panel),
+// goes through it, so they break the same way. A text input (TextArea) cuts
+// at the width on its own, so that its rows follow the cursor.
 //
 // Prose breaks where the Unicode line breaking rules (UAX #14) allow: at a
 // space between words, and between the characters of Japanese, but not before
@@ -113,4 +116,13 @@ func lineSegments(texts []string) [][2]int {
 		}
 	}
 	return segs
+}
+
+// graphemeUnits splits s into its graphemes and their widths, the units of
+// wrapUnits.
+func graphemeUnits(s string) (texts []string, widths []int) {
+	for ch, width := range displayGraphemes(s) {
+		texts, widths = append(texts, ch), append(widths, width)
+	}
+	return texts, widths
 }

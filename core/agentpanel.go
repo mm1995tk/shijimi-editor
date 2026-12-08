@@ -262,11 +262,7 @@ type wrapRow struct {
 func wrapPlainRows(text string, w int) []wrapRow {
 	var out []wrapRow
 	for line := range strings.SplitSeq(text, "\n") {
-		var texts []string
-		var widths []int
-		for ch, width := range displayGraphemes(line) {
-			texts, widths = append(texts, ch), append(widths, width)
-		}
+		texts, widths := graphemeUnits(line)
 		for i, r := range wrapUnits(texts, widths, w, true) {
 			out = append(out, wrapRow{
 				text:  strings.Join(texts[r.Start:r.End], ""),

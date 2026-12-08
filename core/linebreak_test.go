@@ -6,11 +6,7 @@ import (
 )
 
 func wrapString(s string, w int, prose bool) []string {
-	var texts []string
-	var widths []int
-	for ch, width := range displayGraphemes(s) {
-		texts, widths = append(texts, ch), append(widths, width)
-	}
+	texts, widths := graphemeUnits(s)
 	var out []string
 	for _, r := range wrapUnits(texts, widths, w, prose) {
 		out = append(out, strings.Join(texts[r.Start:r.End], ""))
