@@ -202,8 +202,8 @@ func TestIndentGuidesOnTheLeftSideOfADiff(t *testing.T) {
 	}
 }
 
-// Directives keep the directive color on the left side of a diff and in
-// LexSpans, as in the text of a tab.
+// Directives keep the directive color, and "//foo" the comment color, in
+// LexSpans as in LexColors.
 func TestGoDirectiveColorIsTheSameInLexSpansAndLexColors(t *testing.T) {
 	lex := chroma.Coalesce(lexers.Get("go"))
 	com, pre := commentStyles(t)

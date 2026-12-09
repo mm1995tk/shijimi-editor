@@ -154,8 +154,8 @@ func highlightNow(path string, b *buffer.Buffer) [][]string {
 // LexColors returns per-rune colors ("" = default) of lines under style, or
 // nil if lexing fails. It is where source is lexed and colored: the text of a
 // tab and the right side of a diff (the highlighter), and through it the
-// lines of LexSpans (the left side of a diff, the code blocks of Markdown)
-// and of codeCells (the code blocks of hover).
+// lines of lexLine (the left side of a diff), LexSpans (the code blocks of
+// Markdown) and codeCells (the code blocks of hover).
 func LexColors(lexer chroma.Lexer, style *chroma.Style, lines []string) [][]string {
 	it, err := lexer.Tokenise(nil, strings.Join(lines, "\n"))
 	if err != nil {
