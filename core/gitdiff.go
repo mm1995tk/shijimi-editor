@@ -1689,12 +1689,13 @@ func LexSpans(text string, lex chroma.Lexer) []screen.Span {
 	var spans []screen.Span
 	if lex != nil {
 		if it, err := lex.Tokenise(nil, text); err == nil {
+			isGo := isGoLexer(lex)
 			for tok := it(); tok != chroma.EOF; tok = it() {
 				v := strings.TrimRight(tok.Value, "\n")
 				if v == "" {
 					continue
 				}
-				st := syntaxStyleOf(tokenColor(tok.Type))
+				st := syntaxStyleOf(tokenColor(syntaxTokenType(isGo, tok)))
 				if n := len(spans); n > 0 && spans[n-1].Style == st {
 					spans[n-1].Text += v
 				} else {

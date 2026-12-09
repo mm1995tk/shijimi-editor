@@ -7,6 +7,8 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/lexers"
+
+	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 func newGoApp(t *testing.T, src string) (*App, *Tab) {
@@ -52,6 +54,37 @@ func TestLexColorsGoComment(t *testing.T) {
 	for i := range lines {
 		if got[i][0] != want[i] {
 			t.Errorf("%q: color %q, want %q", lines[i], got[i][0], want[i])
+		}
+	}
+}
+
+// The old (left) side of a diff colors a line with LexSpans, the text of a tab
+// with LexColors. Both must agree on Go comments, so "//foo" is a comment on
+// both sides and a directive is a directive on both (#634).
+func TestGoCommentColorIsTheSameOnBothSidesOfADiff(t *testing.T) {
+	lex := chroma.Coalesce(lexers.Get("go"))
+	com := syntaxStyleOf(tokenColor(chroma.CommentSingle))
+	pre := syntaxStyleOf(tokenColor(chroma.CommentPreproc))
+	if com == pre {
+		t.Fatalf("the theme gives a comment and a directive the same style %q", com)
+	}
+	cases := []struct {
+		line string
+		want screen.Style
+	}{
+		{"//foo", com},
+		{"// foo", com},
+		{"//go:build linux", pre},
+		{"//nolint", pre},
+	}
+	for _, c := range cases {
+		spans := LexSpans(c.line, lex)
+		if len(spans) != 1 || spans[0].Style != c.want {
+			t.Errorf("LexSpans(%q) = %+v, want one span of %q", c.line, spans, c.want)
+		}
+		col := LexColors(lex, ChromaStyle, []string{c.line})[0][0]
+		if got := syntaxStyleOf(col); got != c.want {
+			t.Errorf("LexColors(%q) = %q (%q), want %q", c.line, col, got, c.want)
 		}
 	}
 }

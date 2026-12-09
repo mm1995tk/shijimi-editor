@@ -157,7 +157,7 @@ func LexColors(lexer chroma.Lexer, style *chroma.Style, lines []string) [][]stri
 	if err != nil {
 		return nil
 	}
-	isGo := lexer.Config() != nil && lexer.Config().Name == "Go"
+	isGo := isGoLexer(lexer)
 	cache := map[chroma.TokenType]string{}
 	color := func(tt chroma.TokenType) string {
 		c, ok := cache[tt]
@@ -175,11 +175,7 @@ func LexColors(lexer chroma.Lexer, style *chroma.Style, lines []string) [][]stri
 	}
 	row, col := 0, 0
 	for tok := it(); tok != chroma.EOF; tok = it() {
-		tt := tok.Type
-		if isGo && tt == chroma.CommentPreproc && !goDirective(tok.Value) {
-			tt = chroma.CommentSingle
-		}
-		c := color(tt)
+		c := color(syntaxTokenType(isGo, tok))
 		if !strings.ContainsRune(tok.Value, '\n') && c == "" {
 			col += len([]rune(tok.Value))
 			continue
@@ -234,6 +230,22 @@ func (a *Core) LexTabs() []Effect {
 		cmds = append(cmds, h.Hl.LexCmd(h.Buf))
 	}
 	return Batch(cmds...)
+}
+
+// isGoLexer reports whether lexer is chroma's Go lexer (possibly coalesced).
+func isGoLexer(lexer chroma.Lexer) bool {
+	return lexer != nil && lexer.Config() != nil && lexer.Config().Name == "Go"
+}
+
+// syntaxTokenType is the token type whose color tok gets. Every place that
+// colors source (the text of a tab, the old side of a diff, the code blocks of
+// Markdown) goes through it, so the rules of one language are written once
+// (#634). isGo is isGoLexer of the lexer that made tok.
+func syntaxTokenType(isGo bool, tok chroma.Token) chroma.TokenType {
+	if isGo && tok.Type == chroma.CommentPreproc && !goDirective(tok.Value) {
+		return chroma.CommentSingle
+	}
+	return tok.Type
 }
 
 // goDirective reports whether a Go line comment that has no space after "//"
