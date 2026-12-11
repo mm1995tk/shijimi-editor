@@ -53,7 +53,7 @@
             else
               pkgs.go_1_27;
 
-          version = "0.12.0";
+          version = "0.13.0";
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
           commit = self.shortRev or self.dirtyShortRev or "";
