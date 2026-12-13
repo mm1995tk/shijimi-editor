@@ -41,18 +41,24 @@
           # Go 1.27.5 は標準ライブラリのセキュリティ修正（net/http・net/http/httputil・encoding/json・mime/multipart）を含む。
           # nixpkgs の go_1_27 がまだ 1.27.4 なので、それより古いあいだだけ 1.27.5 に差し替える。
           # nixpkgs が 1.27.5 以上になれば go_1_27 をそのまま使う。そうなったら、この差し替えは消してよい。
+          #
+          # The Go version is held in goVersion and not written as `version = "X.Y.Z";`. nightly.yml and
+          # release.yml read and bump shijimi-editor's version below with sed on that exact shape of line, so
+          # that line must stay the only one of its shape in this file.
+          goVersion = "1.27.5";
           go =
-            if pkgs.lib.versionOlder pkgs.go_1_27.version "1.27.5" then
+            if pkgs.lib.versionOlder pkgs.go_1_27.version goVersion then
               pkgs.go_1_27.overrideAttrs (_: {
-                version = "1.27.5";
+                version = goVersion;
                 src = pkgs.fetchurl {
-                  url = "https://go.dev/dl/go1.27.5.src.tar.gz";
+                  url = "https://go.dev/dl/go${goVersion}.src.tar.gz";
                   hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
                 };
               })
             else
               pkgs.go_1_27;
 
+          # shijimi-editor's version. nightly.yml and release.yml read and bump this line with sed.
           version = "0.13.0";
 
           # dirtyShortRev ends in "-dirty" when built from uncommitted changes
