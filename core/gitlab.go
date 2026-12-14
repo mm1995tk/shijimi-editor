@@ -368,7 +368,7 @@ func (h gitlabHost) setViewed(pr *PrInfo, path string, viewed bool) error {
 // glRequestChanges is the first version of GitLab whose API sets the state
 // of the reviewer when the drafts are published (reviewer_state of
 // bulk_publish). An older one ignores it without a word.
-var glRequestChanges = [2]int{19, 1}
+var glRequestChanges = [2]int{19, 2}
 
 // canRequestChanges reports whether the GitLab of the folder is new enough to
 // take a request for changes, and its version. A version that cannot be read

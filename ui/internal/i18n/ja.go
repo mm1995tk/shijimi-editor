@@ -354,7 +354,7 @@ var ja = map[string]string{
 	"gl.badpr":                  "glab から受け取ったマージリクエストの target のブランチか head のコミットが使えない形です",
 	"gl.moved":                  "読み込んだ後に GitLab のマージリクエストが変わりました。r で読み直してから、もう一度送ってください",
 	"gl.nomr":                   "今のブランチには開いているマージリクエストがありません",
-	"gl.norequest":              "この GitLab（%s）は API から変更の要求を受け付けません（GitLab 19.1 以降が必要です）。コメントとして送ってください",
+	"gl.norequest":              "この GitLab（%s）は API から変更の要求を受け付けません（GitLab 19.2 以降が必要です）。コメントとして送ってください",
 	"gl.notindiff":              "このファイルはマージリクエストの差分にありません",
 	"gl.pendingdraft":           "GitLab に公開していない下書きのコメントがあります。%s で公開するか破棄してから、もう一度送ってください",
 	"gh.notfetched.nohead":      "PR と比べられません（このフォルダを信頼していないので、PR を取ってきていません。:trust で信頼すると比べます）",

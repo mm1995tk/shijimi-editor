@@ -287,7 +287,7 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | viewed (`Space v v`) | GitLab's API does not have it, so it is kept on this computer (`~/.local/state/shijimi-editor/pr-viewed/`). It is separate from "Viewed" on GitLab's page, and no other person or computer sees it. When a later commit changes the content of the file, the mark goes away |
 | Sending a review | The comments are made as draft notes and published together. The body of the review becomes one comment on the merge request |
 | `Space v A` (approve) | Publishes the drafts and approves the merge request. If you have approved it already, the approval stays as it is |
-| `Space v R` (request changes) | Publishes the drafts and sets your review state to "requested changes". It needs GitLab 19.1 or later. On an older GitLab nothing is sent and the status line says so (send it as a comment with `Space v S`) |
+| `Space v R` (request changes) | Publishes the drafts and sets your review state to "requested changes". It needs GitLab 19.2 or later. On an older GitLab nothing is sent and the status line says so (send it as a comment with `Space v S`) |
 | A failed send | The drafts that were made are deleted, and the approval is taken back if one was made. The unsent comments stay |
 | Drafts not yet published | If you have draft comments left on GitLab, nothing is sent (they would be published along with the review). Publish or discard them on GitLab's page |
 | A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |

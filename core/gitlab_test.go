@@ -586,7 +586,7 @@ func TestGlLineOf(t *testing.T) {
 }
 
 // glReview answers the requests of a review for the tests: the merge request
-// at glHead, no drafts, GitLab 19.1, not yet approved, and the diff of a.go
+// at glHead, no drafts, GitLab 19.2, not yet approved, and the diff of a.go
 // (line 2 added, the others unchanged) and b.go.
 type glReview struct {
 	version   string
@@ -600,7 +600,7 @@ type glReview struct {
 
 func newGlReview() *glReview {
 	return &glReview{
-		version: "19.1.0-ee",
+		version: "19.2.0-ee",
 		drafts:  `[]`,
 		mr:      `{"iid":7,"project_id":42,"sha":"` + glHead + `","diff_refs":{"base_sha":"BASE","start_sha":"START","head_sha":"` + glHead + `"}}`,
 		diffs:   `[{"old_path":"a.go","new_path":"a.go","diff":"@@ -1,3 +1,4 @@\n a\n+N\n b\n c\n"},{"old_path":"was.go","new_path":"b.go","diff":""}]`,
@@ -750,7 +750,7 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	}
 
 	// an old GitLab would drop the request for changes without a word
-	for version, refused := range map[string]bool{"19.0.5-ee": true, "17.11.2": true, "18.9.0-pre": true, "19.1.0": false, "19.10.1-ee": false, "20.0.0": false, "unknown": false} {
+	for version, refused := range map[string]bool{"19.0.5-ee": true, "17.11.2": true, "18.9.0-pre": true, "19.1.6-ee": true, "19.2.0": false, "19.10.1-ee": false, "20.0.0": false, "unknown": false} {
 		r = newGlReview()
 		r.version = version
 		calls = fakeGlab(t, r.answer)
