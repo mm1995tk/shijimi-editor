@@ -271,7 +271,12 @@ func (a *Core) commentLines() []Effect {
 		}
 	}
 	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(first) || !dv.InHunk(last) {
-		a.Fail(msg.Err("rv.outofdiff"))
+		if a.Gd.Pr.Host != "" {
+			// not GitHub: the limit is the editor's own
+			a.Fail(msg.Err("rv.outofdiff.near"))
+		} else {
+			a.Fail(msg.Err("rv.outofdiff"))
+		}
 		return nil
 	}
 	var orig []string
@@ -402,9 +407,13 @@ func (a *Core) handleViewed(m viewedMsg) {
 		a.Gd.Rv.Viewed = map[string]bool{}
 	}
 	a.Gd.Rv.Viewed[m.path] = m.viewed
-	if m.viewed {
+	switch {
+	case m.viewed && a.Gd.Pr.Host == hostGitLab:
+		// the mark is the editor's own there
+		a.Info("rv.viewedon.local", m.path)
+	case m.viewed:
 		a.Info("rv.viewedon", m.path)
-	} else {
+	default:
 		a.Info("rv.viewedoff", m.path)
 	}
 }
