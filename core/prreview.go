@@ -459,8 +459,7 @@ func (a *Core) startSubmit(event string) []Effect {
 func sendReview(root string, pr *PrInfo, event, body string, threads []*PrThread) reviewSentMsg {
 	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
 	m.err = submitReview(root, pr, event, body, threads)
-	var but *reviewSentBut
-	if errors.As(m.err, &but) {
+	if but, ok := errors.AsType[*reviewSentBut](m.err); ok {
 		m.done, m.err = but.Msg, nil
 	}
 	return m
