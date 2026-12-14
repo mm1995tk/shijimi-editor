@@ -105,8 +105,10 @@ func (h forgejoHost) call(method, endpoint string, body any) ([]byte, int, error
 		args = append(args, "--data", "@-")
 	}
 	out, stderr, err := teaRun(h.root, stdin, append(args, endpoint)...)
-	if bytes.Contains(stderr, []byte("no login matched")) {
-		// tea used another login: the answer is not this repository's
+	if bytes.Contains(stderr, []byte("falling back to login")) {
+		// tea used another login: the answer is not this repository's. The
+		// words before these differ by version ("no gitea login detected"
+		// up to 0.14, "no login matched this repository" from 0.15)
 		return nil, -1, msg.Err("fj.nologin")
 	}
 	if err != nil {

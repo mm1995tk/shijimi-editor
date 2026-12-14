@@ -380,14 +380,15 @@ func TestForgejoErrors(t *testing.T) {
 		answer teaAnswer
 		want   string // the key of the message, or the text of the error
 	}{
-		"not found":         {teaAnswer{status: 404, body: `{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger"}`}, "Forgejo: The target couldn't be found."},
-		"refused":           {teaAnswer{status: 422, body: `{"message":"approve your own pull is not allowed\nmore","url":"u"}`}, "Forgejo: approve your own pull is not allowed"},
-		"no message":        {teaAnswer{status: 500, body: `<html>`}, "Forgejo: HTTP 500"},
-		"no login":          {teaAnswer{body: `{"message":"x"}`, stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n"}, "fj.nologin"},
-		"no login, refused": {teaAnswer{stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n"}, "fj.nologin"},
-		"tea failed":        {teaAnswer{err: errors.New("tea: no gitea login configured. To start using tea, first run")}, "tea: no gitea login configured. To start using tea, first run"},
-		"no status":         {teaAnswer{body: `{"number":7}`, stderr: "\n"}, "fj.oldtea"},
-		"not JSON":          {teaAnswer{body: `<html>`}, "invalid character '<' looking for beginning of value"},
+		"not found":          {teaAnswer{status: 404, body: `{"message":"The target couldn't be found.","url":"https://codeberg.org/api/swagger"}`}, "Forgejo: The target couldn't be found."},
+		"refused":            {teaAnswer{status: 422, body: `{"message":"approve your own pull is not allowed\nmore","url":"u"}`}, "Forgejo: approve your own pull is not allowed"},
+		"no message":         {teaAnswer{status: 500, body: `<html>`}, "Forgejo: HTTP 500"},
+		"no login, tea 0.13": {teaAnswer{body: `{"message":"x"}`, stderr: "NOTE: no gitea login detected, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n"}, "fj.nologin"},
+		"no login":           {teaAnswer{body: `{"message":"x"}`, stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 200 OK\n"}, "fj.nologin"},
+		"no login, refused":  {teaAnswer{stderr: "NOTE: no login matched this repository, falling back to login 'other' in non-interactive mode.\nHTTP/2.0 404 Not Found\n"}, "fj.nologin"},
+		"tea failed":         {teaAnswer{err: errors.New("tea: no gitea login configured. To start using tea, first run")}, "tea: no gitea login configured. To start using tea, first run"},
+		"no status":          {teaAnswer{body: `{"number":7}`, stderr: "\n"}, "fj.oldtea"},
+		"not JSON":           {teaAnswer{body: `<html>`}, "invalid character '<' looking for beginning of value"},
 	} {
 		fakeTea(t, func(string, string, string) teaAnswer { return c.answer })
 		_, err := h.viewPR(7)
