@@ -639,6 +639,7 @@ func TestForgejoSubmitReview(t *testing.T) {
 	}
 	head, reviews, post := fjHeadSha, `[]`, teaAnswer{body: `{"id":5,"state":"COMMENT"}`}
 	afterPost := ""
+	var userAfterPost *teaAnswer
 	posted := false
 	calls := fakeTea(t, func(method, endpoint, _ string) teaAnswer {
 		switch {
@@ -650,6 +651,9 @@ func TestForgejoSubmitReview(t *testing.T) {
 			}
 			return fjList(reviews)
 		case method == "GET" && endpoint == "user":
+			if posted && userAfterPost != nil {
+				return *userAfterPost
+			}
 			return teaAnswer{body: `{"login":"me"}`}
 		case method == "POST":
 			posted = true
@@ -728,6 +732,34 @@ func TestForgejoSubmitReview(t *testing.T) {
 	got := *calls
 	if n := len(got); n != 7 || got[n-3].args != getReviews || got[n-2].args != "GET user" || got[n-1].args != "DELETE "+fjPulls+"/7/reviews/8" {
 		t.Errorf("after a failed send: %v", got)
+	}
+	*calls = nil
+	// who the user is cannot be read after the failure (the login is not
+	// there, or the request fails), or a review has no writer: nothing is
+	// known to be the user's, and nothing is deleted
+	for name, c := range map[string]struct {
+		user    teaAnswer
+		reviews string
+	}{
+		"a user that cannot be read": {teaAnswer{status: 500, body: `{"message":"x"}`}, afterPost},
+		"a user without a login":     {teaAnswer{body: `{}`}, afterPost},
+		"a review without a writer":  {teaAnswer{body: `{"login":"me"}`}, `[{"id":2,"state":"PENDING","user":null},{"id":3,"state":"PENDING","user":{"login":""}},{"id":4,"state":"PENDING"}]`},
+	} {
+		posted, userAfterPost, afterPost = false, &c.user, c.reviews
+		if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || err.Error() != "Forgejo: CreateCodeComment" {
+			t.Errorf("a failed send, %s: err = %v", name, err)
+		}
+		got = *calls
+		if n := len(got); n != 6 || got[n-2].args != getReviews || got[n-1].args != "GET user" {
+			t.Errorf("after a failed send, %s: %v", name, got)
+		}
+		*calls = nil
+	}
+	userAfterPost = nil
+	// before the send, a review whose writer cannot be told stops it
+	posted, afterPost, reviews = false, "", `[{"id":2,"state":"PENDING","user":null}]`
+	if err := h.submitReview(pr, "COMMENT", "", threads); err == nil || msg.Of(err).Key != "fj.pendingdraft" || posted {
+		t.Errorf("with a review of no writer not sent: err = %v, posted = %v", err, posted)
 	}
 	*calls = nil
 	// a failure that left nothing deletes nothing

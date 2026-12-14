@@ -671,7 +671,9 @@ var fjEvents = map[string]string{"APPROVE": "APPROVED", "REQUEST_CHANGES": "REQU
 // server makes the comments one by one into a review of the user that is
 // not sent yet, and then sends that review: so one the user already has
 // would go out with this one (the review is not sent then), and when the
-// request fails, what it left is deleted.
+// request fails, what it left is deleted. Only a review that is known to be
+// the user's is deleted: an administrator is shown those of others too, and
+// may delete them.
 func (h forgejoHost) submitReview(pr *PrInfo, event, body string, threads []*PrThread) error {
 	path, err := h.pullPath(pr)
 	if err != nil {
@@ -695,11 +697,11 @@ func (h forgejoHost) submitReview(pr *PrInfo, event, body string, threads []*PrT
 	if now.head().Sha != pr.HeadRefOid {
 		return msg.Err("fj.moved")
 	}
-	left, err := h.pendingReviews(path)
+	mine, unknown, err := h.pendingReviews(path)
 	if err != nil {
 		return err
 	}
-	if len(left) > 0 {
+	if len(mine)+len(unknown) > 0 {
 		return msg.Err("fj.pendingdraft", pr.URL)
 	}
 	review := map[string]any{"event": fjEvents[event], "commit_id": pr.HeadRefOid, "comments": comments}
@@ -708,9 +710,11 @@ func (h forgejoHost) submitReview(pr *PrInfo, event, body string, threads []*PrT
 	}
 	var sent fjReview
 	if err := h.api("POST", path+"/reviews", review, &sent); err != nil {
-		// there was none before: what is there now is of this request
-		if left, lerr := h.pendingReviews(path); lerr == nil {
-			for _, id := range left {
+		// the user had none before: one of the user's now is of this
+		// request. One whose writer cannot be told is left (the next send
+		// tells of it)
+		if mine, _, lerr := h.pendingReviews(path); lerr == nil {
+			for _, id := range mine {
 				h.api("DELETE", fmt.Sprintf("%s/reviews/%d", path, id), nil, nil)
 			}
 		}
@@ -722,26 +726,28 @@ func (h forgejoHost) submitReview(pr *PrInfo, event, body string, threads []*PrT
 	return nil
 }
 
-// pendingReviews returns the reviews of pr (at pullPath) that the user has
-// not sent yet. The server shows those of others to an administrator: they
-// are told apart by the login, and when that cannot be read, every one is
-// taken as the user's.
-func (h forgejoHost) pendingReviews(pullPath string) ([]int64, error) {
+// pendingReviews returns the reviews of pr (at pullPath) that are not sent
+// yet: mine are those the user wrote, unknown those whose writer cannot be
+// told (the login of the user, or of the review, cannot be read). The server
+// shows those of others to an administrator: they are in neither.
+func (h forgejoHost) pendingReviews(pullPath string) (mine, unknown []int64, err error) {
 	reviews, err := h.reviews(pullPath)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reviews = slices.DeleteFunc(reviews, func(r fjReview) bool { return r.State != fjPending })
 	if len(reviews) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var me fjUser
 	h.api("GET", "user", nil, &me)
-	var ids []int64
 	for _, r := range reviews {
-		if me.Login == "" || r.User == nil || r.User.Login == me.Login {
-			ids = append(ids, r.ID)
+		switch {
+		case me.Login == "" || r.User == nil || r.User.Login == "":
+			unknown = append(unknown, r.ID)
+		case r.User.Login == me.Login:
+			mine = append(mine, r.ID)
 		}
 	}
-	return ids, nil
+	return mine, unknown, nil
 }
