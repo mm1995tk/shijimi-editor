@@ -447,8 +447,11 @@ func TestGitLabLoadReview(t *testing.T) {
 		`{"id":"aa01","notes":[` + note("line", `"position_type":"text","old_line":null,"new_line":9`, `,"resolvable":true,"resolved":true`) + `,{"body":"reply","author":{"username":""},"resolvable":true,"resolved":true}]}`,
 		// a range of lines, one of its notes not resolved
 		`{"id":"aa02","notes":[` + note("range", `"position_type":"text","old_line":4,"new_line":5,"line_range":{"start":{"line_code":"x_2_3","type":"new","old_line":null,"new_line":3},"end":{"line_code":"x_4_5","old_line":4,"new_line":5}}`, `,"resolvable":true,"resolved":true`) + `,` + note("again", "", `,"resolvable":true,"resolved":false`) + `]}`,
-		// a removed line
+		// a removed line of a file whose name changed (old.go to a.go): the
+		// thread is of the file as the diff names it, a.go
 		`{"id":"aa03","notes":[` + note("left", `"position_type":"text","old_line":2,"new_line":null`, "") + `]}`,
+		// a removed line of a file that has no new path
+		`{"id":"aa08","notes":[{"body":"gone","author":{"username":"u"},"position":{"head_sha":"` + glHead + `","old_path":"gone.go","new_path":"","position_type":"text","old_line":4,"new_line":null}}]}`,
 		// a file
 		`{"id":"aa04","notes":[` + note("file", `"position_type":"file","old_line":null,"new_line":null`, "") + `]}`,
 		// a comment on the merge request, and what GitLab wrote: not threads
@@ -456,7 +459,7 @@ func TestGitLabLoadReview(t *testing.T) {
 		`{"id":"aa06","notes":[{"body":"added 1 commit","system":true,"position":null}]}`,
 		// on an older version of the diff
 		`{"id":"aa07","notes":[{"body":"old","author":{"username":"u"},"position":{"head_sha":"0000","new_path":"a.go","position_type":"text","new_line":3}}]}`,
-	}, ",") + strings.Repeat(`,{"id":"ff","notes":[]}`, 93) + `]`
+	}, ",") + strings.Repeat(`,{"id":"ff","notes":[]}`, 92) + `]`
 	page2 := `[{"id":"bb01","notes":[` + note("second page", `"position_type":"text","new_line":1`, "") + `]}]`
 	calls := fakeGlab(t, func(method, endpoint string) (string, error) {
 		if strings.HasSuffix(endpoint, "page=1") {
@@ -484,7 +487,8 @@ func TestGitLabLoadReview(t *testing.T) {
 	want := []string{
 		"aa01 a.go:0-9 RIGHT file=false resolved=true outdated=false [u: line] [ghost: reply]",
 		"aa02 a.go:3-5 RIGHT file=false resolved=false outdated=false [u: range] [u: again]",
-		"aa03 old.go:0-2 LEFT file=false resolved=false outdated=false [u: left]",
+		"aa03 a.go:0-2 LEFT file=false resolved=false outdated=false [u: left]",
+		"aa08 gone.go:0-4 LEFT file=false resolved=false outdated=false [u: gone]",
 		"aa04 a.go:0-0 RIGHT file=true resolved=false outdated=false [u: file]",
 		"aa07 a.go:0-0 RIGHT file=false resolved=false outdated=true [u: old]",
 		"bb01 a.go:0-1 RIGHT file=false resolved=false outdated=false [u: second page]",

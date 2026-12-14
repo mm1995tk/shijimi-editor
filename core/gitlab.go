@@ -304,11 +304,9 @@ func (d glDiscussion) thread(head string) *PrThread {
 			t.StartLine = *r.Start.NewLine
 		}
 	case pos.OldLine != nil:
-		// a line the merge request removes
+		// a line the merge request removes. The path stays the new one, as
+		// on GitHub: a thread is found by the path of its file in the diff
 		t.Side, t.Line = "LEFT", *pos.OldLine
-		if pos.OldPath != "" {
-			t.Path = pos.OldPath
-		}
 		if r := pos.LineRange; r != nil && r.Start != nil && r.Start.NewLine == nil && r.Start.OldLine != nil && *r.Start.OldLine < t.Line {
 			t.StartLine = *r.Start.OldLine
 		}
