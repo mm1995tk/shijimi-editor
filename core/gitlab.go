@@ -404,31 +404,10 @@ func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 	if err != nil {
 		return err
 	}
-	if event == "REQUEST_CHANGES" {
-		if ok, version := h.canRequestChanges(); !ok {
-			return msg.Err("gl.norequest", version)
-		}
-	}
-	// publishing publishes every draft of the user on the merge request: one
-	// left over (from the web, or a send that could not clean up) would go
-	// out with this review
-	var left []json.RawMessage
-	if err := h.api("GET", mr+"/draft_notes?per_page=1", nil, &left); err != nil {
+	refs, err := h.sendable(mr, pr, event)
+	if err != nil {
 		return err
 	}
-	if len(left) > 0 {
-		return msg.Err("gl.pendingdraft", pr.URL)
-	}
-	// the places of the comments count in the diff GitLab has now
-	var now glMR
-	if err := h.api("GET", mr, nil, &now); err != nil {
-		return err
-	}
-	refs := now.DiffRefs
-	if refs == nil || now.head() != pr.HeadRefOid || refs.HeadSha != pr.HeadRefOid {
-		return msg.Err("gl.moved")
-	}
-
 	var drafts []int64
 	approved := false
 	fail := func(err error) error {
@@ -440,6 +419,64 @@ func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 		}
 		return err
 	}
+	if drafts, err = h.makeDrafts(mr, refs, body, threads); err != nil {
+		return fail(err)
+	}
+	if event == "APPROVE" {
+		if approved, err = h.approve(mr, pr); err != nil {
+			return fail(err)
+		}
+	}
+	var publish any
+	if event == "REQUEST_CHANGES" {
+		publish = map[string]any{"reviewer_state": "requested_changes"}
+	}
+	if len(drafts) == 0 && publish == nil {
+		return nil // an approval without a word
+	}
+	if err := h.api("POST", mr+"/draft_notes/bulk_publish", publish, nil); err != nil {
+		return fail(err)
+	}
+	return nil
+}
+
+// sendable reports whether a review of pr (the merge request at mr) can be
+// sent now, and gives the commits its diff is between on GitLab, which the
+// places of the comments count in.
+func (h gitlabHost) sendable(mr string, pr *PrInfo, event string) (glDiffRefs, error) {
+	if event == "REQUEST_CHANGES" {
+		if ok, version := h.canRequestChanges(); !ok {
+			return glDiffRefs{}, msg.Err("gl.norequest", version)
+		}
+	}
+	// publishing publishes every draft of the user on the merge request: one
+	// left over (from the web, or a send that could not clean up) would go
+	// out with this review
+	var left []json.RawMessage
+	if err := h.api("GET", mr+"/draft_notes?per_page=1", nil, &left); err != nil {
+		return glDiffRefs{}, err
+	}
+	if len(left) > 0 {
+		return glDiffRefs{}, msg.Err("gl.pendingdraft", pr.URL)
+	}
+	// the merge request moved on since it was read: the lines may not agree
+	var now glMR
+	if err := h.api("GET", mr, nil, &now); err != nil {
+		return glDiffRefs{}, err
+	}
+	refs := now.DiffRefs
+	if refs == nil || now.head() != pr.HeadRefOid || refs.HeadSha != pr.HeadRefOid {
+		return glDiffRefs{}, msg.Err("gl.moved")
+	}
+	return *refs, nil
+}
+
+// makeDrafts makes a draft note for each of threads, at its place on the
+// diff between refs, and one without a place for body when there is one. It
+// returns the ids of the drafts it made, also when it fails, so that the
+// caller can delete them.
+func (h gitlabHost) makeDrafts(mr string, refs glDiffRefs, body string, threads []*PrThread) ([]int64, error) {
+	var drafts []int64
 	draft := func(note map[string]any) error {
 		var made struct {
 			ID int64 `json:"id"`
@@ -460,49 +497,42 @@ func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 				}
 			})
 			if err != nil {
-				return fail(err)
+				return drafts, err
 			}
 		}
-		pos, err := h.position(*refs, diffs, t)
+		pos, err := h.position(refs, diffs, t)
 		if err == nil {
 			err = draft(map[string]any{"note": t.Comments[0].Body, "position": pos})
 		}
 		if err != nil {
-			return fail(fmt.Errorf("%s: %w", t.Path, err))
+			return drafts, fmt.Errorf("%s: %w", t.Path, err)
 		}
 	}
 	if body != "" {
 		if err := draft(map[string]any{"note": body}); err != nil {
-			return fail(err)
+			return drafts, err
 		}
 	}
-	if event == "APPROVE" {
-		// approving twice is an error: one who has approved stays so
-		var state struct {
-			UserHasApproved bool `json:"user_has_approved"`
-		}
-		if err := h.api("GET", mr+"/approvals", nil, &state); err != nil {
-			return fail(err)
-		}
-		if !state.UserHasApproved {
-			// with the commit: a merge request that moved on is not approved
-			if err := h.api("POST", mr+"/approve", map[string]any{"sha": pr.HeadRefOid}, nil); err != nil {
-				return fail(err)
-			}
-			approved = true
-		}
+	return drafts, nil
+}
+
+// approve approves pr (the merge request at mr) and reports whether it did:
+// one who has approved stays so, as approving twice is an error.
+func (h gitlabHost) approve(mr string, pr *PrInfo) (bool, error) {
+	var state struct {
+		UserHasApproved bool `json:"user_has_approved"`
 	}
-	var publish any
-	if event == "REQUEST_CHANGES" {
-		publish = map[string]any{"reviewer_state": "requested_changes"}
+	if err := h.api("GET", mr+"/approvals", nil, &state); err != nil {
+		return false, err
 	}
-	if len(drafts) == 0 && publish == nil {
-		return nil // an approval without a word
+	if state.UserHasApproved {
+		return false, nil
 	}
-	if err := h.api("POST", mr+"/draft_notes/bulk_publish", publish, nil); err != nil {
-		return fail(err)
+	// with the commit: a merge request that moved on is not approved
+	if err := h.api("POST", mr+"/approve", map[string]any{"sha": pr.HeadRefOid}, nil); err != nil {
+		return false, err
 	}
-	return nil
+	return true, nil
 }
 
 // position is the place of the pending thread t on the diff of the merge
