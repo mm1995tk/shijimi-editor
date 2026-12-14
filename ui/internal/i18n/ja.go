@@ -552,6 +552,7 @@ var ja = map[string]string{
 	"rv.unresolve":              "reopen",
 	"rv.unsaved":                "未保存の変更があります。保存してからコメントしてください",
 	"rv.unsent":                 "  未送信",
+	"rv.viewed.nostate":         "viewed を保存できません。この端末に保存する場所（状態のディレクトリ）が見つかりません",
 	"rv.viewedoff":              "viewed を外しました: %s",
 	"rv.viewedon":               "viewed にしました: %s",
 	"rv.viewedon.local":         "viewed にしました: %s（この端末に保存します。GitLab には共有されません）",

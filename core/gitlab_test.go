@@ -938,8 +938,8 @@ func TestGitLabViewed(t *testing.T) {
 	}
 	// without a state directory the mark is refused, not lost in silence
 	prSettingsFor(t, nil, "")
-	if err := setViewed(root, pr, "a.go", true); err == nil {
-		t.Error("a mark with nowhere to keep it was taken")
+	if err := setViewed(root, pr, "a.go", true); err == nil || msg.Of(err).Key != "rv.viewed.nostate" {
+		t.Errorf("a mark with nowhere to keep it: err = %v", err)
 	}
 }
 

@@ -3,11 +3,12 @@ package core
 import (
 	"crypto/sha256"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 // The viewed marks of the files of a pull request, for a host that does not
@@ -87,7 +88,7 @@ func (s viewedStore) load(root string, pr *PrInfo) map[string]bool {
 // set marks path of pr as viewed, or takes the mark away.
 func (s viewedStore) set(root string, pr *PrInfo, path string, viewed bool) error {
 	if s.file == "" {
-		return errors.New("no state directory to keep the viewed mark in")
+		return msg.Err("rv.viewed.nostate")
 	}
 	f := s.read()
 	if f.Files == nil {

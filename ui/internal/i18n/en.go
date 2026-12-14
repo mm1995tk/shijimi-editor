@@ -552,6 +552,7 @@ var en = map[string]string{
 	"rv.unresolve":              "reopen",
 	"rv.unsaved":                "There are unsaved changes. Save before commenting",
 	"rv.unsent":                 "  Unsent",
+	"rv.viewed.nostate":         "Cannot keep the viewed mark: there is no place on this computer to save it (the state directory cannot be found)",
 	"rv.viewedoff":              "Unmarked as viewed: %s",
 	"rv.viewedon":               "Marked as viewed: %s",
 	"rv.viewedon.local":         "Marked as viewed: %s (kept on this computer: GitLab does not share the mark)",
