@@ -61,7 +61,7 @@ func (a *App) renderDiffText(t *core.Tab, dv *core.DiffView, l layout, focused b
 
 	hint := diffHint(dv)
 	out := make([]string, 0, l.editH)
-	out = append(out, drawDiffHeader(panes[len(panes)-1].Title, hint, l.rightW, panes[len(panes)-1].Dim))
+	out = append(out, drawDiffHeader(panes[len(panes)-1].Title, hint, l.rightW, panes[len(panes)-1].Dim, a.Cfg.Editor.FileIcons))
 	return append(out, drawDiff(panes, g, opts, a.DiffLeft(t) != nil, a.separator(l, core.ResizeDiff))...)
 }
 
@@ -299,7 +299,7 @@ func diffHint(dv *core.DiffView) string {
 
 // drawDiffHeader draws the header row of a diff: the file name with what was
 // added and deleted, the review note and the hint, w cells wide.
-func drawDiffHeader(title screen.Title, hint string, w int, dim bool) string {
+func drawDiffHeader(title screen.Title, hint string, w int, dim, icons bool) string {
 	name := " " + core.Visible(title.Text)
 	stats := fmt.Sprintf("  +%d", title.Added)
 	dels := fmt.Sprintf(" -%d", title.Deleted)
@@ -316,16 +316,15 @@ func drawDiffHeader(title screen.Title, hint string, w int, dim bool) string {
 		addFg, delFg, nameFg = core.CurTheme.Dim, core.CurTheme.Dim, core.CurTheme.Dim
 	}
 	hw := diffHintWidth(hint)
-	bw := titleCopyWidth(&title, w-hw) // the button at the right end
+	bw := titleCopyWidth(&title, w-hw, icons) // the icon before the name
 	w -= bw
 	nw := max(0, min(ansi.StringWidth(name), w-hw-ansi.StringWidth(stats+dels+tag)))
 	head := bgfg(cTabBarBg, nameFg).Bold(true).Render(ansi.Truncate(name, nw, "…")) +
 		bgfg(cTabBarBg, addFg).Render(stats) + bgfg(cTabBarBg, delFg).Render(dels) +
 		bgfg(cTabBarBg, core.CurTheme.Dim).Render(tag) +
 		bgfg(cTabBarBg, noteFg).Render(tr(title.Note))
-	return fitStyled(head, max(0, w-hw), bgfg(cTabBarBg, core.CurTheme.Strong)) +
-		bgfg(cTabBarBg, core.CurTheme.Dim).Render(core.Fit(" "+hint, hw)) +
-		copyButton(bw)
+	return copyButton(&title, bw, icons) + fitStyled(head, max(0, w-hw), bgfg(cTabBarBg, core.CurTheme.Strong)) +
+		bgfg(cTabBarBg, core.CurTheme.Dim).Render(core.Fit(" "+hint, hw))
 }
 
 // drawDiff draws the rows of the Panes of a diff (the last one is the current
