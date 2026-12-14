@@ -375,42 +375,61 @@ func (h forgejoHost) checkoutPR(pr *PrInfo) error {
 	if !branchName(branch) || strings.HasPrefix(branch, "refs/") {
 		return msg.Err("fj.nobranch")
 	}
-	git := func(args ...string) (string, error) {
-		out, err := run(h.root, nil, "git", args...)
-		return strings.TrimSpace(string(out)), err
-	}
-	_, err = git("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
-	local := err == nil
 	if p.head().RepoID != 0 && p.head().RepoID == p.base().RepoID {
-		if !local {
-			if _, err := git("fetch", "--quiet", "origin", fmt.Sprintf("+refs/heads/%s:refs/remotes/origin/%s", branch, branch)); err != nil {
-				return err
-			}
-			_, err = git("checkout", "--quiet", "-b", branch, "refs/remotes/origin/"+branch)
-			return err
-		}
-		_, err = git("checkout", "--quiet", branch, "--")
+		return h.checkoutOwn(branch)
+	}
+	return h.checkoutFork(pr.Number, branch)
+}
+
+// git runs git in the folder and gives what it printed, trimmed.
+func (h forgejoHost) git(args ...string) (string, error) {
+	out, err := run(h.root, nil, "git", args...)
+	return strings.TrimSpace(string(out)), err
+}
+
+// hasBranch reports whether the folder has the local branch.
+func (h forgejoHost) hasBranch(branch string) bool {
+	_, err := h.git("rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
+	return err == nil
+}
+
+// checkoutOwn switches to branch of the repository itself: the local one,
+// or a new one that follows the branch on origin.
+func (h forgejoHost) checkoutOwn(branch string) error {
+	if h.hasBranch(branch) {
+		_, err := h.git("checkout", "--quiet", branch, "--")
 		return err
 	}
-	ref := fjPullRef(pr.Number)
-	if local {
-		if merge, _ := git("config", "--get", "branch."+branch+".merge"); merge != ref {
+	if _, err := h.git("fetch", "--quiet", "origin", fmt.Sprintf("+refs/heads/%s:refs/remotes/origin/%s", branch, branch)); err != nil {
+		return err
+	}
+	_, err := h.git("checkout", "--quiet", "-b", branch, "refs/remotes/origin/"+branch)
+	return err
+}
+
+// checkoutFork switches to the local branch of pull request num, which
+// comes from a fork: the one that pulls from the ref of the pull request,
+// or a new one made from that ref.
+func (h forgejoHost) checkoutFork(num int, branch string) error {
+	ref := fjPullRef(num)
+	if h.hasBranch(branch) {
+		if merge, _ := h.git("config", "--get", "branch."+branch+".merge"); merge != ref {
 			return msg.Err("fj.branchtaken", branch)
 		}
-		_, err = git("checkout", "--quiet", branch, "--")
+		_, err := h.git("checkout", "--quiet", branch, "--")
 		return err
 	}
-	if _, err := git("fetch", "--quiet", "origin", ref); err != nil {
+	if _, err := h.git("fetch", "--quiet", "origin", ref); err != nil {
 		return err
 	}
-	if _, err := git("checkout", "--quiet", "-b", branch, "--no-track", "FETCH_HEAD"); err != nil {
+	if _, err := h.git("checkout", "--quiet", "-b", branch, "--no-track", "FETCH_HEAD"); err != nil {
 		return err
 	}
 	// r pulls from the pull request
-	if _, err := git("config", "branch."+branch+".remote", "origin"); err != nil {
+	if _, err := h.git("config", "branch."+branch+".remote", "origin"); err != nil {
 		return err
 	}
-	_, err = git("config", "branch."+branch+".merge", ref)
+	_, err := h.git("config", "branch."+branch+".merge", ref)
 	return err
 }
 
