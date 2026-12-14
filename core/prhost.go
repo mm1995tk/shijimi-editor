@@ -145,7 +145,7 @@ func originURL(root string) string {
 // the port, or "" when the URL has none (a path) or cannot be read.
 func remoteHost(remote string) string {
 	host := ""
-	if i := strings.Index(remote, "://"); i >= 0 {
+	if strings.Contains(remote, "://") {
 		u, err := url.Parse(remote)
 		if err != nil || u.Scheme == "file" {
 			return ""
