@@ -355,6 +355,7 @@ var en = map[string]string{
 	"gl.moved":                  "The merge request changed on GitLab after it was read. Press r to reload it, then send again",
 	"gl.nomr":                   "The current branch has no open merge request",
 	"gl.norequest":              "This GitLab (%s) cannot take a request for changes through its API: that needs GitLab 19.2 or later. Send the review as a comment instead",
+	"gl.notrequested":           "Sent the comments, but GitLab does not show your review as a request for changes (you may not be a reviewer of the merge request, or not allowed to request changes on it). Look at %s",
 	"gl.notindiff":              "the file is not in the diff of the merge request",
 	"gl.pendingdraft":           "You have draft comments not yet published on GitLab. Publish or discard them at %s, then try again",
 	"gh.notfetched.nohead":      "Cannot compare with the PR: the folder is not trusted, so the PR was not fetched. :trust to trust it and compare",

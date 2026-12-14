@@ -398,7 +398,9 @@ type glFileDiff struct {
 // one without a place), approves when event is APPROVE, and publishes the
 // drafts together, with the state of the reviewer when event is
 // REQUEST_CHANGES. On any failure the drafts it made are deleted and its
-// approval is taken back, so nothing half-sent stays on GitLab.
+// approval is taken back, so nothing half-sent stays on GitLab. When the
+// review went out but GitLab did not make it a request for changes, the
+// error is a reviewSentBut.
 func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrThread) error {
 	mr, err := h.mrPath(pr)
 	if err != nil {
@@ -437,7 +439,38 @@ func (h gitlabHost) submitReview(pr *PrInfo, event, body string, threads []*PrTh
 	if err := h.api("POST", mr+"/draft_notes/bulk_publish", publish, nil); err != nil {
 		return fail(err)
 	}
+	// GitLab answers the same when it does not take the request for changes
+	// (it then sets "reviewed", or nothing): the comments are out all the
+	// same, so this is said, not undone
+	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
+		return &reviewSentBut{msg.T("gl.notrequested", pr.URL)}
+	}
 	return nil
+}
+
+// requestedChanges reports whether GitLab now has the user as a reviewer who
+// requested changes on the merge request at mr. What cannot be read is taken
+// as not: the user is then told to look.
+func (h gitlabHost) requestedChanges(mr string) bool {
+	var me struct {
+		ID int64 `json:"id"`
+	}
+	if err := h.api("GET", "user", nil, &me); err != nil || me.ID == 0 {
+		return false
+	}
+	type reviewer struct {
+		User struct {
+			ID int64 `json:"id"`
+		} `json:"user"`
+		State string `json:"state"`
+	}
+	requested := false
+	err := glPages(h, mr+"/reviewers", func(rs []reviewer) {
+		for _, r := range rs {
+			requested = requested || r.User.ID == me.ID && r.State == "requested_changes"
+		}
+	})
+	return err == nil && requested
 }
 
 // sendable reports whether a review of pr (the merge request at mr) can be

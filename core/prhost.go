@@ -48,9 +48,18 @@ type prHost interface {
 	// setViewed marks path of pr as viewed, or not viewed.
 	setViewed(pr *PrInfo, path string, viewed bool) error
 	// submitReview sends a review of pr with the pending threads. Nothing
-	// half-sent stays on the host when it fails.
+	// half-sent stays on the host when it fails. A review that went out
+	// whole, but not as event asked, gives a reviewSentBut.
 	submitReview(pr *PrInfo, event, body string, threads []*PrThread) error
 }
+
+// reviewSentBut is the error of a review that was sent whole, but not as it
+// was asked for (GitLab can take the comments of a request for changes and
+// not the request). The review is on the host and is not to be sent again:
+// Msg is what to tell the user in place of the usual words.
+type reviewSentBut struct{ msg.Msg }
+
+func (e *reviewSentBut) Error() string { return e.Msg.String() }
 
 // prHostOf is the host of the pull requests of the repository root is in:
 // the kind of server its remote is on (prHostKindOf), GitHub when that is

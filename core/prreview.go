@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -446,13 +447,23 @@ func (a *Core) startSubmit(event string) []Effect {
 		}
 		a.InfoText(msg.T("rv.submitting"))
 		root, pr, threads := a.Root, a.Gd.Pr, append([]*PrThread(nil), a.Gd.Rv.Pending...)
-		return async(func() Event {
-			err := submitReview(root, pr, event, body, threads)
-			return reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads, err: err}
-		})
+		return async(func() Event { return sendReview(root, pr, event, body, threads) })
 	})
 	a.Composer.empty = true
 	return cmd
+}
+
+// sendReview sends the review and gives the message of its end. A review
+// that went out, but not as event asked (reviewSentBut), is a sent one: the
+// host's words are shown in place of the usual ones.
+func sendReview(root string, pr *PrInfo, event, body string, threads []*PrThread) reviewSentMsg {
+	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
+	m.err = submitReview(root, pr, event, body, threads)
+	var but *reviewSentBut
+	if errors.As(m.err, &but) {
+		m.done, m.err = but.Msg, nil
+	}
+	return m
 }
 
 func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {

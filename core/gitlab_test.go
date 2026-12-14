@@ -598,6 +598,7 @@ type glReview struct {
 	mr        string
 	approved  bool
 	diffs     string
+	reviewers string
 	failOn    string // the run (method and endpoint) that fails
 	nextDraft int
 }
@@ -606,9 +607,17 @@ func newGlReview() *glReview {
 	return &glReview{
 		version: "19.2.0-ee",
 		drafts:  `[]`,
-		mr:      `{"iid":7,"project_id":42,"sha":"` + glHead + `","diff_refs":{"base_sha":"BASE","start_sha":"START","head_sha":"` + glHead + `"}}`,
-		diffs:   `[{"old_path":"a.go","new_path":"a.go","diff":"@@ -1,3 +1,4 @@\n a\n+N\n b\n c\n"},{"old_path":"was.go","new_path":"b.go","diff":""}]`,
+		// the user (id 5) is a reviewer, and GitLab takes a request for changes
+		reviewers: `[{"user":{"id":4,"username":"other"},"state":"reviewed"},{"user":{"id":5,"username":"me"},"state":"requested_changes"}]`,
+		mr:        `{"iid":7,"project_id":42,"sha":"` + glHead + `","diff_refs":{"base_sha":"BASE","start_sha":"START","head_sha":"` + glHead + `"}}`,
+		diffs:     `[{"old_path":"a.go","new_path":"a.go","diff":"@@ -1,3 +1,4 @@\n a\n+N\n b\n c\n"},{"old_path":"was.go","new_path":"b.go","diff":""}]`,
 	}
+}
+
+func newGlReviewWith(reviewers, failOn string) *glReview {
+	r := newGlReview()
+	r.reviewers, r.failOn = reviewers, failOn
+	return r
 }
 
 func (r *glReview) answer(method, endpoint string) (string, error) {
@@ -628,6 +637,10 @@ func (r *glReview) answer(method, endpoint string) (string, error) {
 	case "POST " + mr + "/draft_notes":
 		r.nextDraft++
 		return fmt.Sprintf(`{"id":%d}`, 100+r.nextDraft), nil
+	case "GET user":
+		return `{"id":5,"username":"me"}`, nil
+	case "GET " + mr + "/reviewers?per_page=100&page=1":
+		return r.reviewers, nil
 	case "GET " + mr + "/approvals":
 		return fmt.Sprintf(`{"user_has_approved":%v}`, r.approved), nil
 	}
@@ -672,6 +685,9 @@ func TestGitLabSubmitReview(t *testing.T) {
 		post("/draft_notes", `{"note":"file","position":{`+shas+`"new_path":"b.go","old_path":"was.go","position_type":"file","start_sha":"START"}}`),
 		post("/draft_notes", `{"note":"body"}`),
 		post("/draft_notes/bulk_publish", `{"reviewer_state":"requested_changes"}`),
+		// whether GitLab took the request for changes
+		"api --method GET user",
+		get("/reviewers?per_page=100&page=1"),
 	)...)
 
 	if err := h.submitReview(pr, "COMMENT", "only a word", nil); err != nil {
@@ -829,6 +845,62 @@ func TestGitLabSubmitReviewFailures(t *testing.T) {
 	}
 	if got := tail(calls, 3); got != "POST /draft_notes, POST /draft_notes, DELETE /draft_notes/101" {
 		t.Errorf("a draft fails: ran %s", got)
+	}
+}
+
+// GitLab publishes the comments of a request for changes also when it does
+// not take the request (it answers the same). The review is then sent, and
+// the user is told that it is not a request for changes: nothing is undone.
+func TestGitLabRequestNotTaken(t *testing.T) {
+	root := repoWithOrigin(t, "https://gitlab.com/g/r.git")
+	pr := &PrInfo{ID: "42", Number: 7, HeadRefOid: glHead, URL: "https://gitlab.com/g/r/-/merge_requests/7", Host: hostGitLab}
+	threads := []*PrThread{{Path: "a.go", Line: 2, Side: "RIGHT", Comments: []PrComment{{Body: "one"}}}}
+	for _, c := range []struct{ what, reviewers, failOn string }{
+		{"lowered to reviewed", `[{"user":{"id":5},"state":"reviewed"}]`, ""},
+		{"not a reviewer", `[{"user":{"id":4},"state":"requested_changes"}]`, ""},
+		{"no reviewers", `[]`, ""},
+		{"the reviewers cannot be read", "", "GET projects/42/merge_requests/7/reviewers"},
+		{"the user cannot be read", "", "GET user"},
+	} {
+		calls := fakeGlab(t, newGlReviewWith(c.reviewers, c.failOn).answer)
+		err := gitlabHost{root: root}.submitReview(pr, "REQUEST_CHANGES", "body", threads)
+		var but *reviewSentBut
+		if !errors.As(err, &but) || but.Msg.Key != "gl.notrequested" || len(but.Msg.Args) != 1 || but.Msg.Args[0] != pr.URL {
+			t.Errorf("%s: err = %v", c.what, err)
+		}
+		for _, call := range *calls {
+			if strings.Contains(call.args, "DELETE") || strings.Contains(call.args, "unapprove") {
+				t.Errorf("%s: undid what was sent: %s", c.what, call.args)
+			}
+		}
+		// to the editor it is a sent review, with these words
+		fakeGlab(t, newGlReviewWith(c.reviewers, c.failOn).answer)
+		m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads)
+		if m.err != nil || m.done.Key != "gl.notrequested" || len(m.sent) != 1 {
+			t.Errorf("%s: the end of sending is %+v", c.what, m)
+		}
+	}
+	// taken: the usual words
+	fakeGlab(t, newGlReview().answer)
+	if m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads); m.err != nil || m.done.Key != "rv.submitted" {
+		t.Errorf("a request GitLab took: the end of sending is %+v", m)
+	}
+	// a comment and an approval do not ask who requested changes
+	for _, event := range []string{"COMMENT", "APPROVE"} {
+		calls := fakeGlab(t, newGlReviewWith(`[]`, "").answer)
+		if m := sendReview(root, pr, event, "body", nil); m.err != nil || m.done.Key != "rv.submitted" {
+			t.Errorf("%s: the end of sending is %+v", event, m)
+		}
+		for _, call := range *calls {
+			if strings.Contains(call.args, "reviewers") || strings.HasSuffix(call.args, " user") {
+				t.Errorf("%s: ran %s", event, call.args)
+			}
+		}
+	}
+	// a failure stays a failure
+	fakeGlab(t, newGlReviewWith(`[]`, "POST projects/42/merge_requests/7/draft_notes/bulk_publish").answer)
+	if m := sendReview(root, pr, "REQUEST_CHANGES", "body", threads); m.err == nil {
+		t.Errorf("a failed send: the end of sending is %+v", m)
 	}
 }
 
