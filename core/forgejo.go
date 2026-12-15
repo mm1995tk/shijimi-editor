@@ -471,6 +471,9 @@ type fjComment struct {
 	CommitID         string    `json:"commit_id"`
 	Position         int       `json:"position"`
 	OriginalPosition int       `json:"original_position"`
+	// DiffHunk is the diff of the file as it was when the comment was
+	// written, from the hunk header down to the line of the comment
+	DiffHunk string `json:"diff_hunk"`
 	// ExtraLines is how many more lines after the line the comment is on
 	// (Forgejo; Gitea has no comments on a range)
 	ExtraLines int `json:"extra_lines_count"`
@@ -620,32 +623,82 @@ func (h forgejoHost) thread(pr *PrInfo, first fjComment) *PrThread {
 // the head too (the web page lets a comment be written on either side of
 // one), and is shown there, on the line it has in the head. A line the pull
 // request removes stays on the base side.
+//
+// The line of the comment counts in the commit the diff started from when
+// the comment was written, which the API does not tell. It is taken to be
+// the commit the base branch of now shares with the commit of the review:
+// another one when the base branch has taken in commits of the pull request
+// since, or the pull request was moved to another base branch. So the place
+// that is found is used only when its line is the one the comment was
+// written on (sameLine).
 func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side string, found bool) {
 	line = -c.line()
 	extra := max(c.ExtraLines, 0)
 	at, head := c.reviewCommit, pr.HeadRefOid
-	switch base := h.mergeBase(pr, at); {
+	base := h.mergeBase(pr, at)
+	now := base // the commit the diff of the pull request starts from now
+	if at != head {
+		now = h.mergeBase(pr, head)
+	}
+	n, where := 0, lineUnknown
+	switch {
 	case base == "":
-	case at == head || base == h.mergeBase(pr, head):
-		switch n, where := h.followLines(base, head, c.Path, line, extra); where {
-		case lineSame:
-			return n, "RIGHT", true
-		case lineGone:
-			return line, "LEFT", true
-		}
+	case base == now:
+		n, where = h.followLines(base, head, c.Path, line, extra)
 	default:
 		// the base was another when the comment was written: a line that is
 		// in the head is found through the commit of the review, a removed
 		// one is not looked for in the base of now
-		if n, where := h.followLines(base, at, c.Path, line, extra); where == lineSame {
-			if n, where = h.followLines(at, head, c.Path, n, extra); where == lineSame {
-				return n, "RIGHT", true
-			}
+		if n, where = h.followLines(base, at, c.Path, line, extra); where == lineSame {
+			n, where = h.followLines(at, head, c.Path, n, extra)
 		}
+		if where != lineSame {
+			return line, "LEFT", false
+		}
+	}
+	switch where {
+	case lineSame:
+		if h.sameLine(c, head, n+extra, at == head) {
+			return n, "RIGHT", true
+		}
+		return line, "LEFT", false
+	case lineGone:
+		return line, "LEFT", h.sameLine(c, base, line+extra, at == head)
 	}
 	// git cannot tell: as the server has it, while the head is the one the
 	// comment was written at
 	return line, "LEFT", at == head
+}
+
+// sameLine reports whether line number line of the file of comment c in
+// commit is the line c was written on: the text of the two is the same. The
+// server keeps the line with the comment, as the last line of diff_hunk.
+// Without one (the server did not keep it) there is nothing to compare, and
+// the answer is unchecked.
+func (h forgejoHost) sameLine(c fjComment, commit string, line int, unchecked bool) bool {
+	want, ok := fjHunkLine(c.DiffHunk)
+	if !ok {
+		return unchecked
+	}
+	out, err := run(h.root, nil, "git", "cat-file", "blob", commit+":"+c.Path)
+	if err != nil {
+		return false
+	}
+	lines := strings.Split(string(out), "\n")
+	return line >= 1 && line <= len(lines) && strings.TrimSuffix(lines[line-1], "\r") == want
+}
+
+// fjHunkLine returns the text of the line a comment was written on, from its
+// diff_hunk: the lines of the diff down to that line, each after the mark of
+// its side (" ", "-" or "+"). ok is false when hunk does not end with such a
+// line.
+func fjHunkLine(hunk string) (text string, ok bool) {
+	hunk = strings.TrimRight(hunk, "\r\n")
+	last := hunk[strings.LastIndexByte(hunk, '\n')+1:]
+	if last == "" || !strings.ContainsRune(" -+", rune(last[0])) || strings.HasPrefix(last, "--- ") || strings.HasPrefix(last, "+++ ") {
+		return "", false
+	}
+	return strings.TrimSuffix(last[1:], "\r"), true
 }
 
 // mergeBase returns the commit the diff of pr started from when its head was
