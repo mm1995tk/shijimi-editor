@@ -453,8 +453,13 @@ type fjReview struct {
 // one only to who wrote it (and to an administrator).
 const fjPending = "PENDING"
 
-// fjComment is a comment of a review, on a line of a file: position is the
-// line in the head commit, or original_position the line in the base.
+// fjComment is a comment of a review, on a line of a file. position is the
+// line as it counted in the head commit when the comment was written, or
+// original_position the line in the base of that commit (the commit the diff
+// of the pull request started from). The server does not move them when a
+// later commit moves the line. commit_id is not the commit the comment was
+// written at: it is the commit that last changed the line (git blame), which
+// the server looks at to tell that a line changed.
 type fjComment struct {
 	ID               int64     `json:"id"`
 	Body             string    `json:"body"`
@@ -548,7 +553,8 @@ func (h forgejoHost) reviews(pullPath string) ([]fjReview, error) {
 // threads makes review threads of comments. The API has no threads: as the
 // web page of Forgejo does, the comments on one line of one file are one
 // thread, in the order they were written. Comments on a line that changed
-// since (they have another commit_id) are a thread of their own.
+// since (they have another commit_id) are a thread of their own. The thread
+// is where its first comment is (thread).
 func (h forgejoHost) threads(pr *PrInfo, comments []fjComment) []*PrThread {
 	slices.SortStableFunc(comments, func(a, b fjComment) int {
 		return cmp.Or(a.Created.Compare(b.Created), cmp.Compare(a.ID, b.ID))
@@ -573,23 +579,30 @@ func (h forgejoHost) threads(pr *PrInfo, comments []fjComment) []*PrThread {
 }
 
 // thread is the thread that starts with comment first, without its comments.
+//
+// The server keeps the line of a comment as it counted when the comment was
+// written, and does not move it when a later commit moves the line: so the
+// line is followed from there to the head of pr. What cannot be followed (the
+// line changed since, or git cannot tell) is outdated, so a comment is not
+// shown on a line it may not be about.
 func (h forgejoHost) thread(pr *PrInfo, first fjComment) *PrThread {
 	t := &PrThread{ID: fjThreadID(first), Path: first.Path, Side: "RIGHT", Resolved: first.Resolver != nil}
-	line := first.line()
+	line, extra := first.line(), max(first.ExtraLines, 0)
+	found := true
 	switch {
 	case line == 0:
 		// no line: the web page makes none of these, the API may
 		t.File = true
 		return t
 	case line < 0:
-		t.Side, line = "LEFT", -line
-		// the lines of the base are not followed: any new commit may move them
-		t.Outdated = first.reviewCommit != pr.HeadRefOid
-	default:
-		t.Outdated = first.reviewCommit != pr.HeadRefOid && h.lineChanged(pr, first)
+		line, t.Side, found = h.baseLine(pr, first)
+	case first.reviewCommit != pr.HeadRefOid:
+		var where lineFound
+		line, where = h.followLines(first.reviewCommit, pr.HeadRefOid, first.Path, line, extra)
+		found = where == lineSame
 	}
-	if !t.Outdated {
-		t.Line = line + max(first.ExtraLines, 0)
+	if t.Outdated = !found; found {
+		t.Line = line + extra
 		if first.ExtraLines > 0 {
 			t.StartLine = line
 		}
@@ -597,19 +610,145 @@ func (h forgejoHost) thread(pr *PrInfo, first fjComment) *PrThread {
 	return t
 }
 
-// lineChanged reports whether the line comment c is on changed after the
-// comment was written, as the server finds it: the commit that last changed
-// the line (git blame) in the head of pr is no longer the comment's
-// commit_id. What cannot be asked of git (the head is not fetched, the
-// folder is not trusted, the file is gone) is taken as changed, so a comment
-// is not shown on a line it may not be about.
-func (h forgejoHost) lineChanged(pr *PrInfo, c fjComment) bool {
-	out, err := run(h.root, nil, "git", "blame", "--porcelain", "-L", fmt.Sprintf("%d,%d", c.Position, c.Position), pr.HeadRefOid, "--", c.Path)
-	if err != nil {
-		return true
+// baseLine places comment c, which is on a line of the base side: the line
+// and the side its thread is shown at, and whether there is one (the thread
+// is outdated without). A line the pull request does not change is a line of
+// the head too (the web page lets a comment be written on either side of
+// one), and is shown there, on the line it has in the head. A line the pull
+// request removes stays on the base side.
+func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side string, found bool) {
+	line = -c.line()
+	extra := max(c.ExtraLines, 0)
+	at, head := c.reviewCommit, pr.HeadRefOid
+	switch base := h.mergeBase(pr, at); {
+	case base == "":
+	case at == head || base == h.mergeBase(pr, head):
+		switch n, where := h.followLines(base, head, c.Path, line, extra); where {
+		case lineSame:
+			return n, "RIGHT", true
+		case lineGone:
+			return line, "LEFT", true
+		}
+	default:
+		// the base was another when the comment was written: a line that is
+		// in the head is found through the commit of the review, a removed
+		// one is not looked for in the base of now
+		if n, where := h.followLines(base, at, c.Path, line, extra); where == lineSame {
+			if n, where = h.followLines(at, head, c.Path, n, extra); where == lineSame {
+				return n, "RIGHT", true
+			}
+		}
 	}
-	commit, _, _ := strings.Cut(string(out), " ")
-	return c.CommitID != "" && commit != c.CommitID
+	// git cannot tell: as the server has it, while the head is the one the
+	// comment was written at
+	return line, "LEFT", at == head
+}
+
+// mergeBase returns the commit the diff of pr started from when its head was
+// commit, as the server takes it: the last commit that the base branch and
+// commit share. Empty when git cannot tell.
+func (h forgejoHost) mergeBase(pr *PrInfo, commit string) string {
+	if commit == "" || pr.BaseRefName == "" {
+		return ""
+	}
+	ref := "origin/" + pr.BaseRefName
+	if _, err := run(h.root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
+		ref = "refs/heads/" + pr.BaseRefName
+	}
+	out, err := run(h.root, nil, "git", "merge-base", ref, commit)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
+}
+
+// lineFound is what became of lines of a file from one commit to another.
+type lineFound int
+
+const (
+	lineUnknown lineFound = iota // git cannot tell
+	lineSame                     // the lines are there, not changed
+	lineGone                     // a line was changed or removed, or lines came between them
+)
+
+// followLines finds the lines line to line+extra (1-based) of path in commit
+// from again in commit to: where the first of them is in to, when none of
+// them changed between the two. A file that was renamed is not followed.
+func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, lineFound) {
+	if from == "" || to == "" {
+		return 0, lineUnknown
+	}
+	out, err := run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", from, to, "--", ":(top,literal)"+path)
+	if err != nil {
+		return 0, lineUnknown
+	}
+	if len(out) == 0 {
+		// no difference: also when the file is in neither commit
+		if _, err := run(h.root, nil, "git", "cat-file", "-e", to+":"+path); err != nil {
+			return 0, lineUnknown
+		}
+		return line, lineSame
+	}
+	return followInDiff(string(out), line, extra)
+}
+
+// followInDiff does the work of followLines on text, the diff of the file
+// between the two commits without lines of context.
+func followInDiff(text string, line, extra int) (int, lineFound) {
+	first, last := line, line+extra
+	moved := 0  // how far the hunks above the lines move them
+	in := false // past the first hunk header: before it are the headers of the file
+	for l := range strings.SplitSeq(text, "\n") {
+		if !strings.HasPrefix(l, "@@") {
+			switch {
+			case in:
+			case strings.HasPrefix(l, "new file mode"):
+				// the file was not there: the lines are not of this file
+				return 0, lineUnknown
+			case strings.HasPrefix(l, "deleted file mode"):
+				return 0, lineGone
+			}
+			continue
+		}
+		oldNo, oldCount, newCount, ok := hunkRange(l)
+		if !ok {
+			return 0, lineUnknown
+		}
+		in = true
+		switch {
+		case oldCount == 0 && oldNo < first, oldCount > 0 && oldNo+oldCount-1 < first:
+			// above the lines (a hunk that only adds, adds after oldNo)
+			moved += newCount - oldCount
+		case oldCount == 0 && oldNo >= last, oldNo > last:
+			// below the lines, and so is every hunk after it
+			return first + moved, lineSame
+		default:
+			return 0, lineGone
+		}
+	}
+	return first + moved, lineSame
+}
+
+// hunkRange reads a hunk header, "@@ -old[,count] +new[,count] @@": the
+// first line and the number of lines of the old side, and the number of
+// lines of the new side. A count left out is 1.
+func hunkRange(header string) (oldNo, oldCount, newCount int, ok bool) {
+	fields := strings.Fields(header)
+	if len(fields) < 3 || !strings.HasPrefix(fields[1], "-") || !strings.HasPrefix(fields[2], "+") {
+		return 0, 0, 0, false
+	}
+	side := func(f string) (no, count int, ok bool) {
+		n, c, counted := strings.Cut(f[1:], ",")
+		no, err := strconv.Atoi(n)
+		count = 1
+		if counted && err == nil {
+			count, err = strconv.Atoi(c)
+		}
+		return no, count, err == nil
+	}
+	oldNo, oldCount, ok1 := side(fields[1])
+	_, newCount, ok2 := side(fields[2])
+	return oldNo, oldCount, newCount, ok1 && ok2
 }
 
 // replyThread adds a reply to the thread. Gitea has a request for a reply

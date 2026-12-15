@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -523,22 +524,6 @@ func TestForgejoLoadReview(t *testing.T) {
 		t.Errorf("a resolved range: %+v, %v", d.threads, err)
 	}
 
-	// in a folder that is not trusted git blame does not run: a comment of
-	// an older commit is not put on a line
-	untrusted(t)
-	restrict(root, restrictGuard)
-	defer restrict(root, restrictOff)
-	fakeTea(t, func(method, endpoint, _ string) teaAnswer {
-		if strings.Contains(endpoint, "/comments") {
-			return teaAnswer{body: `[` + comment(11, 1, "a.txt", 1, 0, first, "01", "") + `]`}
-		}
-		return fjList(`[{"id":1,"state":"COMMENT","commit_id":"` + first + `","comments_count":1}]`)
-	})
-	d, err = loadReview(root, pr)
-	if err != nil || len(d.threads) != 1 || !d.threads[0].Outdated || d.threads[0].Line != 0 {
-		t.Errorf("in a folder that is not trusted: %+v, %v", d.threads, err)
-	}
-
 	// a failure of a request is the failure of the load
 	fakeTea(t, func(string, string, string) teaAnswer { return teaAnswer{status: 500, body: `{"message":"boom"}`} })
 	if _, err := loadReview(root, pr); err == nil || err.Error() != "Forgejo: boom" {
@@ -546,6 +531,152 @@ func TestForgejoLoadReview(t *testing.T) {
 	}
 	if _, err := loadReview(root, &PrInfo{ID: "x", Number: 0, Host: hostForgejo}); err == nil || msg.Of(err).Key != "fj.badpr" {
 		t.Errorf("a pull request without a number: err = %v", err)
+	}
+}
+
+// fjRepoWithPull is a repository with a pull request of two commits on the
+// branch main. The base has the lines one to five. The first commit adds NEW
+// after two and removes four; the second (the head) adds TOP at the top and
+// changes five.
+func fjRepoWithPull(t *testing.T) (root, base, first, head string) {
+	t.Helper()
+	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	commit := func(text string) string {
+		os.WriteFile(filepath.Join(root, "a.txt"), []byte(text), 0o644)
+		glGit(t, root, "add", ".")
+		glGit(t, root, "commit", "-qm", "c")
+		return glGit(t, root, "rev-parse", "HEAD")
+	}
+	base = commit("one\ntwo\nthree\nfour\nfive\n")
+	glGit(t, root, "branch", "-M", "main")
+	glGit(t, root, "checkout", "-q", "-b", "topic")
+	first = commit("one\ntwo\nNEW\nthree\nfive\n")
+	head = commit("TOP\none\ntwo\nNEW\nthree\nFIVE\n")
+	return root, base, first, head
+}
+
+// The server keeps the line of a comment as it counted in the head commit
+// its review was made at (position), or in the base of that commit
+// (original_position), and does not move it when a later commit moves the
+// line. A thread is on the line the comment is about in the head of now: an
+// added line, a line the pull request does not change (on either side), a
+// removed line (the base side), and each of them written at an older commit.
+func TestForgejoThreadLines(t *testing.T) {
+	prSettingsFor(t, nil, "")
+	root, base, first, head := fjRepoWithPull(t)
+	comment := func(id, review, pos, orig int, commit, more string) string {
+		return fmt.Sprintf(`{"id":%d,"body":"c","user":{"login":"u"},"pull_request_review_id":%d,"created_at":"2026-01-01T00:00:%02dZ","path":"a.txt","commit_id":%q,"position":%d,"original_position":%d%s}`,
+			id, review, id, commit, pos, orig, more)
+	}
+	answers := map[string]teaAnswer{
+		"GET " + fjPulls + "/7/reviews?limit=50&page=1": {total: 2, body: `[
+			{"id":1,"state":"COMMENT","commit_id":"` + first + `","comments_count":7},
+			{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":4}]`},
+		// written at the first commit (one two NEW three five; the base has
+		// four after three). commit_id is the commit that last changed the
+		// line, as the server finds it with git blame
+		"GET " + fjPulls + "/7/reviews/1/comments": {body: `[` +
+			comment(11, 1, 2, 0, base, "") + `,` + // two: not changed
+			comment(12, 1, 3, 0, first, "") + `,` + // NEW: added
+			comment(13, 1, 5, 0, base, "") + `,` + // five: changed since
+			comment(14, 1, 0, 4, base, "") + `,` + // four of the base: removed
+			comment(15, 1, 0, 3, base, "") + `,` + // three of the base: not changed
+			comment(16, 1, 1, 0, base, `,"extra_lines_count":1`) + `,` + // one to two
+			comment(17, 1, 4, 0, base, `,"extra_lines_count":1`) + `]`}, // three to five: five changed since
+		// written at the head (TOP one two NEW three FIVE)
+		"GET " + fjPulls + "/7/reviews/2/comments": {body: `[` +
+			comment(21, 2, 3, 0, base, "") + `,` + // two: not changed
+			comment(22, 2, 4, 0, first, "") + `,` + // NEW: added
+			comment(25, 2, 0, 5, base, "") + `,` + // five of the base: changed
+			comment(26, 2, 0, 1, base, `,"extra_lines_count":1`) + `]`}, // one to two of the base
+	}
+	fakeTea(t, func(method, endpoint, _ string) teaAnswer {
+		a, ok := answers[method+" "+endpoint]
+		if !ok {
+			return teaAnswer{status: 404}
+		}
+		return a
+	})
+	pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
+	want := []string{
+		"11:1:2:a.txt RIGHT 0-3 outdated=false",
+		"12:1:3:a.txt RIGHT 0-4 outdated=false",
+		"13:1:5:a.txt RIGHT 0-0 outdated=true",
+		"14:1:-4:a.txt LEFT 0-4 outdated=false",
+		"15:1:-3:a.txt RIGHT 0-5 outdated=false",
+		"16:1:1:a.txt RIGHT 2-3 outdated=false",
+		"17:1:4:a.txt RIGHT 0-0 outdated=true",
+		"21:2:3:a.txt RIGHT 0-3 outdated=false",
+		"22:2:4:a.txt RIGHT 0-4 outdated=false",
+		"25:2:-5:a.txt LEFT 0-5 outdated=false",
+		"26:2:-1:a.txt RIGHT 2-3 outdated=false",
+	}
+	check := func(name string, want []string) {
+		t.Helper()
+		d, err := loadReview(root, pr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, th := range d.threads {
+			got = append(got, fmt.Sprintf("%s %s %d-%d outdated=%v", th.ID, th.Side, th.StartLine, th.Line, th.Outdated))
+		}
+		if strings.Join(got, "\n") != strings.Join(want, "\n") {
+			t.Errorf("%s:\n%s\nwant:\n%s", name, strings.Join(got, "\n"), strings.Join(want, "\n"))
+		}
+	}
+	check("threads", want)
+
+	// in a folder that is not trusted the lines are followed too: git diff
+	// runs there (without the programs the settings of the folder name)
+	untrusted(t)
+	restrict(root, restrictGuard)
+	check("in a folder that is not trusted", want)
+	restrict(root, restrictOff)
+
+	// the commit of an older review is not in the repository (the branch was
+	// pushed by force): its comments are on no line. Those of the head stay
+	answers["GET "+fjPulls+"/7/reviews?limit=50&page=1"] = teaAnswer{total: 2, body: `[
+		{"id":1,"state":"COMMENT","commit_id":"` + strings.Repeat("0123", 10) + `","comments_count":7},
+		{"id":2,"state":"COMMENT","commit_id":"` + head + `","comments_count":4}]`}
+	gone := slices.Clone(want)
+	for i, w := range gone[:7] {
+		id, _, _ := strings.Cut(w, " ")
+		side := "RIGHT"
+		if strings.Contains(id, ":-") {
+			side = "LEFT"
+		}
+		gone[i] = id + " " + side + " 0-0 outdated=true"
+	}
+	check("a review of a commit that is gone", gone)
+}
+
+// Lines are followed through a diff without context: the hunks above move
+// them, a hunk that touches them (or adds between them) loses them.
+func TestFollowInDiff(t *testing.T) {
+	head := "diff --git a/a.txt b/a.txt\nindex 1..2 100644\n--- a/a.txt\n+++ b/a.txt\n"
+	for _, c := range []struct {
+		name, diff  string
+		line, extra int
+		want        int
+		found       lineFound
+	}{
+		{"added at the top", head + "@@ -0,0 +1,2 @@\n+x\n+y\n", 1, 0, 3, lineSame},
+		{"added just above", head + "@@ -2,0 +3 @@\n+x\n", 3, 0, 4, lineSame},
+		{"added just below", head + "@@ -3,0 +4 @@\n+x\n", 3, 0, 3, lineSame},
+		{"removed above", head + "@@ -1,2 +0,0 @@\n-x\n-y\n", 3, 0, 1, lineSame},
+		{"changed above and below", head + "@@ -1 +1,3 @@\n-x\n+a\n+b\n+c\n@@ -9 +11 @@\n-y\n+z\n", 5, 1, 7, lineSame},
+		{"the line changed", head + "@@ -3 +3 @@\n-x\n+y\n", 3, 0, 0, lineGone},
+		{"the line removed", head + "@@ -2,3 +1,0 @@\n-x\n-y\n-z\n", 4, 0, 0, lineGone},
+		{"the last line of a range changed", head + "@@ -4 +4 @@\n-x\n+y\n", 3, 1, 0, lineGone},
+		{"added inside a range", head + "@@ -3,0 +4 @@\n+x\n", 3, 1, 0, lineGone},
+		{"the file removed", "diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", 1, 0, 0, lineGone},
+		{"the file new", "diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+x\n", 1, 0, 0, lineUnknown},
+		{"a header that cannot be read", head + "@@ -x +y @@\n", 1, 0, 0, lineUnknown},
+	} {
+		if got, found := followInDiff(c.diff, c.line, c.extra); got != c.want || found != c.found {
+			t.Errorf("%s: %d, %v, want %d, %v", c.name, got, found, c.want, c.found)
+		}
 	}
 }
 
