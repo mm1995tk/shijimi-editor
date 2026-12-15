@@ -714,6 +714,10 @@ func followInDiff(text string, line, extra int) (int, lineFound) {
 				return 0, lineUnknown
 			case strings.HasPrefix(l, "deleted file mode"):
 				return 0, lineGone
+			case strings.HasPrefix(l, "Binary files "):
+				// git does not compare the file as text (the attribute
+				// -diff, or a NUL in it): no hunks tell what changed
+				return 0, lineUnknown
 			}
 			continue
 		}

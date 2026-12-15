@@ -726,6 +726,20 @@ func TestFollowLinesWithInterHunkContext(t *testing.T) {
 	}
 }
 
+// A file git does not compare as text has no hunks in its diff: its lines
+// cannot be followed, and are not taken as not changed.
+func TestFollowLinesOfFileNotComparedAsText(t *testing.T) {
+	prSettingsFor(t, nil, "")
+	root, c := fjRepoWithCommits(t, func(root string, i int) {
+		if i == 1 {
+			os.WriteFile(filepath.Join(root, ".gitattributes"), []byte("a.txt -diff\n"), 0o644)
+		}
+	}, "1\n2\n3\n4\n", "1\n2\nC\n4\n")
+	if got, found := (forgejoHost{root: root}).followLines(c[0], c[1], "a.txt", 3, 0); got != 0 || found != lineUnknown {
+		t.Errorf("%d, %v, want 0, %v", got, found, lineUnknown)
+	}
+}
+
 // Lines are followed through a diff without context: the hunks above move
 // them, a hunk that touches them (or adds between them) loses them.
 func TestFollowInDiff(t *testing.T) {
@@ -748,6 +762,7 @@ func TestFollowInDiff(t *testing.T) {
 		{"the file removed", "diff --git a/a.txt b/a.txt\ndeleted file mode 100644\n--- a/a.txt\n+++ /dev/null\n@@ -1 +0,0 @@\n-x\n", 1, 0, 0, lineGone},
 		{"the file new", "diff --git a/a.txt b/a.txt\nnew file mode 100644\n--- /dev/null\n+++ b/a.txt\n@@ -0,0 +1 @@\n+x\n", 1, 0, 0, lineUnknown},
 		{"a header that cannot be read", head + "@@ -x +y @@\n", 1, 0, 0, lineUnknown},
+		{"not compared as text", "diff --git a/a.txt b/a.txt\nindex 1..2 100644\nBinary files a/a.txt and b/a.txt differ\n", 3, 0, 0, lineUnknown},
 	} {
 		if got, found := followInDiff(c.diff, c.line, c.extra); got != c.want || found != c.found {
 			t.Errorf("%s: %d, %v, want %d, %v", c.name, got, found, c.want, c.found)
