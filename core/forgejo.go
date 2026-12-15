@@ -678,11 +678,14 @@ const (
 // followLines finds the lines line to line+extra (1-based) of path in commit
 // from again in commit to: where the first of them is in to, when none of
 // them changed between the two. A file that was renamed is not followed.
+// The diff is asked for without lines between its hunks, whatever the
+// settings of git say (diff.interHunkContext): followInDiff takes every line
+// of a hunk as changed.
 func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, lineFound) {
 	if from == "" || to == "" {
 		return 0, lineUnknown
 	}
-	out, err := run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
+	out, err := run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--inter-hunk-context=0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
 	if err != nil {
 		return 0, lineUnknown
 	}

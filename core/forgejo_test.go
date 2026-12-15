@@ -690,6 +690,42 @@ func TestForgejoReviewCommitIsNoOption(t *testing.T) {
 	}
 }
 
+// fjRepoWithCommits makes a repository whose a.txt is each of texts in
+// turn, one commit each, and returns the folder and the commits. before runs
+// before each commit, with its number.
+func fjRepoWithCommits(t *testing.T, before func(root string, i int), texts ...string) (root string, commits []string) {
+	t.Helper()
+	root = repoWithOrigin(t, "https://codeberg.org/o/r.git")
+	for i, text := range texts {
+		os.WriteFile(filepath.Join(root, "a.txt"), []byte(text), 0o644)
+		if before != nil {
+			before(root, i)
+		}
+		glGit(t, root, "add", ".")
+		glGit(t, root, "commit", "-qm", "c")
+		commits = append(commits, glGit(t, root, "rev-parse", "HEAD"))
+	}
+	return root, commits
+}
+
+// The settings of git do not change how lines are followed: with
+// diff.interHunkContext, git diff would put the lines between two changes
+// that are near into one hunk, and they would count as changed.
+func TestFollowLinesWithInterHunkContext(t *testing.T) {
+	prSettingsFor(t, nil, "")
+	root, c := fjRepoWithCommits(t, nil, "1\n2\n3\n4\n5\n6\n", "1\nB\n3\n4\nE\n6\n")
+	glGit(t, root, "config", "diff.interHunkContext", "3")
+	h := forgejoHost{root: root}
+	for line := 3; line <= 4; line++ {
+		if got, found := h.followLines(c[0], c[1], "a.txt", line, 0); got != line || found != lineSame {
+			t.Errorf("line %d: %d, %v, want %d, %v", line, got, found, line, lineSame)
+		}
+	}
+	if _, found := h.followLines(c[0], c[1], "a.txt", 2, 0); found != lineGone {
+		t.Errorf("line 2: %v, want %v", found, lineGone)
+	}
+}
+
 // Lines are followed through a diff without context: the hunks above move
 // them, a hunk that touches them (or adds between them) loses them.
 func TestFollowInDiff(t *testing.T) {
