@@ -641,9 +641,9 @@ func (h forgejoHost) baseLine(pr *PrInfo, c fjComment) (line int, side string, f
 		now = h.mergeBase(pr, head)
 	}
 	n, where := 0, lineUnknown
-	switch {
-	case base == "":
-	case base == now:
+	switch base {
+	case "":
+	case now:
 		n, where = h.followLines(base, head, c.Path, line, extra)
 	default:
 		// the base was another when the comment was written: a line that is
