@@ -1,6 +1,8 @@
 package core
 
 import (
+	"slices"
+
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -149,12 +151,7 @@ func (a *Core) CursorOnThread(t *Tab, th *PrThread) bool {
 	if t = a.fileTab(t); t == nil {
 		return false
 	}
-	for _, l := range a.cursorRowLines(t) {
-		if th.markAt(l) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(a.cursorRowLines(t), th.markAt)
 }
 
 // markPlace is where the mark of thread th is in the panes of t, the tab of
