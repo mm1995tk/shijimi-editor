@@ -533,7 +533,11 @@ func (h forgejoHost) loadReview(pr *PrInfo) (prReviewData, error) {
 			return d, err
 		}
 		for _, c := range cs {
-			c.reviewCommit = r.CommitID
+			// the commit goes to git: one that is no commit id is as none
+			// (the comments are outdated, on no line)
+			if commitID(r.CommitID) {
+				c.reviewCommit = r.CommitID
+			}
 			comments = append(comments, c)
 		}
 	}
@@ -655,7 +659,7 @@ func (h forgejoHost) mergeBase(pr *PrInfo, commit string) string {
 	if _, err := run(h.root, nil, "git", "rev-parse", "--verify", "-q", ref); err != nil {
 		ref = "refs/heads/" + pr.BaseRefName
 	}
-	out, err := run(h.root, nil, "git", "merge-base", ref, commit)
+	out, err := run(h.root, nil, "git", "merge-base", "--end-of-options", ref, commit)
 	if err != nil {
 		return ""
 	}
@@ -678,7 +682,7 @@ func (h forgejoHost) followLines(from, to, path string, line, extra int) (int, l
 	if from == "" || to == "" {
 		return 0, lineUnknown
 	}
-	out, err := run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", from, to, "--", ":(top,literal)"+path)
+	out, err := run(h.root, nil, "git", "diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U0", "--end-of-options", from, to, "--", ":(top,literal)"+path)
 	if err != nil {
 		return 0, lineUnknown
 	}

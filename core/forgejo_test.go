@@ -651,6 +651,45 @@ func TestForgejoThreadLines(t *testing.T) {
 	check("a review of a commit that is gone", gone)
 }
 
+// The commit of a review comes from the server and goes to git. One that is
+// no commit id (here an option of git diff that writes a file) is not passed
+// on: its comments are on no line, and nothing is written.
+func TestForgejoReviewCommitIsNoOption(t *testing.T) {
+	prSettingsFor(t, nil, "")
+	root, base, _, head := fjRepoWithPull(t)
+	out := filepath.Join(t.TempDir(), "written")
+	for _, commit := range []string{"--output=" + out, "-O" + out, "main", head[:12]} {
+		fakeTea(t, func(method, endpoint, _ string) teaAnswer {
+			switch method + " " + endpoint {
+			case "GET " + fjPulls + "/7/reviews?limit=50&page=1":
+				b, _ := json.Marshal([]fjReview{{ID: 1, State: "COMMENT", CommitID: commit, CommentsCount: 2}})
+				return teaAnswer{total: 1, body: string(b)}
+			case "GET " + fjPulls + "/7/reviews/1/comments":
+				return teaAnswer{body: `[
+					{"id":11,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":"` + base + `","position":2},
+					{"id":12,"body":"c","pull_request_review_id":1,"path":"a.txt","commit_id":"` + base + `","original_position":3}]`}
+			}
+			return teaAnswer{status: 404}
+		})
+		pr := &PrInfo{ID: "7", Number: 7, HeadRefOid: head, BaseRefName: "main", URL: "https://codeberg.org/o/r/pulls/7", Host: hostForgejo}
+		d, err := loadReview(root, pr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, th := range d.threads {
+			if !th.Outdated || th.Line != 0 {
+				t.Errorf("review at %q: thread %s is on line %d, outdated=%v; want on no line", commit, th.ID, th.Line, th.Outdated)
+			}
+		}
+		if len(d.threads) != 2 {
+			t.Errorf("review at %q: %d threads, want 2", commit, len(d.threads))
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Fatalf("review at %q: git wrote %s", commit, out)
+		}
+	}
+}
+
 // Lines are followed through a diff without context: the hunks above move
 // them, a hunk that touches them (or adds between them) loses them.
 func TestFollowInDiff(t *testing.T) {
