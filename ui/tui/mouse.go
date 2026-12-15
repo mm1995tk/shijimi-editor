@@ -239,13 +239,17 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 	double := msg.Clicks >= 2
 
 	if msg.Region == core.RegionEditor && a.copyButtonHit(l, msg) {
-		a.CopyActivePath()
-		return nil
+		return a.CopyActivePath()
 	}
 
 	switch {
 	case msg.Region == core.RegionNone:
 		return nil // the diff mode header and help lines
+	case msg.Region == core.RegionEditor && msg.Row == 0 && a.diffHeaderShown():
+		if f := a.DiffFile(a.Cur()); !a.DiffSingle(f) { // the header of a diff, in the place of the title row
+			a.ToggleSplit()
+		}
+		return nil
 	case msg.Region == core.RegionExplorer:
 		return a.ClickSide(msg.Row, double)
 	case msg.Region == core.RegionTerminal:
@@ -257,12 +261,6 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 		}
 		if t.Kind == core.TabText {
 			if a.DiffFile(t) != nil {
-				if msg.Row == l.editY-l.top { // the title row
-					if !a.DiffSingle(a.DiffFile(t)) {
-						a.ToggleSplit()
-					}
-					return nil
-				}
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {
 					if dv := a.DiffFor(t); dv != nil {
@@ -452,22 +450,28 @@ func (a *App) searchMouse(msg core.Mouse) []core.Effect {
 	return nil
 }
 
-// copyButtonHit reports whether msg is a press on the copy button at the right
-// end of the title row of the current pane, or of the header of a diff.
+// copyButtonHit reports whether msg is a press on the copy icon at the start
+// of the title row of the current pane, or of the header of a diff.
 func (a *App) copyButtonHit(l layout, msg core.Mouse) bool {
 	t := a.Cur()
 	if t == nil {
 		return false
 	}
-	if msg.Row != 0 && !(a.DiffFile(t) != nil && msg.Row == l.editY-l.top) {
+	if msg.Row != 0 {
 		return false
 	}
 	w := l.rightW
-	if msg.Row != 0 { // the header of a diff: the hint is drawn before the button
+	if a.diffHeaderShown() { // the header of a diff: the hint takes its width first
 		w -= diffHintWidth(diffHint(a.DiffFor(t)))
 	}
-	bw := titleCopyWidth(a.TitleOf(t), w) // the same width as drawDiffHeader
-	return bw > 0 && msg.Col >= l.rightW-bw && msg.Col < l.rightW
+	bw := titleCopyWidth(a.TitleOf(t), w, a.Cfg.Editor.FileIcons) // the same width as drawDiffHeader
+	return bw > 0 && msg.Col >= 0 && msg.Col < bw
+}
+
+// diffHeaderShown reports whether the current pane shows the header of a diff
+// in the place of its title row.
+func (a *App) diffHeaderShown() bool {
+	return a.DiffFile(a.Cur()) != nil
 }
 
 // hoverSelect is the left button on the hover popup's text: a press starts a
