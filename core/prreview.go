@@ -727,9 +727,11 @@ func (a *Core) gotoThread(c *PrCard) []Effect {
 }
 
 // suggestFrom returns the lines of file p that a suggestion in a comment of
-// thread t starts from (Ctrl+S in the comment editor), from the open buffer:
-// the lines t is on. nil is none: a suggestion replaces lines of the head
-// commit, so a thread on the base, on a file or on no line takes none.
+// thread t starts from (Ctrl+S in the comment editor), from what is shown for
+// the open buffer (HEAD's lines while the right side is HEAD, which the
+// working tree may differ from): the lines t is on. nil is none: a suggestion
+// replaces lines of the head commit, so a thread on the base, on a file or on
+// no line takes none.
 func (a *Core) suggestFrom(p string, t *PrThread) []string {
 	first, last, ok := t.Lines.On(prline.Head)
 	if t.File || !ok {
@@ -738,9 +740,10 @@ func (a *Core) suggestFrom(p string, t *PrThread) []string {
 	abs := filepath.Join(a.GitTopDir(), p)
 	for _, tb := range a.Tabs {
 		if tb.Path() == abs && tb.Kind == TabText && tb.leftOf == nil {
+			lines := a.shownTab(tb).Buf.Lines
 			var out []string
-			for r := first - 1; r < last && r < len(tb.Buf.Lines); r++ {
-				out = append(out, string(tb.Buf.Lines[r]))
+			for r := first - 1; r < last && r < len(lines); r++ {
+				out = append(out, string(lines[r]))
 			}
 			return out
 		}

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
 )
 
@@ -252,5 +253,35 @@ func TestGitLabPositionOfBaseLines(t *testing.T) {
 	}
 	if _, err := h.position(refs, diffs, &PrThread{Path: "a.go"}); err == nil {
 		t.Error("a thread on no line was given a place")
+	}
+}
+
+// With HEAD on the right (":gitdiff pr-head") and changes in the working
+// tree that are not committed, a suggestion starts from the lines shown, HEAD's,
+// not from the lines of the file with the same numbers.
+func TestSuggestFromTheShownHead(t *testing.T) {
+	a, file := prApp(t)
+	b := a.CurText().Buf
+	b.InsertAt(buffer.Pos{}, "local1\nlocal2\n")
+	if err := b.Save(); err != nil {
+		t.Fatal(err)
+	}
+	a.Gd.Right = RightHead
+	loadSides(a)
+	shown := a.CurText()
+	if !shown.ReadOnlyShown() || a.curTab().Path() != file {
+		t.Fatal("the HEAD view is not shown")
+	}
+	shown.Buf.Cur = buffer.Pos{Row: 9}
+	a.ReviewKey("c")
+	if a.Composer == nil {
+		t.Fatalf("no comment editor: %q", tt(a.Msg))
+	}
+	if got := a.Composer.orig; !slices.Equal(got, []string{"changed"}) {
+		t.Errorf("a new comment on line 10 of HEAD starts from %q", got)
+	}
+	// editing a comment of a card goes the same way
+	if got := a.suggestFrom("a.txt", &PrThread{Path: "a.txt", Lines: prline.Lines(prline.Head, 10, 11)}); !slices.Equal(got, []string{"changed", "linek"}) {
+		t.Errorf("a thread on lines 10-11 of HEAD starts from %q", got)
 	}
 }
