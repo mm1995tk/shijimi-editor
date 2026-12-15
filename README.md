@@ -44,7 +44,21 @@ npm install -g shijimi-editor-nightly   # installs shj-nightly and shijimi-night
 npx shijimi-editor-nightly              # run it without installing
 ```
 
-To compare with the base of a pull request you need [gh](https://cli.github.com/) and `gh auth login`.
+To compare with the base of a pull request you need [gh](https://cli.github.com/) and `gh auth login`. For a merge request on GitLab you need [glab](https://gitlab.com/gitlab-org/cli) and `glab auth login` instead. A repository whose `origin` is on `gitlab.com` is taken as GitLab; for a GitLab server of your own, write its host name in `~/.config/shijimi-editor/config.toml`:
+
+```toml
+[pr.hosts]
+"git.example.com" = "gitlab"
+```
+
+For a pull request on Forgejo or Gitea you need [tea](https://gitea.com/gitea/tea) 0.13 or later and `tea login add`. A repository whose `origin` is on `codeberg.org` or `gitea.com` is taken as Forgejo or Gitea; for a server of your own, write its host name the same way, with `"forgejo"` or `"gitea"`:
+
+```toml
+[pr.hosts]
+"code.example.com" = "forgejo"
+```
+
+Every other host is taken as GitHub. The differences on GitLab and on Forgejo are in the manual ([GitLab](https://mm1995tk.github.io/shijimi-editor/manual/review/#gitlab-merge-requests), [Forgejo and Gitea](https://mm1995tk.github.io/shijimi-editor/manual/review/#forgejo-and-gitea-pull-requests)).
 
 ### kisui-terminal
 
@@ -73,7 +87,7 @@ Files are read in the following order, and later ones win (`languages.toml` uses
 
 In each folder, `config.local.toml` wins over `config.toml`, and `languages.local.toml` over `languages.toml`. The `.local` files are for what you change on your own machine only: the `config.toml` that home-manager writes is read-only, and a project's `.shijimi-editor/config.toml` is shared through git. In a project, add `.shijimi-editor/*.local.toml` to `.gitignore`.
 
-The commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) and `[agent]` / `[keys]` are read only from your own `~/.config/shijimi-editor/`; in a project's `.shijimi-editor/` they are a mistake.
+The commands the editor runs (`command`, `args` and `environment` of a language server, `formatter`, `editor.mermaid-command`) and `[agent]` / `[keys]` / `[pr]` are read only from your own `~/.config/shijimi-editor/`; in a project's `.shijimi-editor/` they are a mistake.
 
 `~/.config` means `$XDG_CONFIG_HOME` when it is set. It is read from there on every OS, macOS included (not from `~/Library/Application Support`).
 
@@ -133,7 +147,7 @@ Supported keys: `command`, `args`, `config` and `environment` of `[language-serv
 ```toml
 [editor]
 line-number = "relative"  # how line numbers are shown
-file-icons = true         # Nerd Font icons in the file tree; false shows ▸/▾
+file-icons = true         # Nerd Font icons in the file tree and the copy icon of the title row; false shows ▸/▾ and "copy"
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # external command that turns mermaid into a PNG; empty disables it
 watch-files = true        # detect and reflect file changes by other processes (such as AI agents). A file with unsaved edits waits for :reload
 mouse-hover = true        # show the LSP hover when the pointer rests on a word in the editor for 0.5 seconds. false disables it (and stops receiving motion-only mouse events)
@@ -278,7 +292,7 @@ The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with 
 | Key | First pair |
 | --- | --- |
 | `Space g h` / `:gitdiff` | `HEAD` ← working tree |
-| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`) |
+| `Space g p` / `:pr [number]` | PR base ← working tree. Opens the PR of the current branch. For a PR on another branch, run `gh pr checkout` first (needs `gh`; on GitLab, `glab mr checkout` and `glab`; on Forgejo and Gitea shijimi-editor checks it out with git) |
 
 - When the current branch has no pull request, only `HEAD` ← working tree is available: `Space g x` says so and stays.
 - `:gitdiff head`, `:gitdiff pr` and `:gitdiff pr-head` open a pair directly (`HEAD` ← working tree, PR base ← working tree, PR base ← `HEAD`).

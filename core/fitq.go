@@ -17,6 +17,9 @@ import (
 // to follow it (FollowCursor), and keeps the scroll inside the file. editW and
 // editH are the cells of its text.
 func (a *Core) FitCursor(t *Tab, editW, editH int) {
+	if dv := a.DiffFor(t); dv != nil {
+		dv.dropStaleSub(t.Buf.ScrollRow)
+	}
 	if a.Follow {
 		if dv := a.DiffFor(t); dv != nil {
 			if l := a.DiffLeft(t); l != nil {
@@ -83,8 +86,8 @@ func (a *Core) cursorRowShown(t *Tab, editH int) (row, h int, ok bool) {
 }
 
 // diffRows is the rows of text the diff view shows in an editor editH rows
-// high: its heading takes one.
-func diffRows(editH int) int { return max(0, editH-1) }
+// high. Its heading is in the place of the title row, so it takes none of them.
+func diffRows(editH int) int { return max(0, editH) }
 
 // maxScrollRow is the last ScrollRow of t, a text tab whose editor is editH
 // rows high. It is the one place that says how far a text tab may scroll, and

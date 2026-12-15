@@ -18,6 +18,7 @@
 - 間違いのあるファイルがあると、shijimi-editor は起動しません。知らない項目は警告だけです（[ファイルに間違いがあるとき](#ファイルに間違いがあるとき)）。
 - `[agent]` はユーザー自身の `config.toml` と `config.local.toml`（`~/.config/shijimi-editor/`、または下の nightly 版のディレクトリ）からだけ読みます（[AI エージェント連携](agent.md)）。
 - エディタが動かすコマンドも、ユーザー自身のフォルダからだけ読みます。`[language-server.*]` の `command`・`args`・`environment`、`[[language]]` の `formatter`（[LSP](lsp.md)）、`editor.mermaid-command`（[プレビュー](preview.md)）です。言語が使う言語サーバーを選ぶこと（`language-servers`）と、言語サーバーの `config` は、プロジェクトでも書けます。
+- `[pr.hosts]`（プルリクエストのホストの種類。どのコマンドを動かすかを選ぶ）も、ユーザー自身のフォルダからだけ読みます（[差分モード](review.md#gitlab-のマージリクエスト)）。
 - `config.nix`・`languages.nix` は読みません。設定は TOML で書いてください（home-manager では `settings` と `languages` に書きます。[Nix と home-manager](nix.md)）。
 
 ## 手元だけのファイル
@@ -50,9 +51,9 @@
 
 - プロジェクトの `.shijimi-editor/` を読みません（`:config-reload` でも）。
 - エディタが動かす git（ファイルの一覧・状態・差分モード）は、リポジトリの config のコマンドを使わず、フックも動かしません。
-- リポジトリを変える git や、リモートとやりとりする git（checkout・switch・stash・pull・`gh pr checkout` など）は動かしません。
+- リポジトリを変える git や、リモートとやりとりする git（checkout・switch・stash・pull・fetch・`gh pr checkout`・`glab mr checkout` など）は動かしません。`tea` は、API へのリクエスト（`tea api`）だけを動かします。
 
-編集・保存・検索・ターミナルは、そのまま使えます。VS Code の制限モードと違い、自分の設定の言語サーバーと formatter は動きます。これらはプロジェクトのコード（ビルドスクリプトや、JavaScript で書いた設定ファイル）を動かすことがあります。自分の git の設定（`~/.gitconfig`）にあるものは、聞く理由になりません。制限するものが無いフォルダは聞かずに開き（信頼するまでは、エディタが自分で動かす git は制限モードと同じように読み、PR のレビューを開くときの fetch はフックを動かさず、あとからできたプロジェクトの設定は、読む前に聞きます。pull など自分で頼んだ git は、リポジトリの設定のまま動きます。`:trust` で信頼するかを聞けます）、シングルファイルモード（`shj main.go`）は、信頼していないフォルダなら聞かずに制限モードで開きます。
+編集・保存・検索・ターミナルは、そのまま使えます。VS Code の制限モードと違い、自分の設定の言語サーバーと formatter は動きます。これらはプロジェクトのコード（ビルドスクリプトや、JavaScript で書いた設定ファイル）を動かすことがあります。自分の git の設定（`~/.gitconfig`）にあるものは、聞く理由になりません。制限するものが無いフォルダは聞かずに開き（信頼するまでは、エディタが動かす git は制限モードと同じように読むだけで、リポジトリを変える git やリモートとやりとりする git は動かさず、あとからできたプロジェクトの設定は、読む前に聞きます。PR のレビューを開くときは、PR を fetch する前に信頼するかを聞きます。`:trust` で信頼するかを聞けます）、シングルファイルモード（`shj main.go`）は、信頼していないフォルダなら聞かずに制限モードで開きます。
 
 信頼したフォルダは `~/.local/state/shijimi-editor/trusted-folders`（`$XDG_STATE_HOME` があればその下。nightly 版は `shijimi-editor-nightly`）に 1 行に 1 つずつあります。行を消すと、そのフォルダを信頼しなくなります。
 
@@ -69,7 +70,7 @@
 
 - TOML の書き方の間違い。
 - 型の違い（数を書くところに文字を書いた、など）と、使えない値（`ui-language`、`[terminal]` の `multiplexer`、0 以下の `timeout`）。値が決まっている項目では、新しい版で足された値も、この版では使えないので止まります（メッセージに「値が正しくないか、この版の shijimi-editor では使えない値です」と出ます）。
-- プロジェクトの `.shijimi-editor/config.toml`・`config.local.toml` に書いた `[agent]`・`[keys]` と、プロジェクトの `.shijimi-editor/` のどのファイルかに書いた、エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）。これらはユーザー自身のフォルダからだけ読みます。
+- プロジェクトの `.shijimi-editor/config.toml`・`config.local.toml` に書いた `[agent]`・`[keys]`・`[pr]` と、プロジェクトの `.shijimi-editor/` のどのファイルかに書いた、エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）。これらはユーザー自身のフォルダからだけ読みます。
 
 以前のバージョンは、これらの間違いを黙って無視していました。更新したあと、今まで起動できたファイルで起動しなくなることがあります。出たメッセージの場所を直してください。
 
@@ -118,7 +119,7 @@ ui-language = "en"        # 画面の文字の言語。"en"（既定）または
 
 [editor]
 line-number = "relative"  # 行番号の表示
-file-icons = true         # ファイルツリーの Nerd Font アイコン。false で ▸/▾ 表示
+file-icons = true         # ファイルツリーとタイトルの行のコピーの Nerd Font アイコン。false で ▸/▾ と copy の文字
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # 空で無効
 watch-files = true        # 他のプロセスによるファイル変更を反映する
 mouse-hover = true        # 単語にマウスを乗せるとホバーを表示する
@@ -144,6 +145,11 @@ multiplexer = "auto"      # "auto" / "herdr" / "tmux" / "zellij" / "cmux" / "gui
 [agent]
 command = "claude-agent-acp"
 args = []
+
+# ~/.config/shijimi-editor/config.toml だけで有効
+[pr.hosts]
+"git.example.com" = "gitlab"  # 自分で建てた GitLab のホスト名
+"code.example.com" = "forgejo"  # 自分で建てた Forgejo のホスト名（Gitea は "gitea"）
 ```
 
 ## 項目
@@ -153,7 +159,7 @@ args = []
 | `theme` | テーマ | このページの「テーマ」 |
 | `ui-language` | 画面の文字（ステータス行・コマンドパレット・提案パネル・エラー・`shj --help`）の言語。`en`（英語、既定）または `ja`（日本語）。`LANG` などの環境変数からは選びません。ほかの値は無視して英語になります。`:config-reload` で切り替わります。操作の名前（Space メニュー・`?` の一覧・コマンドパレット・キーの案内・窓の見出し）は、日本語でも英語のままです | — |
 | `editor.line-number` | 行番号の表示。`absolute` または `relative`。`\` で反対の方式を出せる | — |
-| `editor.file-icons` | ファイルツリーのアイコン | [ファイルと検索](files.md) |
+| `editor.file-icons` | ファイルツリーとタイトルの行のアイコン | [ファイルと検索](files.md) |
 | `editor.mermaid-command` | mermaid を PNG にするコマンド | [プレビュー](preview.md) |
 | `editor.watch-files` | 外部での変更を反映するか | [ファイルと検索](files.md) |
 | `editor.indent-guides.render` | インデントガイドを描くか（既定 true） | — |
@@ -164,6 +170,7 @@ args = []
 | `search.exclude` / `search.include` | 全体検索の除外 / 包含 | [ファイルと検索](files.md) |
 | `[keys.normal]` `[keys.insert]` `[keys.select]` | Helix モードのキーの差し替え（`~/.config/shijimi-editor/` だけ） | [編集（Helix モード）](editing-helix.md#キーの差し替え) |
 | `agent.command` / `agent.args` / `agent.environment` | 提案パネルが使う ACP エージェント | [AI エージェント連携](agent.md) |
+| `[pr.hosts]` | プルリクエストのホストの種類。`origin` の URL のホスト名に `"gitlab"`・`"forgejo"`・`"gitea"`・`"github"` のどれかを書く（`~/.config/shijimi-editor/` だけ）。書いていないホストは、`gitlab.com` が GitLab、`codeberg.org` が Forgejo、`gitea.com` が Gitea で、ほかは GitHub | [差分モード](review.md#gitlab-のマージリクエスト)（[Forgejo と Gitea](review.md#forgejo-と-gitea-のプルリクエスト)） |
 
 ## テーマ
 

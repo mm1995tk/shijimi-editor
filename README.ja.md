@@ -42,7 +42,21 @@ npm install -g shijimi-editor-nightly   # shj-nightly と shijimi-nightly を入
 npx shijimi-editor-nightly              # 入れずにその場で起動
 ```
 
-プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。
+プルリクエストの base と比べるには [gh](https://cli.github.com/) と `gh auth login` が必要です。GitLab のマージリクエストでは、代わりに [glab](https://gitlab.com/gitlab-org/cli) と `glab auth login` が必要です。`origin` が `gitlab.com` のリポジトリは GitLab として扱います。自分で建てた GitLab は、ホスト名を `~/.config/shijimi-editor/config.toml` に書きます。
+
+```toml
+[pr.hosts]
+"git.example.com" = "gitlab"
+```
+
+Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea/tea) 0.13 以降と `tea login add` が必要です。`origin` が `codeberg.org` か `gitea.com` のリポジトリは Forgejo・Gitea として扱います。自分で建てたサーバーは、同じようにホスト名を `"forgejo"` か `"gitea"` で書きます。
+
+```toml
+[pr.hosts]
+"code.example.com" = "forgejo"
+```
+
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
@@ -71,7 +85,7 @@ shj --preview notes.md   # Markdown のファイルをプレビュー付きで�
 
 同じフォルダでは、`config.local.toml` が `config.toml` より、`languages.local.toml` が `languages.toml` より優先されます。`.local` のファイルは、自分の手元だけで変えるものを書く場所です。home-manager が書き出す `config.toml` は読み取り専用で、プロジェクトの `.shijimi-editor/config.toml` は git で共有するためです。プロジェクトでは `.shijimi-editor/*.local.toml` を `.gitignore` に入れてください。
 
-エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
+エディタが動かすコマンド（言語サーバーの `command`・`args`・`environment`、`formatter`、`editor.mermaid-command`）と `[agent]`・`[keys]`・`[pr]` は、自分の `~/.config/shijimi-editor/` からだけ読みます。プロジェクトの `.shijimi-editor/` に書くと間違いです。
 
 `~/.config` は、`$XDG_CONFIG_HOME` があればその場所です。macOS も含めて、OS を問わずこの場所から読みます（`~/Library/Application Support` からは読みません）。
 
@@ -131,7 +145,7 @@ indent = { tab-width = 4, unit = "\t" }
 ```toml
 [editor]
 line-number = "relative"  # 行番号の表示
-file-icons = true         # ファイルツリーの Nerd Font アイコン。false で ▸/▾ 表示
+file-icons = true         # ファイルツリーとタイトルの行のコピーの Nerd Font アイコン。false で ▸/▾ と copy の文字
 mermaid-command = "mmdc -q -i {in} -o {out} -b transparent -s 2"  # mermaid を PNG にする外部コマンド。空で無効
 watch-files = true        # 他のプロセス（AI エージェントなど）によるファイル変更を検知して反映。未保存の編集があるファイルは :reload を待つ
 mouse-hover = true        # エディタ上の単語にマウスを 0.5 秒乗せると LSP のホバーを表示。false で無効（動きだけのマウスイベントも受け取らなくなる）
@@ -276,7 +290,7 @@ PR の base は `git merge-base <PR の base> HEAD` です。開いたキーで�
 | キー | 最初の組み合わせ |
 | --- | --- |
 | `Space g h` / `:gitdiff` | `HEAD` ← 作業ツリー |
-| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要） |
+| `Space g p` / `:pr [番号]` | PR の base ← 作業ツリー。今のブランチの PR を開く。違うブランチの PR は `gh pr checkout` してから開く（`gh` が必要。GitLab では `glab mr checkout` と `glab`。Forgejo と Gitea では shijimi-editor が git で checkout する） |
 
 - 今のブランチにプルリクエストが無いときは、`HEAD` ← 作業ツリーだけです。`Space g x` はそう伝えて、切り替えません。
 - `:gitdiff head`・`:gitdiff pr`・`:gitdiff pr-head` で、組み合わせ（`HEAD` ← 作業ツリー、PR の base ← 作業ツリー、PR の base ← `HEAD`）を直接開けます。

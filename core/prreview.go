@@ -1,6 +1,7 @@
 package core
 
 import (
+	"errors"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -63,17 +64,21 @@ type prReviewMsg struct {
 }
 
 // loadReview fetches the pull request's head commit, compares it with HEAD
-// and reads its comments and viewed files.
+// and reads its comments and viewed files. In a folder that is not trusted it
+// fetches nothing and says so: the comparison uses what the repository has.
 func (a *Core) loadReview() []Effect {
 	pr := a.Gd.Pr
 	if pr == nil {
 		return nil
 	}
 	a.Gd.Rv.seq++
-	root, seq := a.Root, a.Gd.Rv.seq
+	root, seq, fetch := a.Root, a.Gd.Rv.seq, !a.gitRestricted()
 	return async(func() Event {
-		fetchPR(root, pr)
+		if fetch {
+			fetchPR(root, pr)
+		}
 		m := prReviewMsg{seq: seq, num: pr.Number, sync: SyncWith(root, pr.HeadRefOid)}
+		m.sync.NotFetched = !fetch
 		if pr.ID != "" {
 			m.data, m.err = loadReview(root, pr)
 		}
@@ -267,7 +272,16 @@ func (a *Core) commentLines() []Effect {
 		}
 	}
 	if dv := a.DiffFor(t); dv == nil || !dv.InHunk(first) || !dv.InHunk(last) {
-		a.Fail(msg.Err("rv.outofdiff"))
+		if a.Gd.Pr.Host != "" {
+			// not GitHub: the limit is the editor's own
+			a.Fail(msg.Err("rv.outofdiff.near"))
+		} else {
+			a.Fail(msg.Err("rv.outofdiff"))
+		}
+		return nil
+	}
+	if a.Gd.Pr.Host == hostForgejo && last > first {
+		a.Fail(msg.Err("fj.norange"))
 		return nil
 	}
 	var orig []string
@@ -294,6 +308,10 @@ func (a *Core) commentFile() []Effect {
 	p, t := a.reviewTarget()
 	if err := a.checkCommentable(p, t); err != nil {
 		a.Fail(err)
+		return nil
+	}
+	if a.Gd.Pr != nil && a.Gd.Pr.Host == hostForgejo {
+		a.Fail(msg.Err("fj.nofile"))
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
@@ -398,9 +416,15 @@ func (a *Core) handleViewed(m viewedMsg) {
 		a.Gd.Rv.Viewed = map[string]bool{}
 	}
 	a.Gd.Rv.Viewed[m.path] = m.viewed
-	if m.viewed {
+	switch {
+	case m.viewed && a.Gd.Pr.Host == hostGitLab:
+		// the mark is the editor's own there
+		a.Info("rv.viewedon.local", m.path)
+	case m.viewed && a.Gd.Pr.Host == hostForgejo:
+		a.Info("rv.viewedon.local.fj", m.path)
+	case m.viewed:
 		a.Info("rv.viewedon", m.path)
-	} else {
+	default:
 		a.Info("rv.viewedoff", m.path)
 	}
 }
@@ -433,13 +457,22 @@ func (a *Core) startSubmit(event string) []Effect {
 		}
 		a.InfoText(msg.T("rv.submitting"))
 		root, pr, threads := a.Root, a.Gd.Pr, append([]*PrThread(nil), a.Gd.Rv.Pending...)
-		return async(func() Event {
-			err := submitReview(root, pr, event, body, threads)
-			return reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads, err: err}
-		})
+		return async(func() Event { return sendReview(root, pr, event, body, threads) })
 	})
 	a.Composer.empty = true
 	return cmd
+}
+
+// sendReview sends the review and gives the message of its end. A review
+// that went out, but not as event asked (reviewSentBut), is a sent one: the
+// host's words are shown in place of the usual ones.
+func sendReview(root string, pr *PrInfo, event, body string, threads []*PrThread) reviewSentMsg {
+	m := reviewSentMsg{num: pr.Number, done: msg.T("rv.submitted", eventNames()[event]), sent: threads}
+	m.err = submitReview(root, pr, event, body, threads)
+	if but, ok := errors.AsType[*reviewSentBut](m.err); ok {
+		m.done, m.err = but.Msg, nil
+	}
+	return m
 }
 
 func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
@@ -651,10 +684,9 @@ func (a *Core) cardReply() []Effect {
 	t := a.Card.Thread
 	return a.Compose(msg.T("rv.replylabel").Add(threadWhere(t)), "", nil, func(body string) []Effect {
 		a.InfoText(msg.T("rv.replying"))
-		root, id := a.Root, t.ID
-		num := a.Gd.Pr.Number
+		root, pr, id := a.Root, a.Gd.Pr, t.ID
 		return async(func() Event {
-			return reviewSentMsg{num: num, done: msg.T("rv.replied"), err: replyThread(root, id, body)}
+			return reviewSentMsg{num: pr.Number, done: msg.T("rv.replied"), err: replyThread(root, pr, id, body)}
 		})
 	})
 }
@@ -681,8 +713,10 @@ func (a *Core) cardResolve() []Effect {
 	if !resolve {
 		done = msg.T("rv.reopened")
 	}
-	num := a.Gd.Pr.Number
-	return async(func() Event { return reviewSentMsg{num: num, done: done, err: resolveThread(root, id, resolve)} })
+	pr := a.Gd.Pr
+	return async(func() Event {
+		return reviewSentMsg{num: pr.Number, done: done, err: resolveThread(root, pr, id, resolve)}
+	})
 }
 
 // gotoThread opens the thread's file with the cursor on its line.

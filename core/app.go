@@ -78,8 +78,12 @@ type Core struct {
 	Confirm        *YesNo    // a y/n question on the status line
 	Restricted     bool      // the folder is not trusted: restricted mode (trust.go)
 	TrustAsk       *TrustAsk // the question whether to trust the folder (trust.go)
-	Card           *PrCard   // a review thread shown like a hover
-	Composer       *composer // the editor for a review comment
+	// prFetchDeclined: the user did not trust the folder when a pull request
+	// was to be fetched; while this editor runs, pull requests open without
+	// fetching and without asking again (trust.go)
+	prFetchDeclined bool
+	Card            *PrCard   // a review thread shown like a hover
+	Composer        *composer // the editor for a review comment
 
 	// pane sizes picked by the user (0 = automatic), see resize.go
 
@@ -114,12 +118,13 @@ type Core struct {
 	hoverPosOK  bool
 	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
 	Ctx         *CtxPreview
-	Point       *Pointer   // the lines an agent points at and its bubble (point.go); nil = none
-	pointSeq    int        // bumped on every pointing; the timer of an older one's light is dropped
-	marks       *markState // the marks of agents (mark.go); nil until first needed
-	markGen     int        // bumped on every change of the marks; a diff view built before it is out of date
-	noteFit     noteFit    // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
-	Tour        *Tour      // the tour being shown (tour.go); nil = none
+	Point       *Pointer    // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq    int         // bumped on every pointing; the timer of an older one's light is dropped
+	copied      titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
+	marks       *markState  // the marks of agents (mark.go); nil until first needed
+	markGen     int         // bumped on every change of the marks; a diff view built before it is out of date
+	noteFit     noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	Tour        *Tour       // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -190,6 +195,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		restrict(abs, restrictOff)
 		return nil, err
 	}
+	usePRSettings(cfg, o)
 	a := &Core{
 		Root:       abs,
 		Restricted: restricted,
@@ -224,7 +230,7 @@ func newCore(sh *Shared, p Port, dir, file string) (*Core, error) {
 		a.Focus = FocusEditor
 	}
 	if restricted {
-		a.TrustAsk = &TrustAsk{}
+		a.askTrust(trustOnOpen)
 	}
 	a.warnConfig()
 	a.loadKeymap()
@@ -251,6 +257,7 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 		restrict(dir, restrictOff)
 		return nil, err
 	}
+	usePRSettings(cfg, o)
 	a := &Core{
 		Root:       dir,
 		Restricted: restricted,
@@ -937,10 +944,6 @@ func (a *Core) copyPath(p string, abs bool) {
 	a.CopyText(p)
 	a.Info("app.pathcopied", p)
 }
-
-// CopyActivePath copies the path of the current file relative to the root, as
-// ":copy-rel" does (the button in the title row).
-func (a *Core) CopyActivePath() { a.copyPath(a.activePath(), false) }
 
 func (a *Core) pasteText() string {
 	if s, ok := ReadSystemClipboard(); ok {

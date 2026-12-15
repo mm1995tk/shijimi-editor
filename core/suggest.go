@@ -337,7 +337,13 @@ func (a *Core) runSuggestion() []Effect {
 		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return conflictPrompt(files) })
 	case sgCreatePR:
 		branch, base := a.Sg.repo.branch, a.Sg.repo.base
-		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return createPRPrompt(branch, base) })
+		kind := prHostKindOf(a.Root)
+		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg {
+			if kind == hostForgejo || kind == hostGitea {
+				return msg.T("sg.prompt.createpr.tea", branch, base)
+			}
+			return createPRPrompt(branch, base, kind == hostGitLab)
+		})
 	case SgLSPErrors:
 		text := a.errorsText()
 		return a.RunAgent(s.Kind, s.key, s.title, func() msg.Msg { return lspPrompt(text) })
@@ -402,7 +408,12 @@ func conflictPrompt(files []string) msg.Msg {
 	return msg.Cat(parts...)
 }
 
-func createPRPrompt(branch, base string) msg.Msg {
+// createPRPrompt asks for a pull request of branch; on GitLab (gitlab) for a
+// merge request, made with glab.
+func createPRPrompt(branch, base string, gitlab bool) msg.Msg {
+	if gitlab {
+		return msg.T("sg.prompt.createmr", branch, base)
+	}
 	return msg.T("sg.prompt.createpr", branch, base)
 }
 
@@ -476,7 +487,9 @@ func (a *Core) placeReview(run *agentRun) []Effect {
 	for _, f := range a.Gd.Files {
 		byPath[f.Path()] = f
 	}
-	placed, skipped := 0, 0
+	placed, skipped, whole := 0, 0, 0
+	// Forgejo takes a comment on one line only
+	oneLine := a.Gd.Pr.Host == hostForgejo
 	for _, c := range cs {
 		p := strings.TrimPrefix(filepath.ToSlash(c.Path), "./")
 		if filepath.IsAbs(c.Path) {
@@ -497,9 +510,14 @@ func (a *Core) placeReview(run *agentRun) []Effect {
 			body = a.text(msg.T("sg.linebold", c.Line, body))
 		default:
 			th.Line = c.Line
-			if c.StartLine > 0 && c.StartLine < c.Line && inDiff(f, c.StartLine) {
+			// a range that cannot be sent is a comment on its last line
+			if c.StartLine > 0 && c.StartLine < c.Line && inDiff(f, c.StartLine) && !oneLine {
 				th.StartLine = c.StartLine
 			}
+		}
+		if th.File && oneLine {
+			whole++
+			continue
 		}
 		th.Comments = []PrComment{{Author: "AI", Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
@@ -508,6 +526,9 @@ func (a *Core) placeReview(run *agentRun) []Effect {
 	done := msg.T("sg.placed", placed)
 	if skipped > 0 {
 		done = done.Add(msg.T("sg.skippedfiles", skipped))
+	}
+	if whole > 0 {
+		done = done.Add(msg.T("sg.skippedwhole", whole))
 	}
 	s.add(LogEntry{Kind: LogInfo, Text: done})
 	a.InfoText(done)
