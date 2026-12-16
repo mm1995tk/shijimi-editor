@@ -142,6 +142,20 @@ indent = { tab-width = 4, unit = "\t" }
 
 Supported keys: `command`, `args`, `config` and `environment` of `[language-server.*]`; `name`, `language-id`, `file-types`, `roots`, `language-servers` and `indent.unit` of `[[language]]`.
 
+### TypeScript 7 (tsgo)
+
+TypeScript and JavaScript (TSX and JSX too) use TypeScript 7, the Go port, without any settings when it is installed. The built-in server `tsgo` runs the first of these, with `--lsp --stdio`:
+
+1. `tsgo` on your PATH
+2. `tsc` on your PATH whose `tsc --version` is 7 or later (Nix installs TypeScript 7 as `tsc`). An older `tsc` is never started as a language server.
+
+When neither is found, `typescript-language-server --stdio` is used as before. `tsc --version` runs once, when a TypeScript or JavaScript file is first opened, and does not hold up typing.
+
+- The settings that apply are those of `[language-server.tsgo]` (`args`, `environment`, `config`). With `command` there in your own folder, that command is used as it is.
+- To keep `typescript-language-server`, write `language-servers = ["typescript-language-server"]` for the language. Writing anything in `[language-server.typescript-language-server]` (in your own folder or the project's `.shijimi-editor/`) also keeps it, so that its `config` is not dropped.
+- To name the Go port, write `language-servers = ["tsgo"]`. It uses a `tsc` of version 7 too.
+- After installing the Go port or changing these settings, run `:lsp-restart` to apply it to the open files (`:config-reload` applies it only to files opened afterwards).
+
 ### Editor settings (`config.toml`)
 
 ```toml
@@ -287,7 +301,7 @@ Diff mode compares two sides: the left (before) is `HEAD` or the base of the pul
 | PR base ← `HEAD` | The pull request as a reviewer sees it now (when everything is pushed) |
 | `HEAD` ← working tree | The changes not committed yet (includes untracked files) |
 
-The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with closes it, and pressing the other key switches to its pair.
+The PR base is `git merge-base <PR base> HEAD`. The key you open diff mode with decides the first pair, and `Space g x` (`x` in CHANGES, `:gitdiff cycle`) switches to the next pair in the order of the table. Pressing the key you opened it with again reloads it, pressing the other key switches to its pair, and `Space g q` (`:gitdiff off`) closes diff mode whichever pair it shows.
 
 | Key | First pair |
 | --- | --- |
