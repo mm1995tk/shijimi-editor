@@ -59,9 +59,10 @@ func (a *Core) clampPreviewPos(t *Tab, w int, p AgentPos) AgentPos {
 // PreviewSelStart starts a selection at cell p of t's preview, w columns of
 // text wide.
 func (a *Core) PreviewSelStart(t *Tab, w int, p AgentPos) {
+	id, onSummary := a.PreviewDetailsAt(t, w, p.Row) // before the clamp: a press below the text is on no summary
 	p = a.clampPreviewPos(t, w, p)
 	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.PreviewGen}
-	if id, ok := a.PreviewDetailsAt(t, w, p.Row); ok {
+	if onSummary {
 		a.PrevSel.details = id + 1
 	}
 }

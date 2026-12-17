@@ -138,3 +138,14 @@ func TestPreviewDragOnSummaryCopies(t *testing.T) {
 		t.Fatal("a drag should not open the details")
 	}
 }
+
+func TestPreviewClickBelowTextLeavesDetails(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py+5, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a click below the text should not open the details")
+	}
+}
