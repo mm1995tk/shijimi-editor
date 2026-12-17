@@ -70,3 +70,31 @@ func TestMarkdownBrInCodeSpanIsKept(t *testing.T) {
 		t.Fatalf("got:\n%s", got)
 	}
 }
+
+func TestMarkdownBrKeepsInlineStyles(t *testing.T) {
+	doc := RenderMarkdown("**first<br>second** and [one<br>two](https://example.com)", 60, MdOpts{})
+	got := mdPlain("**first<br>second** and [one<br>two](https://example.com)", 60)
+	if strings.Contains(got, "**") || strings.Contains(got, "https") || !strings.Contains(got, "first\nsecond and one\ntwo") {
+		t.Fatalf("got:\n%s", got)
+	}
+	bold := 0
+	for _, l := range doc.Lines {
+		for _, sp := range l.Spans {
+			if sp.Bold && (sp.Text == "first" || sp.Text == "second") {
+				bold++
+			}
+		}
+	}
+	if bold != 2 {
+		t.Fatalf("bold on %d rows: %+v", bold, doc.Lines)
+	}
+}
+
+func TestMarkdownCommentEdgeCases(t *testing.T) {
+	got := mdPlain("literal \\<!-- not a comment\n\nvisible\n\n> ```html\n> <!-- example -->\n> ```\n\nafter\n", 40)
+	for _, kept := range []string{"<!-- not a comment", "visible", "<!-- example -->", "after"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("%q is missing:\n%s", kept, got)
+		}
+	}
+}

@@ -42,6 +42,9 @@ func stripComments(line string, open bool) (string, bool) {
 			continue
 		}
 		switch {
+		case line[i] == '\\' && i+1 < len(line): // an escaped character, such as \<!--
+			sb.WriteString(line[i : i+2])
+			i += 2
 		case line[i] == '`':
 			n := 1
 			for i+n < len(line) && line[i+n] == '`' {
@@ -78,11 +81,11 @@ func dropComments(lines []string) []string {
 	for _, line := range lines {
 		switch {
 		case fence != "":
-			if t := strings.TrimSpace(line); len(t) >= len(fence) && strings.Trim(t, string(fence[0])) == "" {
+			if t := strings.TrimSpace(unquote(line)); len(t) >= len(fence) && strings.Trim(t, string(fence[0])) == "" {
 				fence = ""
 			}
-		case !open && mdFenceRe.MatchString(line):
-			fence = mdFenceRe.FindStringSubmatch(line)[1]
+		case !open && mdFenceRe.MatchString(unquote(line)):
+			fence = mdFenceRe.FindStringSubmatch(unquote(line))[1]
 		case open || strings.Contains(line, "<!--"):
 			stripped, stillOpen := stripComments(line, open)
 			open = stillOpen
@@ -99,37 +102,15 @@ func dropComments(lines []string) []string {
 	return out
 }
 
-// splitBr splits text at its <br>s, outside code spans and escapes.
-func splitBr(text string) []string {
-	var parts []string
-	last := 0
-	for i := 0; i < len(text); {
-		switch {
-		case text[i] == '\\':
-			i += 2
-		case text[i] == '`':
-			n := 1
-			for i+n < len(text) && text[i+n] == '`' {
-				n++
-			}
-			if end := strings.Index(text[i+n:], text[i:i+n]); end >= 0 {
-				i += n + end + n
-			} else {
-				i += n
-			}
-		case text[i] == '<':
-			if m := mdBrRe.FindStringIndex(text[i:]); m != nil && m[0] == 0 {
-				parts = append(parts, text[last:i])
-				i += m[1]
-				last = i
-				continue
-			}
-			i++
-		default:
-			i++
+// unquote is line without the ">" marks of the quotes it is in.
+func unquote(line string) string {
+	for {
+		t := strings.TrimLeft(line, " ")
+		if !strings.HasPrefix(t, ">") {
+			return line
 		}
+		line = strings.TrimPrefix(t[1:], " ")
 	}
-	return append(parts, text[last:])
 }
 
 // tagsOnly reports whether line is HTML tags and nothing else, such as
