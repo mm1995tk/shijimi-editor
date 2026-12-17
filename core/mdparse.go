@@ -14,6 +14,11 @@ var (
 	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
 	// (an attribute value in quotes may hold < and >)
 	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
+	// mdDetailsRe is the start of a <details>: its attributes and what follows
+	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>(.*)$`)
+	mdDetailsOpenRe = regexp.MustCompile(`(?i)<details[\s>]`)
+	mdDetailsEndRe  = regexp.MustCompile(`(?i)</details\s*>`)
+	mdSummaryRe     = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
@@ -109,6 +114,44 @@ func dropComments(lines []string) []string {
 	return out
 }
 
+// parseDetails reads a <details> that starts on line i, whose tag has the
+// attributes attrs and is followed by rest on its line. It returns the block
+// and the last line it took: the one with its </details> (nested ones are
+// counted), or the last line of the document when there is none. The summary
+// is the text of the first <summary>; the rest is parsed as Markdown.
+func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
+	depth := 1 + len(mdDetailsOpenRe.FindAllString(rest, -1))
+	body := []string{}
+	take := func(s string) bool { // adds s up to the </details> that closes; reports whether it closed
+		for _, loc := range mdDetailsEndRe.FindAllStringIndex(s, -1) {
+			depth--
+			if depth == 0 {
+				body = append(body, s[:loc[0]])
+				return true
+			}
+		}
+		body = append(body, s)
+		return false
+	}
+	closed := take(rest)
+	for !closed && i+1 < len(lines) {
+		i++
+		depth += len(mdDetailsOpenRe.FindAllString(lines[i], -1))
+		closed = take(lines[i])
+	}
+	text := strings.Join(body, "\n")
+	summary := ""
+	if loc := mdSummaryRe.FindStringSubmatchIndex(text); loc != nil {
+		summary = strings.Join(strings.Fields(text[loc[2]:loc[3]]), " ")
+		text = text[:loc[0]] + text[loc[1]:]
+	}
+	open := false
+	for _, f := range strings.Fields(strings.ToLower(attrs)) {
+		open = open || f == "open" || strings.HasPrefix(f, "open=")
+	}
+	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i
+}
+
 // unquote is line without the ">" marks of the quotes it is in, and how
 // many there were.
 func unquote(line string) (int, string) {
@@ -194,6 +237,7 @@ const (
 	MdQuote                    // Inner, the blocks of the quoted text
 	MdTableBlock               // Rows and Aligns
 	MdList                     // Prefix (indent, marker, checkbox) and Text
+	MdDetails                  // Text (the summary), Inner and Open: a <details> of HTML
 )
 
 // MdBlock is one block of a Markdown document, before it has a width. Text and
@@ -212,6 +256,7 @@ type MdBlock struct {
 	Rows     [][]string
 	Aligns   []string
 	Inner    []MdBlock
+	Open     bool // an MdDetails written <details open>
 }
 
 // ParseMarkdown splits src into blocks. frontMatter shows a leading block
@@ -253,6 +298,14 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 				code = append(code, lines[i])
 			}
 			out = append(out, MdBlock{Kind: MdFence, Code: code, Lang: lang})
+			continue
+		}
+
+		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+			flushPara()
+			var b MdBlock
+			b, i = parseDetails(lines, i, m[1], m[2])
+			out = append(out, b)
 			continue
 		}
 

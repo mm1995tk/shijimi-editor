@@ -177,7 +177,11 @@ func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
 		if c.Exact {
 			seg = CutCols(plain, max(c0, c.From), min(c1, c.To))
 		} else {
-			seg = strings.Trim(CutCols(plain, max(c0, c.From), c1), " ")
+			to := c1
+			if c.To > 0 {
+				to = min(c1, c.To)
+			}
+			seg = strings.Trim(CutCols(plain, max(c0, c.From), to), " ")
 		}
 		if c.Cont && len(lines) > 0 {
 			if c.Space && !c.Exact && seg != "" && lines[len(lines)-1].text != "" {

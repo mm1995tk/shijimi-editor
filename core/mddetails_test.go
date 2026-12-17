@@ -1,0 +1,106 @@
+package core
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+)
+
+func detailsText(doc MdDoc) string {
+	var b strings.Builder
+	for _, l := range doc.Lines {
+		for _, sp := range l.Spans {
+			b.WriteString(sp.Text)
+		}
+		b.WriteString("\n")
+	}
+	return ansi.Strip(b.String())
+}
+
+const detailsSrc = "before\n\n<details>\n<summary>More   info</summary>\n\nhidden **text**\n\n<details open><summary>Inner</summary>\ndeep\n</details>\n</details>\n\n<details open>\n<summary>Shown</summary>\n\nvisible\n</details>\n\nafter\n"
+
+func hint(open bool) string {
+	if open {
+		return "click: close"
+	}
+	return "click: open"
+}
+
+func TestDetailsClosedByDefault(t *testing.T) {
+	doc := RenderMarkdown(detailsSrc, 60, MdOpts{
+		DetailsOpen: func(id int, def bool) bool { return def },
+		DetailsHint: hint,
+	})
+	got := detailsText(doc)
+	for _, want := range []string{"before", "▸ More info  click: open", "▾ Shown  click: close", "│ visible", "after"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in\n%s", want, got)
+		}
+	}
+	for _, gone := range []string{"hidden", "Inner", "deep", "<details", "summary>"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("%q should be hidden in\n%s", gone, got)
+		}
+	}
+	// the closed one is 0, the one inside it 1, so the open one after is 2
+	if len(doc.Details) != 2 || doc.Details[0].ID != 0 || doc.Details[1].ID != 2 {
+		t.Fatalf("details = %+v", doc.Details)
+	}
+	if !strings.HasPrefix(detailsText(MdDoc{Lines: doc.Lines[doc.Details[1].Row:]}), "▾ Shown") {
+		t.Fatalf("row of Shown = %d in\n%s", doc.Details[1].Row, got)
+	}
+}
+
+func TestDetailsOpenedShowsNested(t *testing.T) {
+	doc := RenderMarkdown(detailsSrc, 60, MdOpts{
+		DetailsOpen: func(id int, def bool) bool { return id == 0 || def },
+		DetailsHint: hint,
+	})
+	got := detailsText(doc)
+	for _, want := range []string{"▾ More info", "│ hidden text", "│ ▾ Inner", "│ │ deep", "▾ Shown"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in\n%s", want, got)
+		}
+	}
+	ids := []int{}
+	for _, d := range doc.Details {
+		ids = append(ids, d.ID)
+	}
+	if len(ids) != 3 || ids[0] != 0 || ids[1] != 1 || ids[2] != 2 {
+		t.Fatalf("ids = %v", ids)
+	}
+}
+
+func TestDetailsOpenWithoutChooser(t *testing.T) {
+	// the agent panel passes no DetailsOpen: everything is shown, with no hint
+	got := detailsText(RenderMarkdown(detailsSrc, 60, MdOpts{}))
+	if !strings.Contains(got, "▾ More info\n") || !strings.Contains(got, "│ hidden text") || strings.Contains(got, "click") {
+		t.Fatalf("got\n%s", got)
+	}
+}
+
+func TestDetailsHintIsNotCopied(t *testing.T) {
+	doc := RenderMarkdown("<details><summary>Title</summary>\nbody\n</details>\n", 60, MdOpts{
+		DetailsOpen: func(int, bool) bool { return false },
+		DetailsHint: hint,
+	})
+	got := previewSelText(doc, AgentPos{Row: 0, Col: 0}, AgentPos{Row: 0, Col: 59}, 60)
+	if got != "Title" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+func TestDetailsEmptySummary(t *testing.T) {
+	got := detailsText(RenderMarkdown("<details>\nbody\n</details>\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }}))
+	if strings.TrimSpace(got) != "▸ Details" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestDetailsUnclosedTakesTheRest(t *testing.T) {
+	got := detailsText(RenderMarkdown("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }}))
+	if strings.Contains(got, "b") || strings.Contains(got, "c") || !strings.Contains(got, "▸ S") {
+		t.Fatalf("got\n%s", got)
+	}
+}
