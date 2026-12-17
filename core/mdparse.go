@@ -175,7 +175,7 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
 		text = text[:loc[0]] + text[loc[1]:]
 	}
 	open := false
-	for _, f := range strings.Fields(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
+	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
 	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i
