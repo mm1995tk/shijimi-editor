@@ -54,3 +54,27 @@ func TestMdCopyMatchesLines(t *testing.T) {
 		t.Fatalf("%d copy rows for %d lines", len(doc.Copy), len(doc.Lines))
 	}
 }
+
+func TestPreviewSelTextTableCells(t *testing.T) {
+	src := "| k | v |\n|---|---|\n| key | abcdefghijklmnopqrstuvwxyz |\n"
+	w := 18
+	doc := RenderMarkdown(src, w, MdOpts{})
+	// a cut inside a word joins without a space
+	if got, want := selectAll(doc, w), "k\tv\nkey\tabcdefghijklmnopqrstuvwxyz"; got != want {
+		t.Fatalf("copied %q, want %q", got, want)
+	}
+	// only the first cell of the row "key": no tab after it
+	row := 3 // the border, the header, the rule under it
+	key := doc.Copy[row].Cells[0]
+	got := previewSelText(doc, AgentPos{Row: row, Col: key[0]}, AgentPos{Row: row, Col: key[1] - 1}, w)
+	if got != "key" {
+		t.Fatalf("one cell copied %q", got)
+	}
+}
+
+func TestPreviewSelTextKeepsBlankCodeLines(t *testing.T) {
+	doc := RenderMarkdown("```\n\nprint\n\n```\n", 20, MdOpts{})
+	if got, want := selectAll(doc, 20), "\nprint\n"; got != want {
+		t.Fatalf("copied %q, want %q", got, want)
+	}
+}

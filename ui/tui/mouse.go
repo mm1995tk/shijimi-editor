@@ -572,6 +572,6 @@ func (a *App) previewDrag(l layout, msg core.Mouse) bool {
 		t.PrevTop++ // BuildPreviewPane keeps it inside the document
 		row = rows - 1
 	}
-	a.PreviewSelMove(core.AgentPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == core.MouseRelease)
+	a.PreviewSelMove(t, w, core.AgentPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == core.MouseRelease)
 	return true
 }
