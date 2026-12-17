@@ -11,7 +11,77 @@ var (
 	mdHeadingRe = regexp.MustCompile(`^(#{1,6})\s+(.*?)\s*#*\s*$`)
 	mdFenceRe   = regexp.MustCompile("^\\s*(```+|~~~+)\\s*([^\\s`]*)")
 	mdTableSep  = regexp.MustCompile(`^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$`)
+	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
+	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(\s[^<>]*)?/?>`)
+	// mdBrRe is a line break written in HTML
+	mdBrRe = regexp.MustCompile(`(?i)<br\s*/?>`)
 )
+
+// HTML in Markdown is shown a little as GitHub shows it, without growing into
+// an HTML renderer: comments are hidden, <br> breaks the line, and other tags
+// are left out with the text between them kept.
+
+// stripComments removes the HTML comments (<!-- … -->) from line. open says a
+// comment begun on an earlier line is still open at its start; the result
+// says whether one is open at its end. Code spans are left as they are.
+func stripComments(line string, open bool) (string, bool) {
+	var sb strings.Builder
+	for i := 0; i < len(line); {
+		if open {
+			end := strings.Index(line[i:], "-->")
+			if end < 0 {
+				return sb.String(), true
+			}
+			i += end + 3
+			open = false
+			if strings.HasSuffix(sb.String(), " ") { // "a <!-- x --> b" is "a b"
+				for i < len(line) && line[i] == ' ' {
+					i++
+				}
+			}
+			continue
+		}
+		switch {
+		case line[i] == '`':
+			n := 1
+			for i+n < len(line) && line[i+n] == '`' {
+				n++
+			}
+			fence := line[i : i+n]
+			if end := strings.Index(line[i+n:], fence); end >= 0 {
+				sb.WriteString(line[i : i+n+end+n])
+				i += n + end + n
+				continue
+			}
+			sb.WriteString(fence)
+			i += n
+		case strings.HasPrefix(line[i:], "<!--"):
+			open = true
+			i += 4
+		default:
+			sb.WriteByte(line[i])
+			i++
+		}
+	}
+	return sb.String(), open
+}
+
+// tagsOnly reports whether line is HTML tags and nothing else, such as
+// <div align="center"> or </details> on a line of their own.
+func tagsOnly(line string) bool {
+	s := strings.TrimSpace(line)
+	if s == "" {
+		return false
+	}
+	for s != "" {
+		m := mdTagRe.FindString(s)
+		if m == "" {
+			return false
+		}
+		s = strings.TrimSpace(s[len(m):])
+	}
+	return true
+}
 
 type listMatch struct {
 	indent int
@@ -105,8 +175,17 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 		para = nil
 	}
 
+	inComment := false // an HTML comment is open
 	for i := start; i < len(lines); i++ {
 		line := strings.TrimRight(lines[i], " \t")
+		if inComment || strings.Contains(line, "<!--") {
+			stripped, open := stripComments(line, inComment)
+			inComment = open
+			if strings.TrimSpace(stripped) == "" && strings.TrimSpace(line) != "" {
+				continue // a line of a comment alone leaves nothing, not even an empty line
+			}
+			line = strings.TrimRight(stripped, " \t")
+		}
 
 		if m := mdFenceRe.FindStringSubmatch(line); m != nil {
 			flushPara()
@@ -123,7 +202,7 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 		}
 
 		switch {
-		case strings.TrimSpace(line) == "":
+		case strings.TrimSpace(line) == "" || tagsOnly(line):
 			flushPara()
 			out = append(out, MdBlock{Kind: MdGap})
 			continue

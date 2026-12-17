@@ -109,6 +109,15 @@ func inlineSpans(s string, base screen.Span) []screen.Span {
 			}
 			literal.WriteString("[")
 			i++
+		case rs[i] == '<' && mdTagRe.MatchString(rest):
+			// an HTML tag is left out, the text around it kept; a <br> that
+			// is not at a line break of a paragraph (in a heading or a
+			// cell) is a space
+			m := mdTagRe.FindString(rest)
+			if mdBrRe.MatchString(m) {
+				literal.WriteByte(' ')
+			}
+			i += len([]rune(m))
 		case rs[i] == '!' && strings.HasPrefix(rest, "!["):
 			if m := mdLinkRe.FindStringSubmatch(rest[1:]); m != nil {
 				st := base
@@ -274,6 +283,21 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			cp = append(cp, c)
 		}
 	}
+	// emitBr is emit for a paragraph or a list item, whose <br>s start new
+	// rows under its text.
+	emitBr := func(prefix screen.Span, text string) {
+		pw := ansi.StringWidth(prefix.Text)
+		for i, part := range mdBrRe.Split(text, -1) {
+			part = strings.TrimSpace(part)
+			if i > 0 {
+				if part == "" {
+					continue
+				}
+				prefix = PlainSpan(strings.Repeat(" ", pw))
+			}
+			emit(prefix, inlineText(part, screen.Span{}))
+		}
+	}
 	gap := func() {
 		if len(out) > 0 && gapAt != len(out)-1 {
 			out = append(out, MdRow())
@@ -330,7 +354,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 					continue
 				}
 			}
-			emit(screen.Span{}, inlineText(b.Text, screen.Span{}))
+			emitBr(screen.Span{}, b.Text)
 			gap()
 
 		case MdFence:
@@ -390,7 +414,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			gap()
 
 		case MdList:
-			emit(screen.Span{Text: b.Prefix, Style: screen.StyleMdListMark}, inlineText(b.Text, screen.Span{}))
+			emitBr(screen.Span{Text: b.Prefix, Style: screen.StyleMdListMark}, b.Text)
 			if b.GapAfter {
 				gap()
 			}

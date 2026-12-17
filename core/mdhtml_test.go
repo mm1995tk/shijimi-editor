@@ -1,0 +1,50 @@
+package core
+
+import (
+	"strings"
+	"testing"
+)
+
+// mdPlain is the text of a rendered document, a row per line.
+func mdPlain(src string, w int) string {
+	doc := RenderMarkdown(src, w, MdOpts{})
+	var rows []string
+	for _, l := range doc.Lines {
+		rows = append(rows, strings.TrimRight(linePlain(l), " "))
+	}
+	return strings.Join(rows, "\n")
+}
+
+func TestMarkdownHidesHTMLComments(t *testing.T) {
+	src := "before <!-- hidden --> after\n\n<!--\nmany\nlines\n-->\n\nnext\n<!-- one line -->\nsame paragraph\n\n`<!-- code -->`\n\n```\n<!-- fenced -->\n```\n"
+	got := mdPlain(src, 40)
+	for _, gone := range []string{"hidden", "many", "lines", "one line"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("%q is shown:\n%s", gone, got)
+		}
+	}
+	for _, kept := range []string{"before after", "next same paragraph", "<!-- code -->", "<!-- fenced -->"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("%q is missing:\n%s", kept, got)
+		}
+	}
+}
+
+func TestMarkdownHTMLTags(t *testing.T) {
+	src := "<div align=\"center\">\n\nline one<br>line two<br/>\n\n</div>\n\n- a<br>b\n\npress <kbd>Ctrl</kbd> and <b>bold</b>, mail <a@b.c> or <https://x.y>\n\n| h |\n|---|\n| x<br>y |\n"
+	got := mdPlain(src, 60)
+	want := []string{"line one", "line two", "• a", "  b", "press Ctrl and bold, mail <a@b.c> or <https://x.y>", "x y"}
+	for _, w := range want {
+		if !strings.Contains(got, w) {
+			t.Fatalf("%q is missing:\n%s", w, got)
+		}
+	}
+	for _, gone := range []string{"<div", "</div>", "<br", "<kbd>", "<b>"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("%q is shown:\n%s", gone, got)
+		}
+	}
+	if strings.HasPrefix(got, "\n") {
+		t.Fatalf("a line of tags alone should not leave an empty row at the top:\n%q", got)
+	}
+}
