@@ -122,7 +122,7 @@ func dropComments(lines []string) []string {
 // follows the </details> on that line. Tags inside code blocks and code spans
 // are text, not tags. The summary is the text of its own <summary> (not of a
 // nested <details> or of code); the rest is parsed as Markdown.
-func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, string) {
+func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock, int, string) {
 	depth, fence, after := 1, "", ""
 	quotes := 0 // the quotes the code block is in
 	body := []string{}
@@ -184,7 +184,7 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, stri
 	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
-	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i, after
+	return MdBlock{Kind: MdDetails, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
 }
 
 // maskCode is s with the code spans (`…`) blanked out, at the same length, so
@@ -326,6 +326,18 @@ type MdBlock struct {
 // ParseMarkdown splits src into blocks. frontMatter shows a leading block
 // fenced by "---" lines as YAML instead of rules around a paragraph.
 func ParseMarkdown(src string, frontMatter bool) []MdBlock {
+	return parseMarkdown(src, frontMatter, 0)
+}
+
+// mdMaxNesting is how deep quotes and <details> nest. Inside that many, a
+// quote or a <details> is not a block of its own any more: its lines are read
+// as text at the same level. Every level reads and lays out its text again,
+// so the limit keeps the work in proportion to the size of the text.
+const mdMaxNesting = 8
+
+// parseMarkdown is ParseMarkdown for text inside level quotes and <details>.
+func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
+	nest := level < mdMaxNesting
 	var out []MdBlock
 	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
 	start := 0
@@ -365,11 +377,11 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 			continue
 		}
 
-		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
+		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil && nest {
 			flushPara()
 			var b MdBlock
 			var after string
-			b, i, after = parseDetails(lines, i, m[1], m[2])
+			b, i, after = parseDetails(lines, i, m[1], m[2], level)
 			out = append(out, b)
 			if strings.TrimSpace(after) != "" { // more on the line of the </details>
 				lines[i] = after
@@ -395,14 +407,14 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 			continue
 		}
 
-		if strings.HasPrefix(strings.TrimSpace(line), ">") {
+		if strings.HasPrefix(strings.TrimSpace(line), ">") && nest {
 			flushPara()
 			var q []string
 			for ; i < len(lines) && strings.HasPrefix(strings.TrimSpace(lines[i]), ">"); i++ {
 				q = append(q, strings.TrimPrefix(strings.TrimPrefix(strings.TrimSpace(lines[i]), ">"), " "))
 			}
 			i--
-			out = append(out, MdBlock{Kind: MdQuote, Inner: ParseMarkdown(strings.Join(q, "\n"), false)})
+			out = append(out, MdBlock{Kind: MdQuote, Inner: parseMarkdown(strings.Join(q, "\n"), false, level+1)})
 			continue
 		}
 
