@@ -35,6 +35,7 @@ func (a *App) termMouse(l layout, msg core.Mouse) (cmd []core.Effect, ok bool) {
 			if s := t.endSelect(); s != "" {
 				a.CopyText(s)
 				a.Info("app.termcopied", utf8.RuneCountInString(s))
+				a.SelectionCopied()
 			}
 		default:
 			t.sel.dragging = false // the release was lost
@@ -528,6 +529,7 @@ func (a *App) hoverSelect(l layout, msg core.Mouse, x, y int) (handled bool) {
 			if s := v.SelText(a.hsel.a, a.hsel.b); a.hsel.on && s != "" { // empty when only the blank right of a short line was dragged: the clipboard stays
 				a.CopyText(s)
 				a.Info("app.hoverselcopied", utf8.RuneCountInString(s))
+				a.SelectionCopied()
 			} else if url := v.LinkAt(x-bx, y-by, a.HoverTop()); !a.hsel.on && url != "" { // a click on a link opens it
 				a.OpenHoverLink(url)
 			}

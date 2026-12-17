@@ -248,6 +248,11 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = core.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
+	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
+		box := drawCopiedToast()
+		rows = core.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
+	}
+
 	if a.CommandLineOpen() {
 		rows = append(rows, drawCmdline(*a.CmdlineState(), viewField(a.CmdField(), inputStyleOn(cEditorBg)), a.ScreenW()))
 	} else {
