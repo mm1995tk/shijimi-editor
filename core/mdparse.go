@@ -81,6 +81,9 @@ func dropComments(lines []string) []string {
 	fence := ""   // the fence of the code block the line is in
 	depth := 0    // the quotes the code block is in
 	for _, line := range lines {
+		if d, _ := unquote(line); fence != "" && d < depth {
+			fence = "" // the quote ended, and the code block in it with it
+		}
 		switch {
 		case fence != "":
 			d, inner := unquote(line)

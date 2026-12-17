@@ -114,3 +114,10 @@ func TestMarkdownFenceAndBrInAttributes(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownUnclosedFenceInQuote(t *testing.T) {
+	got := mdPlain("> ```\n> quoted code\n\n<!-- hidden -->\nvisible", 40)
+	if strings.Contains(got, "hidden") || !strings.Contains(got, "visible") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
