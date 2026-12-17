@@ -167,8 +167,10 @@ type MdCopy struct {
 	Space bool // (with Cont) the cut fell on a space, which copying puts back
 	// Cells are the columns [from, to) of each cell of a row of a table,
 	// which copying separates with tabs. Cont marks the rows of a table row
-	// whose cells were wrapped onto more rows.
-	Cells [][2]int
+	// whose cells were wrapped onto more rows; then CellSpace says, for each
+	// cell, that the cut above fell on a space.
+	Cells     [][2]int
+	CellSpace []bool
 }
 
 // MdMedia is what MdOpts.mermaid and MdOpts.image return. Image is nil when
@@ -581,7 +583,7 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []MdCopy) 
 		for li := 0; li < height; li++ {
 			spans := []screen.Span{border("│")}
 			x := 1 // the column the next span starts at
-			c := MdCopy{Cont: li > 0, Cells: make([][2]int, cols)}
+			c := MdCopy{Cont: li > 0, Cells: make([][2]int, cols), CellSpace: make([]bool, cols)}
 			for ci := 0; ci < cols; ci++ {
 				var cs mdText
 				if li < len(wrapped[ci]) {
@@ -604,6 +606,9 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []MdCopy) 
 				spans = append(spans, cs.spans()...)
 				spans = append(spans, PlainSpan(strings.Repeat(" ", padN-left)+" "), border("│"))
 				c.Cells[ci] = [2]int{x + 1, x + 1 + widths[ci]}
+				if li > 0 && li < len(wrapped[ci]) {
+					c.CellSpace[ci] = wrapped[ci][li-1].space
+				}
 				x += widths[ci] + 3
 			}
 			out = append(out, MdRow(fitSpans(spans, w)...))

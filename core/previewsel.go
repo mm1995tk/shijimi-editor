@@ -60,14 +60,16 @@ func (a *Core) PreviewSelStart(t *Tab, w int, p AgentPos) {
 	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.PreviewGen}
 }
 
-// PreviewSelMove moves the end of the selection being dragged to cell p.
-// The release copies the text it covers.
-func (a *Core) PreviewSelMove(p AgentPos, release bool) {
+// PreviewSelMove moves the end of the selection being dragged to cell p of
+// t's preview, w columns of text wide. The release copies the text it covers.
+// When the preview is no longer the one the drag began in (another tab, a
+// resize, an edit), the selection ends.
+func (a *Core) PreviewSelMove(t *Tab, w int, p AgentPos, release bool) {
 	s := &a.PrevSel
 	if !s.Dragging {
 		return
 	}
-	if !a.previewSelLive(s.tab, s.w) {
+	if !a.previewSelLive(t, w) {
 		a.PrevSel = PreviewSel{}
 		return
 	}
@@ -111,15 +113,29 @@ func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
 	if b.less(a) {
 		a, b = b, a
 	}
-	var lines []string
-	var cells []string // the cells of the table row being read
-	gap := false       // the last line is an empty line between blocks
-	flushCells := func() {
-		if cells != nil {
-			lines = append(lines, strings.Join(cells, "\t"))
-			cells, gap = nil, false
-		}
+	type line struct {
+		text string
+		gap  bool // the empty line between blocks, which the ends leave out
 	}
+	var lines []line
+	var cells []string // the cells of the table row being read
+	var picked []bool  // which of them the selection covers
+	flushCells := func() {
+		if cells == nil {
+			return
+		}
+		var out []string
+		for ci, c := range cells {
+			if picked[ci] {
+				out = append(out, c)
+			}
+		}
+		if out != nil {
+			lines = append(lines, line{text: strings.Join(out, "\t")})
+		}
+		cells, picked = nil, nil
+	}
+	lastGap := func() bool { return len(lines) > 0 && lines[len(lines)-1].gap }
 	for i := a.Row; i <= b.Row && i < len(doc.Lines) && i < len(doc.Copy); i++ {
 		c := doc.Copy[i]
 		plain := linePlain(doc.Lines[i])
@@ -137,14 +153,19 @@ func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
 		if c.Cells != nil {
 			if !c.Cont || len(cells) != len(c.Cells) {
 				flushCells()
-				cells = make([]string, len(c.Cells))
+				cells, picked = make([]string, len(c.Cells)), make([]bool, len(c.Cells))
 			}
 			for ci, x := range c.Cells {
-				seg := strings.TrimSpace(CutCols(plain, max(c0, x[0]), min(c1, x[1])))
+				from, to := max(c0, x[0]), min(c1, x[1])
+				if from >= to {
+					continue
+				}
+				picked[ci] = true
+				seg := strings.TrimSpace(CutCols(plain, from, to))
 				if seg == "" {
 					continue
 				}
-				if cells[ci] != "" {
+				if cells[ci] != "" && ci < len(c.CellSpace) && c.CellSpace[ci] {
 					seg = " " + seg
 				}
 				cells[ci] += seg
@@ -162,27 +183,29 @@ func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
 			if c.Space && !c.Exact && seg != "" {
 				seg = " " + seg
 			}
-			lines[len(lines)-1] += seg
+			lines[len(lines)-1].text += seg
 			continue
 		}
 		if seg == "" && !c.Exact {
 			// the empty line between blocks; around a rule, which is left
 			// out, there are two of them, and one is kept
-			if gap {
-				continue
+			if !lastGap() {
+				lines = append(lines, line{gap: true})
 			}
-			gap = true
-		} else {
-			gap = false
+			continue
 		}
-		lines = append(lines, seg)
+		lines = append(lines, line{text: seg})
 	}
 	flushCells()
-	for len(lines) > 0 && lines[0] == "" {
+	for len(lines) > 0 && lines[0].gap {
 		lines = lines[1:]
 	}
-	for len(lines) > 0 && lines[len(lines)-1] == "" {
+	for lastGap() {
 		lines = lines[:len(lines)-1]
 	}
-	return strings.Join(lines, "\n")
+	texts := make([]string, len(lines))
+	for i, l := range lines {
+		texts[i] = l.text
+	}
+	return strings.Join(texts, "\n")
 }
