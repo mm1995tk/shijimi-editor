@@ -312,7 +312,9 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			images = append(images, screen.PreviewImage{Row: len(out), Rows: len(m.Lines), Image: *m.Image})
 		}
 		out = append(out, m.Lines...)
-		fill(MdCopy{Skip: true})
+		// the rows of an image have no text; a diagram or an image not
+		// drawn yet shows its source or alt text and a note, which are
+		fill(MdCopy{Skip: m.Image != nil})
 		if m.Tight {
 			gapAt = len(out) - 1
 		}
@@ -605,7 +607,8 @@ func mdTable(rows [][]string, aligns []string, w int) ([]screen.Line, []MdCopy) 
 				spans = append(spans, PlainSpan(" "+strings.Repeat(" ", left)))
 				spans = append(spans, cs.spans()...)
 				spans = append(spans, PlainSpan(strings.Repeat(" ", padN-left)+" "), border("│"))
-				c.Cells[ci] = [2]int{x + 1, x + 1 + widths[ci]}
+				// the cell with its padding, so an empty column is selectable too
+				c.Cells[ci] = [2]int{x, x + widths[ci] + 2}
 				if li > 0 && li < len(wrapped[ci]) {
 					c.CellSpace[ci] = wrapped[ci][li-1].space
 				}

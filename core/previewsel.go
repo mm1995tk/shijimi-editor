@@ -180,10 +180,13 @@ func previewSelText(doc MdDoc, a, b AgentPos, w int) string {
 			seg = strings.Trim(CutCols(plain, max(c0, c.From), c1), " ")
 		}
 		if c.Cont && len(lines) > 0 {
-			if c.Space && !c.Exact && seg != "" {
+			if c.Space && !c.Exact && seg != "" && lines[len(lines)-1].text != "" {
 				seg = " " + seg
 			}
 			lines[len(lines)-1].text += seg
+			if seg != "" {
+				lines[len(lines)-1].gap = false // the row began in the blank right of the text
+			}
 			continue
 		}
 		if seg == "" && !c.Exact {

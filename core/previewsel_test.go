@@ -1,6 +1,9 @@
 package core
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // selectAll is the text of the whole document, as copying it reads.
 func selectAll(doc MdDoc, w int) string {
@@ -76,5 +79,26 @@ func TestPreviewSelTextKeepsBlankCodeLines(t *testing.T) {
 	doc := RenderMarkdown("```\n\nprint\n\n```\n", 20, MdOpts{})
 	if got, want := selectAll(doc, 20), "\nprint\n"; got != want {
 		t.Fatalf("copied %q, want %q", got, want)
+	}
+}
+
+func TestPreviewSelTextEmptyColumnAndWrappedStart(t *testing.T) {
+	doc := RenderMarkdown("| | value |\n|---|---|\n| | data |\n", 30, MdOpts{})
+	if got, want := selectAll(doc, 30), "\tvalue\n\tdata"; got != want {
+		t.Fatalf("copied %q, want %q", got, want)
+	}
+	doc = RenderMarkdown("one two three four", 10, MdOpts{})
+	// from the blank right of "one two" into the row below
+	if got := previewSelText(doc, AgentPos{Row: 0, Col: 8}, AgentPos{Row: 1, Col: 4}, 10); got != "three" {
+		t.Fatalf("copied %q", got)
+	}
+}
+
+func TestPreviewSelTextMermaidSource(t *testing.T) {
+	doc := RenderMarkdown("```mermaid\ngraph TD\n```\n", 30, MdOpts{Mermaid: func(code string, w int) *MdMedia {
+		return &MdMedia{Lines: mdCodeBlock([]string{code}, "mermaid", w)}
+	}})
+	if got := selectAll(doc, 30); !strings.Contains(got, "graph TD") {
+		t.Fatalf("copied %q", got)
 	}
 }
