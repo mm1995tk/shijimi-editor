@@ -170,6 +170,9 @@ type MdCopy struct {
 type MdMedia struct {
 	Lines []screen.Line
 	Image *screen.ImageRef
+	// Copy, when set, says what copying takes of each of Lines (the source
+	// of a diagram not drawn is code); otherwise a row is copied as text.
+	Copy []MdCopy
 
 	// Tight says the last row of the image is left empty (a small image is
 	// centered in its rows), so it counts as the empty line after the block.
@@ -288,6 +291,9 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			images = append(images, screen.PreviewImage{Row: len(out), Rows: len(m.Lines), Image: *m.Image})
 		}
 		out = append(out, m.Lines...)
+		if m.Copy != nil && len(m.Copy) == len(m.Lines) {
+			cp = append(cp, m.Copy...)
+		}
 		// the rows of an image have no text; a diagram or an image not
 		// drawn yet shows its source or alt text and a note, which are
 		fill(MdCopy{Skip: m.Image != nil})
@@ -312,13 +318,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			}
 		}
 		out = append(out, rows...)
-		for row := range rows {
-			c := MdCopy{Skip: true} // the rows above and below the code
-			if pw, ok := widths[row]; ok {
-				c = MdCopy{Exact: true, From: 1, To: 1 + pw, Cont: pieces[row].cont}
-			}
-			cp = append(cp, c)
-		}
+		cp = append(cp, codeCopy(rows, pieces, widths)...)
 	}
 
 	for _, b := range blocks {
@@ -440,6 +440,25 @@ func soleImage(text string) (alt, src string, ok bool) {
 func mdCodeBlock(code []string, lang string, w int) []screen.Line {
 	rows, _, _ := mdCodeRows(code, lang, w)
 	return rows
+}
+
+// mdCodeBlockCopy is mdCodeBlock with what copying takes of each row.
+func mdCodeBlockCopy(code []string, lang string, w int) ([]screen.Line, []MdCopy) {
+	rows, pieces, widths := mdCodeRows(code, lang, w)
+	return rows, codeCopy(rows, pieces, widths)
+}
+
+// codeCopy says how the rows of a code block are copied: the code as it is,
+// and nothing of the rows above and below it.
+func codeCopy(rows []screen.Line, pieces map[int]codePiece, widths map[int]int) []MdCopy {
+	cp := make([]MdCopy, len(rows))
+	for row := range rows {
+		cp[row] = MdCopy{Skip: true}
+		if pw, ok := widths[row]; ok {
+			cp[row] = MdCopy{Exact: true, From: 1, To: 1 + pw, Cont: pieces[row].cont}
+		}
+	}
+	return cp
 }
 
 // codePiece is one row of a code line cut by the width of its block.

@@ -95,10 +95,10 @@ func TestPreviewSelTextEmptyColumnAndWrappedStart(t *testing.T) {
 }
 
 func TestPreviewSelTextMermaidSource(t *testing.T) {
-	doc := RenderMarkdown("```mermaid\ngraph TD\n```\n", 30, MdOpts{Mermaid: func(code string, w int) *MdMedia {
-		return &MdMedia{Lines: mdCodeBlock([]string{code}, "mermaid", w)}
-	}})
-	if got := selectAll(doc, 30); !strings.Contains(got, "graph TD") {
+	a, _ := newTestCore(t, t.TempDir(), "", 80, 24)
+	src := "graph TD\n    A --> B"
+	doc := RenderMarkdown("```mermaid\n"+src+"\n```\n", 30, MdOpts{Mermaid: a.MermaidLines})
+	if got := selectAll(doc, 30); !strings.HasPrefix(got, src+"\n") {
 		t.Fatalf("copied %q", got)
 	}
 }
