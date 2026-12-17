@@ -122,7 +122,8 @@ func drawHoverKeys(hint string, ind string, w int) string {
 		if !ok {
 			sb.WriteString(bgfg(cHoverBg, dim).Render(part))
 		} else {
-			sb.WriteString(bgfg(cHoverBg, dim).Render(name+": ") + bgfg(cHoverBg, cHoverFg).Render(key))
+			sb.WriteString(bgfg(cHoverBg, dim).Render(name + ": "))
+			sb.WriteString(bgfg(cHoverBg, cHoverFg).Render(key))
 		}
 		used += ansi.StringWidth(part)
 	}
