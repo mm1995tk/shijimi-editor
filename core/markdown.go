@@ -287,7 +287,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 	// rows under its text.
 	emitBr := func(prefix screen.Span, text string) {
 		pw := ansi.StringWidth(prefix.Text)
-		for i, part := range mdBrRe.Split(text, -1) {
+		for i, part := range splitBr(text) {
 			part = strings.TrimSpace(part)
 			if i > 0 {
 				if part == "" {

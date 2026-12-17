@@ -66,6 +66,72 @@ func stripComments(line string, open bool) (string, bool) {
 	return sb.String(), open
 }
 
+// dropComments removes the HTML comments from lines, outside fenced code. A
+// line that held only a comment, or only the inside of one, is dropped: it
+// leaves nothing, not even an empty line. It runs before the blocks are
+// found, so the lines a table, a list item or a quote takes are without
+// comments too.
+func dropComments(lines []string) []string {
+	out := make([]string, 0, len(lines))
+	open := false // a comment is open
+	fence := ""   // the fence of the code block the line is in
+	for _, line := range lines {
+		switch {
+		case fence != "":
+			if t := strings.TrimSpace(line); len(t) >= len(fence) && strings.Trim(t, string(fence[0])) == "" {
+				fence = ""
+			}
+		case !open && mdFenceRe.MatchString(line):
+			fence = mdFenceRe.FindStringSubmatch(line)[1]
+		case open || strings.Contains(line, "<!--"):
+			stripped, stillOpen := stripComments(line, open)
+			open = stillOpen
+			if strings.TrimSpace(stripped) == "" && strings.TrimSpace(line) != "" {
+				continue
+			}
+			if s := strings.TrimSpace(stripped); s == ">" && strings.TrimSpace(line) != ">" {
+				continue // a quoted line that held only a comment
+			}
+			line = stripped
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+// splitBr splits text at its <br>s, outside code spans and escapes.
+func splitBr(text string) []string {
+	var parts []string
+	last := 0
+	for i := 0; i < len(text); {
+		switch {
+		case text[i] == '\\':
+			i += 2
+		case text[i] == '`':
+			n := 1
+			for i+n < len(text) && text[i+n] == '`' {
+				n++
+			}
+			if end := strings.Index(text[i+n:], text[i:i+n]); end >= 0 {
+				i += n + end + n
+			} else {
+				i += n
+			}
+		case text[i] == '<':
+			if m := mdBrRe.FindStringIndex(text[i:]); m != nil && m[0] == 0 {
+				parts = append(parts, text[last:i])
+				i += m[1]
+				last = i
+				continue
+			}
+			i++
+		default:
+			i++
+		}
+	}
+	return append(parts, text[last:])
+}
+
 // tagsOnly reports whether line is HTML tags and nothing else, such as
 // <div align="center"> or </details> on a line of their own.
 func tagsOnly(line string) bool {
@@ -175,17 +241,9 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 		para = nil
 	}
 
-	inComment := false // an HTML comment is open
+	lines = append(lines[:start:start], dropComments(lines[start:])...)
 	for i := start; i < len(lines); i++ {
 		line := strings.TrimRight(lines[i], " \t")
-		if inComment || strings.Contains(line, "<!--") {
-			stripped, open := stripComments(line, inComment)
-			inComment = open
-			if strings.TrimSpace(stripped) == "" && strings.TrimSpace(line) != "" {
-				continue // a line of a comment alone leaves nothing, not even an empty line
-			}
-			line = strings.TrimRight(stripped, " \t")
-		}
 
 		if m := mdFenceRe.FindStringSubmatch(line); m != nil {
 			flushPara()

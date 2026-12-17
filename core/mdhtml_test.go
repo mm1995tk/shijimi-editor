@@ -48,3 +48,25 @@ func TestMarkdownHTMLTags(t *testing.T) {
 		t.Fatalf("a line of tags alone should not leave an empty row at the top:\n%q", got)
 	}
 }
+
+func TestMarkdownCommentsInQuotesTablesAndLists(t *testing.T) {
+	src := "> <!--\n> hidden\n> -->\n\nvisible\n\n| h |\n|---|\n| x <!-- cell --> y |\n\n- item\n  <!-- in item -->\n  more\n"
+	got := mdPlain(src, 40)
+	for _, gone := range []string{"hidden", "cell", "in item", "<!--", "-->"} {
+		if strings.Contains(got, gone) {
+			t.Fatalf("%q is shown:\n%s", gone, got)
+		}
+	}
+	for _, kept := range []string{"visible", "x y", "item more"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("%q is missing:\n%s", kept, got)
+		}
+	}
+}
+
+func TestMarkdownBrInCodeSpanIsKept(t *testing.T) {
+	got := mdPlain("write `<br>` or \\<br> here<br>next", 60)
+	if !strings.Contains(got, "<br>") || !strings.Contains(got, "\nnext") {
+		t.Fatalf("got:\n%s", got)
+	}
+}
