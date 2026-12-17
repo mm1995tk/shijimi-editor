@@ -1,6 +1,10 @@
 package tui
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/mm1995tk/shijimi-editor/core"
+)
 
 // The popup is laid out once per text and size, not on every frame and mouse
 // event: a long hover made the editor lag.
@@ -15,5 +19,9 @@ func TestHoverViewCacheLaysOutOnce(t *testing.T) {
 	}
 	if v := c.get("a longer text", 40, 5); v.Height != 3 {
 		t.Errorf("a new size was not laid out again: height %d", v.Height)
+	}
+	core.ThemeGen++
+	if c.get("a longer text", 40, 5); c.gen != core.ThemeGen {
+		t.Errorf("a new theme did not lay it out again")
 	}
 }
