@@ -498,6 +498,7 @@ var en = map[string]string{
 	"preview.rendering":         "⏳ Rendering mermaid…",
 	"preview.details.open":      "click: open",
 	"preview.details.close":     "click: close",
+	"preview.details.name":      "Details",
 	"preview.selcopied":         "Copied %d characters from the preview",
 	"preview.loadingimage":      "⏳ Loading the image…",
 	"resize.hint":               "Resize: ←→↑↓ borders of the focused pane / < > preview / = defaults / Esc to finish",

@@ -112,6 +112,7 @@ func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	a, l := previewSelApp(t, "<details>\n<summary>Title</summary>\n\nsecret\n</details>\n", true)
 	px, py := a.previewOrigin(a.CurText(), l)
 	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MousePress, Button: core.MouseLeft}))
+	a.HandleMouse(a.locate(px+2, py, core.Mouse{Action: core.MouseRelease, Button: core.MouseLeft}))
 	a.render()
 	if !strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("the click should open it")
@@ -122,5 +123,18 @@ func TestClosingPreviewForgetsOpenedDetails(t *testing.T) {
 	a.render()
 	if strings.Contains(ansi.Strip(a.renderFrameText()), "│ secret") {
 		t.Fatal("reopening the preview should show it closed again")
+	}
+}
+
+func TestPreviewDragOnSummaryCopies(t *testing.T) {
+	a, l := previewSelApp(t, "<details>\n<summary>Title text</summary>\n\nsecret\n</details>\n", true)
+	px, py := a.previewOrigin(a.CurText(), l)
+	drag(a, px+2, py, px+6, py)
+	if a.Clipboard != "Title" {
+		t.Fatalf("clipboard = %q", a.Clipboard)
+	}
+	a.render()
+	if strings.Contains(ansi.Strip(a.renderFrameText()), "secret") {
+		t.Fatal("a drag should not open the details")
 	}
 }

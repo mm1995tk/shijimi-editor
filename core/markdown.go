@@ -252,6 +252,9 @@ type MdOpts struct {
 	// DetailsHint is the hint after a summary, which says a click opens
 	// (open false) or closes it; none without it.
 	DetailsHint func(open bool) string
+	// DetailsName is the summary of a <details> that has none, such as
+	// "Details" (a browser shows a word of its language)
+	DetailsName string
 	seq         *int // the next ID of a <details>, shared with the inner blocks
 
 }
@@ -483,7 +486,7 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 			}
 			summary := b.Text
 			if strings.TrimSpace(summary) == "" {
-				summary = "Details"
+				summary = o.DetailsName
 			}
 			row := len(out)
 			emit(screen.Span{Text: mark, Style: screen.StyleMdListMark}, inlineText(summary, screen.Span{Style: screen.StyleMdH3, Bold: true}))

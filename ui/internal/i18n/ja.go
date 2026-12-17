@@ -498,6 +498,7 @@ var ja = map[string]string{
 	"preview.rendering":         "⏳ mermaid を描画中…",
 	"preview.details.open":      "click: open",
 	"preview.details.close":     "click: close",
+	"preview.details.name":      "詳細",
 	"preview.selcopied":         "プレビューから %d 文字をコピーしました",
 	"preview.loadingimage":      "⏳ 画像を読み込み中…",
 	"resize.hint":               "Resize: ←→↑↓ borders of the focused pane / < > preview / = defaults / Esc to finish",

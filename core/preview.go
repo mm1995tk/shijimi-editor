@@ -423,6 +423,7 @@ func (a *Core) renderPreview(t *Tab, w int) MdDoc {
 			}
 			return def
 		},
+		DetailsName: a.text(msg.T("preview.details.name")),
 		DetailsHint: func(open bool) string {
 			if open {
 				return a.text(msg.T("preview.details.close"))

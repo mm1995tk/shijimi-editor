@@ -92,7 +92,7 @@ func TestDetailsHintIsNotCopied(t *testing.T) {
 }
 
 func TestDetailsEmptySummary(t *testing.T) {
-	got := detailsText(RenderMarkdown("<details>\nbody\n</details>\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }}))
+	got := detailsText(RenderMarkdown("<details>\nbody\n</details>\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }, DetailsName: "Details"}))
 	if strings.TrimSpace(got) != "▸ Details" {
 		t.Fatalf("got %q", got)
 	}
@@ -102,5 +102,50 @@ func TestDetailsUnclosedTakesTheRest(t *testing.T) {
 	got := detailsText(RenderMarkdown("a\n\n<details><summary>S</summary>\nb\n\nc\n", 60, MdOpts{DetailsOpen: func(int, bool) bool { return false }}))
 	if strings.Contains(got, "b") || strings.Contains(got, "c") || !strings.Contains(got, "▸ S") {
 		t.Fatalf("got\n%s", got)
+	}
+}
+
+// solid is blocks without the gaps.
+func solid(blocks []MdBlock) []MdBlock {
+	var out []MdBlock
+	for _, b := range blocks {
+		if b.Kind != MdGap {
+			b.Inner = solid(b.Inner)
+			out = append(out, b)
+		}
+	}
+	return out
+}
+
+func TestDetailsSummaryIsItsOwn(t *testing.T) {
+	b := solid(ParseMarkdown("<details>\n<details><summary>Inner</summary>\nx\n</details>\n</details>\n", false))
+	if len(b) != 1 || b[0].Text != "" || len(b[0].Inner) != 1 || b[0].Inner[0].Text != "Inner" {
+		t.Fatalf("blocks = %+v", b)
+	}
+}
+
+func TestDetailsTagsInCodeAreText(t *testing.T) {
+	src := "<details><summary>S</summary>\n\n```html\n<details>\n</details>\n```\n\nuse `</details>` here\n</details>\n\nafter\n"
+	b := solid(ParseMarkdown(src, false))
+	if len(b) != 2 || b[0].Kind != MdDetails || b[len(b)-1].Text != "after" {
+		t.Fatalf("blocks = %+v", b)
+	}
+	got := detailsText(RenderMarkdown(src, 60, MdOpts{}))
+	for _, want := range []string{"<details>", "</details>", "after"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in\n%s", want, got)
+		}
+	}
+}
+
+func TestDetailsOpenOnlyAsAttribute(t *testing.T) {
+	for src, want := range map[string]bool{
+		"<details title=\"keep open please\">\nx\n</details>\n": false,
+		"<details class='a' open>\nx\n</details>\n":             true,
+		"<details open=\"\">\nx\n</details>\n":                  true,
+	} {
+		if b := solid(ParseMarkdown(src, false)); len(b) != 1 || b[0].Open != want {
+			t.Fatalf("%q: blocks = %+v", src, b)
+		}
 	}
 }

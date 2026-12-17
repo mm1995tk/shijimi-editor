@@ -26,6 +26,9 @@ type PreviewSel struct {
 	tab      *Tab
 	w        int
 	ver, gen int
+	// details is 1 + the ID of the <details> whose summary the press was on,
+	// or 0: a release with no drag opens or closes it
+	details int
 }
 
 // PreviewDragging reports whether the pointer is selecting text in the
@@ -58,6 +61,9 @@ func (a *Core) clampPreviewPos(t *Tab, w int, p AgentPos) AgentPos {
 func (a *Core) PreviewSelStart(t *Tab, w int, p AgentPos) {
 	p = a.clampPreviewPos(t, w, p)
 	a.PrevSel = PreviewSel{Dragging: true, A: p, B: p, tab: t, w: w, ver: t.Buf.Version, gen: a.PreviewGen}
+	if id, ok := a.PreviewDetailsAt(t, w, p.Row); ok {
+		a.PrevSel.details = id + 1
+	}
 }
 
 // PreviewSelMove moves the end of the selection being dragged to cell p of
@@ -80,6 +86,9 @@ func (a *Core) PreviewSelMove(t *Tab, w int, p AgentPos, release bool) {
 	}
 	s.Dragging = false
 	if !s.On {
+		if s.details > 0 { // a click on the summary of a <details>
+			a.ToggleDetails(s.tab, s.details-1)
+		}
 		return
 	}
 	if txt := previewSelText(a.previewDoc(s.tab, s.w), s.A, s.B, s.w); txt != "" {

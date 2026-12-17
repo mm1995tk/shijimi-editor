@@ -19,6 +19,7 @@ var (
 	mdDetailsOpenRe = regexp.MustCompile(`(?i)<details[\s>]`)
 	mdDetailsEndRe  = regexp.MustCompile(`(?i)</details\s*>`)
 	mdSummaryRe     = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
+	mdAttrValueRe   = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
@@ -117,39 +118,96 @@ func dropComments(lines []string) []string {
 // parseDetails reads a <details> that starts on line i, whose tag has the
 // attributes attrs and is followed by rest on its line. It returns the block
 // and the last line it took: the one with its </details> (nested ones are
-// counted), or the last line of the document when there is none. The summary
-// is the text of the first <summary>; the rest is parsed as Markdown.
+// counted), or the last line of the document when there is none. Tags inside
+// code blocks and code spans are text, not tags. The summary is the text of
+// its own <summary> (not of a nested <details>); the rest is parsed as
+// Markdown.
 func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
-	depth := 1 + len(mdDetailsOpenRe.FindAllString(rest, -1))
+	depth, fence := 1, ""
 	body := []string{}
-	take := func(s string) bool { // adds s up to the </details> that closes; reports whether it closed
-		for _, loc := range mdDetailsEndRe.FindAllStringIndex(s, -1) {
+	take := func(s string, first bool) bool { // adds s up to the </details> that closes; reports whether it closed
+		if !first {
+			_, inner := unquote(s)
+			switch {
+			case fence != "":
+				if c := mdFenceRe.FindStringSubmatch(inner); c != nil && strings.HasPrefix(c[1], fence[:1]) && len(c[1]) >= len(fence) && strings.TrimSpace(inner[len(c[0]):]) == "" {
+					fence = ""
+				}
+				body = append(body, s)
+				return false
+			case mdFenceRe.MatchString(inner):
+				fence = mdFenceRe.FindStringSubmatch(inner)[1]
+				body = append(body, s)
+				return false
+			}
+		}
+		code := maskCode(s)
+		ends := mdDetailsEndRe.FindAllStringIndex(code, -1)
+		opens := mdDetailsOpenRe.FindAllStringIndex(code, -1)
+		for _, loc := range ends {
+			for len(opens) > 0 && opens[0][0] < loc[0] {
+				depth++
+				opens = opens[1:]
+			}
 			depth--
 			if depth == 0 {
 				body = append(body, s[:loc[0]])
 				return true
 			}
 		}
+		depth += len(opens)
 		body = append(body, s)
 		return false
 	}
-	closed := take(rest)
+	closed := take(rest, true)
 	for !closed && i+1 < len(lines) {
 		i++
-		depth += len(mdDetailsOpenRe.FindAllString(lines[i], -1))
-		closed = take(lines[i])
+		closed = take(lines[i], false)
 	}
 	text := strings.Join(body, "\n")
 	summary := ""
-	if loc := mdSummaryRe.FindStringSubmatchIndex(text); loc != nil {
+	own := text // only up to a nested <details>, whose summary is its own
+	if loc := mdDetailsOpenRe.FindStringIndex(maskCode(text)); loc != nil {
+		own = text[:loc[0]]
+	}
+	if loc := mdSummaryRe.FindStringSubmatchIndex(own); loc != nil {
 		summary = strings.Join(strings.Fields(text[loc[2]:loc[3]]), " ")
 		text = text[:loc[0]] + text[loc[1]:]
 	}
 	open := false
-	for _, f := range strings.Fields(strings.ToLower(attrs)) {
+	for _, f := range strings.Fields(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
 	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i
+}
+
+// maskCode is s with the code spans (`…`) blanked out, at the same length, so
+// the tags in them are not found.
+func maskCode(s string) string {
+	b := []byte(s)
+	for i := 0; i < len(b); {
+		if b[i] != '`' {
+			i++
+			continue
+		}
+		n := 0
+		for i+n < len(b) && b[i+n] == '`' {
+			n++
+		}
+		tick := strings.Repeat("`", n)
+		end := strings.Index(string(b[i+n:]), tick)
+		if end < 0 {
+			i += n
+			continue
+		}
+		for j := i; j < i+n+end+n; j++ {
+			if b[j] != '\n' {
+				b[j] = ' '
+			}
+		}
+		i += n + end + n
+	}
+	return string(b)
 }
 
 // unquote is line without the ">" marks of the quotes it is in, and how

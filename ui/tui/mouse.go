@@ -299,12 +299,8 @@ func (a *App) HandleMouse(msg core.Mouse) []core.Effect {
 				}
 				// the preview text is read-only; a drag selects and copies it
 				if px, py := a.previewOrigin(t, l); x >= px {
-					w, row := a.previewW(t, l), t.PrevTop+y-py
-					if id, ok := a.PreviewDetailsAt(t, w, row); ok { // the summary of a <details>
-						a.ToggleDetails(t, id)
-						return nil
-					}
-					a.PreviewSelStart(t, w, core.AgentPos{Row: row, Col: x - px})
+					// a click with no drag on the summary of a <details> opens or closes it
+					a.PreviewSelStart(t, a.previewW(t, l), core.AgentPos{Row: t.PrevTop + y - py, Col: x - px})
 				}
 				return nil
 			} else if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
