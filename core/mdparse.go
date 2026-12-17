@@ -183,9 +183,9 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock
 // detailsEnd finds, in a line s read inside depth <details>, the </details>
 // that closes the outermost one: the bytes [from, to) it takes. It reads s
 // from the start and stops there, so the text after it is left for the next
-// block. When s does not close it, from is -1 and depth is the depth at the
+// block. When s does not close it, from is -1 and left is the depth at the
 // end of s. Tags inside code spans are text, as in maskCode.
-func detailsEnd(s string, depth int) (from, to, after int) {
+func detailsEnd(s string, depth int) (from, to, left int) {
 	for i := 0; i < len(s); {
 		j := strings.IndexAny(s[i:], "`<")
 		if j < 0 {
@@ -409,9 +409,9 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 			continue
 		}
 
-		if t := strings.TrimSpace(line); nest && mdDetailsRe.MatchString(t) {
+		if m := mdDetailsRe.FindStringSubmatchIndex(strings.TrimSpace(line)); m != nil && nest {
 			flushPara()
-			m := mdDetailsRe.FindStringSubmatchIndex(t)
+			t := strings.TrimSpace(line)
 			attrs := ""
 			if m[2] >= 0 {
 				attrs = t[m[2]:m[3]]
