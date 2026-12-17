@@ -124,11 +124,15 @@ func dropComments(lines []string) []string {
 // nested <details> or of code); the rest is parsed as Markdown.
 func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, string) {
 	depth, fence, after := 1, "", ""
+	quotes := 0 // the quotes the code block is in
 	body := []string{}
 	masked := []string{}                      // body with the code blanked out, at the same length
 	take := func(s string, first bool) bool { // adds s up to the </details> that closes; reports whether it closed
 		if !first {
-			_, inner := unquote(s)
+			d, inner := unquote(s)
+			if fence != "" && d < quotes {
+				fence = "" // the quote ended, and the code block in it with it
+			}
 			switch {
 			case fence != "":
 				if c := mdFenceRe.FindStringSubmatch(inner); c != nil && strings.HasPrefix(c[1], fence[:1]) && len(c[1]) >= len(fence) && strings.TrimSpace(inner[len(c[0]):]) == "" {
@@ -137,7 +141,7 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, stri
 				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
 				return false
 			case mdFenceRe.MatchString(inner):
-				fence = mdFenceRe.FindStringSubmatch(inner)[1]
+				fence, quotes = mdFenceRe.FindStringSubmatch(inner)[1], d
 				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
 				return false
 			}

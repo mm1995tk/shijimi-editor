@@ -175,3 +175,10 @@ func TestDetailsTextAfterTheEnd(t *testing.T) {
 		t.Fatalf("blocks = %+v", b)
 	}
 }
+
+func TestDetailsQuotedFenceEndsWithTheQuote(t *testing.T) {
+	b := solid(ParseMarkdown("<details>\n<summary>S</summary>\n> ```go\n> example\n\n</details>\n\nafter\n", false))
+	if len(b) != 2 || b[0].Kind != MdDetails || b[1].Text != "after" {
+		t.Fatalf("blocks = %+v", b)
+	}
+}
