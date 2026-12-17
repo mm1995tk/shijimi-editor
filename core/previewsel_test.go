@@ -1,0 +1,56 @@
+package core
+
+import "testing"
+
+// selectAll is the text of the whole document, as copying it reads.
+func selectAll(doc MdDoc, w int) string {
+	return previewSelText(doc, AgentPos{}, AgentPos{Row: len(doc.Lines) - 1, Col: w - 1}, w)
+}
+
+func TestPreviewSelTextLikeABrowser(t *testing.T) {
+	src := "# Title\n\nOne two three four five six seven eight nine ten eleven twelve.\n\n" +
+		"- item one\n- [x] done\n  1. nested\n\n> quoted text\n\n" +
+		"| a | b |\n|---|---|\n| 1 | two words here |\n\n" +
+		"```go\nfunc main() {  }\n```\n\n---\n\nend"
+	w := 30
+	doc := RenderMarkdown(src, w, MdOpts{})
+	want := "Title\n\nOne two three four five six seven eight nine ten eleven twelve.\n\n" +
+		"item one\ndone\nnested\n\nquoted text\n\n" +
+		"a\tb\n1\ttwo words here\n\n" +
+		"func main() {  }\n\nend"
+	if got := selectAll(doc, w); got != want {
+		t.Fatalf("copied\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestPreviewSelTextPartial(t *testing.T) {
+	doc := RenderMarkdown("hello world\n\n- abc def", 40, MdOpts{})
+	// from "world" to "ab" of the list item (row 2, after the bullet "• ")
+	got := previewSelText(doc, AgentPos{Row: 0, Col: 6}, AgentPos{Row: 2, Col: 3}, 40)
+	if want := "world\n\nab"; got != want {
+		t.Fatalf("copied %q, want %q", got, want)
+	}
+	// dragged backwards, the same
+	if back := previewSelText(doc, AgentPos{Row: 2, Col: 3}, AgentPos{Row: 0, Col: 6}, 40); back != got {
+		t.Fatalf("backwards %q", back)
+	}
+}
+
+func TestPreviewSelTextLongCodeAndCells(t *testing.T) {
+	code := "x := \"" + "abcdefghij" + "abcdefghij" + "abcdefghij\""
+	src := "```\n" + code + "\n```\n\n| k | v |\n|---|---|\n| key | a long value that is wrapped in its cell |\n"
+	w := 24
+	doc := RenderMarkdown(src, w, MdOpts{})
+	want := code + "\n\nk\tv\nkey\ta long value that is wrapped in its cell"
+	if got := selectAll(doc, w); got != want {
+		t.Fatalf("copied\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestMdCopyMatchesLines(t *testing.T) {
+	src := "# h\n\n> a\n> > b\n\n| x |\n|---|\n| y |\n\n```\nc\n```\n\n![alt](a.png)\n"
+	doc := RenderMarkdown(src, 20, MdOpts{})
+	if len(doc.Copy) != len(doc.Lines) {
+		t.Fatalf("%d copy rows for %d lines", len(doc.Copy), len(doc.Lines))
+	}
+}
