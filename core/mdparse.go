@@ -14,12 +14,15 @@ var (
 	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
 	// (an attribute value in quotes may hold < and >)
 	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
-	// mdDetailsRe is the start of a <details>: its attributes and what follows
-	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>(.*)$`)
+	// mdDetailsRe is the start of a <details>, with its attributes
+	mdDetailsRe     = regexp.MustCompile(`(?i)^<details(\s[^>]*)?>`)
 	mdDetailsOpenRe = regexp.MustCompile(`(?i)<details[\s>]`)
-	mdDetailsEndRe  = regexp.MustCompile(`(?i)</details\s*>`)
-	mdSummaryRe     = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
-	mdAttrValueRe   = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
+	// mdDetailsOpenAtRe and mdDetailsEndAtRe are a <details> and a
+	// </details> at the start of the text
+	mdDetailsOpenAtRe = regexp.MustCompile(`(?i)^<details[\s>]`)
+	mdDetailsEndAtRe  = regexp.MustCompile(`(?i)^</details\s*>`)
+	mdSummaryRe       = regexp.MustCompile(`(?is)<summary(?:\s[^>]*)?>(.*?)</summary\s*>`)
+	mdAttrValueRe     = regexp.MustCompile(`=\s*(?:"[^"]*"|'[^']*')`) // a quoted attribute value
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
@@ -146,23 +149,13 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock
 				return false
 			}
 		}
-		code := maskCode(s)
-		ends := mdDetailsEndRe.FindAllStringIndex(code, -1)
-		opens := mdDetailsOpenRe.FindAllStringIndex(code, -1)
-		for _, loc := range ends {
-			for len(opens) > 0 && opens[0][0] < loc[0] {
-				depth++
-				opens = opens[1:]
-			}
-			depth--
-			if depth == 0 {
-				body, masked = append(body, s[:loc[0]]), append(masked, code[:loc[0]])
-				after = s[loc[1]:]
-				return true
-			}
+		var from, to int
+		if from, to, depth = detailsEnd(s, depth); from >= 0 {
+			body, masked = append(body, s[:from]), append(masked, maskCode(s[:from]))
+			after = s[to:]
+			return true
 		}
-		depth += len(opens)
-		body, masked = append(body, s), append(masked, code)
+		body, masked = append(body, s), append(masked, maskCode(s))
 		return false
 	}
 	closed := take(rest, true)
@@ -189,6 +182,45 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock
 
 // maskCode is s with the code spans (`…`) blanked out, at the same length, so
 // the tags in them are not found.
+// detailsEnd finds, in a line s read inside depth <details>, the </details>
+// that closes the outermost one: the bytes [from, to) it takes. It reads s
+// from the start and stops there, so the text after it is left for the next
+// block. When s does not close it, from is -1 and depth is the depth at the
+// end of s. Tags inside code spans are text, as in maskCode.
+func detailsEnd(s string, depth int) (from, to, after int) {
+	for i := 0; i < len(s); {
+		j := strings.IndexAny(s[i:], "`<")
+		if j < 0 {
+			break
+		}
+		i += j
+		if s[i] == '`' {
+			n := 0
+			for i+n < len(s) && s[i+n] == '`' {
+				n++
+			}
+			if end := strings.Index(s[i+n:], s[i:i+n]); end >= 0 {
+				i += n + end + n
+			} else {
+				i += n
+			}
+			continue
+		}
+		if loc := mdDetailsEndAtRe.FindStringIndex(s[i:]); loc != nil {
+			if depth--; depth == 0 {
+				return i, i + loc[1], 0
+			}
+			i += loc[1]
+			continue
+		}
+		if mdDetailsOpenAtRe.MatchString(s[i:]) {
+			depth++
+		}
+		i++
+	}
+	return -1, -1, depth
+}
+
 func maskCode(s string) string {
 	b := []byte(s)
 	for i := 0; i < len(b); {
@@ -377,11 +409,16 @@ func parseMarkdown(src string, frontMatter bool, level int) []MdBlock {
 			continue
 		}
 
-		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil && nest {
+		if t := strings.TrimSpace(line); nest && mdDetailsRe.MatchString(t) {
 			flushPara()
+			m := mdDetailsRe.FindStringSubmatchIndex(t)
+			attrs := ""
+			if m[2] >= 0 {
+				attrs = t[m[2]:m[3]]
+			}
 			var b MdBlock
 			var after string
-			b, i, after = parseDetails(lines, i, m[1], m[2], level)
+			b, i, after = parseDetails(lines, i, attrs, t[m[1]:], level)
 			out = append(out, b)
 			if strings.TrimSpace(after) != "" { // more on the line of the </details>
 				lines[i] = after

@@ -20,16 +20,19 @@ func nestingDepth(blocks []MdBlock) int {
 // repeatTo is s repeated up to n bytes.
 func repeatTo(s string, n int) string { return strings.Repeat(s, n/len(s)) }
 
-func TestDeepNestingIsQuick(t *testing.T) {
+func TestManyDetailsAreQuick(t *testing.T) {
 	const size = 64 << 10
 	cases := map[string]string{
-		"details on one line":   repeatTo("<details>", size),
-		"details line by line":  repeatTo("<details>\n", size),
-		"details open":          repeatTo("<details open>", size),
-		"details with summary":  repeatTo("<details><summary>s</summary>\n", size),
-		"quotes":                repeatTo("> ", size) + "text",
-		"quotes and details":    repeatTo("> <details open>\n", size),
-		"details closed at end": repeatTo("<details>\n", size/2) + repeatTo("</details>\n", size/2),
+		"details on one line":            repeatTo("<details>", size),
+		"details line by line":           repeatTo("<details>\n", size),
+		"details open":                   repeatTo("<details open>", size),
+		"details with summary":           repeatTo("<details><summary>s</summary>\n", size),
+		"quotes":                         repeatTo("> ", size) + "text",
+		"quotes and details":             repeatTo("> <details open>\n", size),
+		"details closed at end":          repeatTo("<details>\n", size/2) + repeatTo("</details>\n", size/2),
+		"details side by side":           repeatTo("<details></details>", size),
+		"details closed and opened":      "<details>\n" + repeatTo("</details><details>", size),
+		"details with text side by side": repeatTo("<details><summary>s</summary>x</details>", size),
 	}
 	choosers := map[string]func(int, bool) bool{
 		"all open":   nil,
