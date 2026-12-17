@@ -180,8 +180,6 @@ func parseDetails(lines []string, i int, attrs, rest string, level int) (MdBlock
 	return MdBlock{Kind: MdDetails, Text: summary, Inner: parseMarkdown(text, false, level+1), Open: open}, i, after
 }
 
-// maskCode is s with the code spans (`…`) blanked out, at the same length, so
-// the tags in them are not found.
 // detailsEnd finds, in a line s read inside depth <details>, the </details>
 // that closes the outermost one: the bytes [from, to) it takes. It reads s
 // from the start and stops there, so the text after it is left for the next
@@ -221,6 +219,8 @@ func detailsEnd(s string, depth int) (from, to, after int) {
 	return -1, -1, depth
 }
 
+// maskCode is s with the code spans (`…`) blanked out, at the same length, so
+// the tags in them are not found.
 func maskCode(s string) string {
 	b := []byte(s)
 	for i := 0; i < len(b); {
