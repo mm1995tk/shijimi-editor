@@ -105,3 +105,12 @@ func TestMarkdownBrTwiceAndQuotedAttributes(t *testing.T) {
 		t.Fatalf("got:\n%q", got)
 	}
 }
+
+func TestMarkdownFenceAndBrInAttributes(t *testing.T) {
+	got := mdPlain("```markdown\n> ```\n<!-- literal\n```\n\nvisible\n\nbefore <span title=\"<br>\">x</span> after", 60)
+	for _, kept := range []string{"<!-- literal", "visible", "before x after"} {
+		if !strings.Contains(got, kept) {
+			t.Fatalf("%q is missing:\n%s", kept, got)
+		}
+	}
+}

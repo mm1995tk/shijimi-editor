@@ -15,7 +15,7 @@ var (
 	// (an attribute value in quotes may hold < and >)
 	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
 	// mdBrRe is a line break written in HTML
-	mdBrRe = regexp.MustCompile(`(?i)<br\s*/?>`)
+	mdBrRe = regexp.MustCompile(`(?i)^<br\s*/?>$`)
 )
 
 // HTML in Markdown is shown a little as GitHub shows it, without growing into
@@ -79,14 +79,17 @@ func dropComments(lines []string) []string {
 	out := make([]string, 0, len(lines))
 	open := false // a comment is open
 	fence := ""   // the fence of the code block the line is in
+	depth := 0    // the quotes the code block is in
 	for _, line := range lines {
 		switch {
 		case fence != "":
-			if t := strings.TrimSpace(unquote(line)); len(t) >= len(fence) && strings.Trim(t, string(fence[0])) == "" {
+			d, inner := unquote(line)
+			if t := strings.TrimSpace(inner); d == depth && len(t) >= len(fence) && strings.Trim(t, string(fence[0])) == "" {
 				fence = ""
 			}
-		case !open && mdFenceRe.MatchString(unquote(line)):
-			fence = mdFenceRe.FindStringSubmatch(unquote(line))[1]
+		case !open && fenceOpens(line):
+			d, inner := unquote(line)
+			fence, depth = mdFenceRe.FindStringSubmatch(inner)[1], d
 		case open || strings.Contains(line, "<!--"):
 			stripped, stillOpen := stripComments(line, open)
 			open = stillOpen
@@ -103,15 +106,24 @@ func dropComments(lines []string) []string {
 	return out
 }
 
-// unquote is line without the ">" marks of the quotes it is in.
-func unquote(line string) string {
+// unquote is line without the ">" marks of the quotes it is in, and how
+// many there were.
+func unquote(line string) (int, string) {
+	d := 0
 	for {
 		t := strings.TrimLeft(line, " ")
 		if !strings.HasPrefix(t, ">") {
-			return line
+			return d, line
 		}
 		line = strings.TrimPrefix(t[1:], " ")
+		d++
 	}
+}
+
+// fenceOpens reports whether line opens a code block, in a quote or not.
+func fenceOpens(line string) bool {
+	_, inner := unquote(line)
+	return mdFenceRe.MatchString(inner)
 }
 
 // tagsOnly reports whether line is HTML tags and nothing else, such as
