@@ -116,15 +116,16 @@ func dropComments(lines []string) []string {
 }
 
 // parseDetails reads a <details> that starts on line i, whose tag has the
-// attributes attrs and is followed by rest on its line. It returns the block
-// and the last line it took: the one with its </details> (nested ones are
-// counted), or the last line of the document when there is none. Tags inside
-// code blocks and code spans are text, not tags. The summary is the text of
-// its own <summary> (not of a nested <details>); the rest is parsed as
-// Markdown.
-func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
-	depth, fence := 1, ""
+// attributes attrs and is followed by rest on its line. It returns the block,
+// the last line it took: the one with its </details> (nested ones are
+// counted), or the last line of the document when there is none, and what
+// follows the </details> on that line. Tags inside code blocks and code spans
+// are text, not tags. The summary is the text of its own <summary> (not of a
+// nested <details> or of code); the rest is parsed as Markdown.
+func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int, string) {
+	depth, fence, after := 1, "", ""
 	body := []string{}
+	masked := []string{}                      // body with the code blanked out, at the same length
 	take := func(s string, first bool) bool { // adds s up to the </details> that closes; reports whether it closed
 		if !first {
 			_, inner := unquote(s)
@@ -133,11 +134,11 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
 				if c := mdFenceRe.FindStringSubmatch(inner); c != nil && strings.HasPrefix(c[1], fence[:1]) && len(c[1]) >= len(fence) && strings.TrimSpace(inner[len(c[0]):]) == "" {
 					fence = ""
 				}
-				body = append(body, s)
+				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
 				return false
 			case mdFenceRe.MatchString(inner):
 				fence = mdFenceRe.FindStringSubmatch(inner)[1]
-				body = append(body, s)
+				body, masked = append(body, s), append(masked, strings.Repeat(" ", len(s)))
 				return false
 			}
 		}
@@ -151,12 +152,13 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
 			}
 			depth--
 			if depth == 0 {
-				body = append(body, s[:loc[0]])
+				body, masked = append(body, s[:loc[0]]), append(masked, code[:loc[0]])
+				after = s[loc[1]:]
 				return true
 			}
 		}
 		depth += len(opens)
-		body = append(body, s)
+		body, masked = append(body, s), append(masked, code)
 		return false
 	}
 	closed := take(rest, true)
@@ -164,11 +166,11 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
 		i++
 		closed = take(lines[i], false)
 	}
-	text := strings.Join(body, "\n")
+	text, mask := strings.Join(body, "\n"), strings.Join(masked, "\n")
 	summary := ""
-	own := text // only up to a nested <details>, whose summary is its own
-	if loc := mdDetailsOpenRe.FindStringIndex(maskCode(text)); loc != nil {
-		own = text[:loc[0]]
+	own := mask // only up to a nested <details>, whose summary is its own
+	if loc := mdDetailsOpenRe.FindStringIndex(mask); loc != nil {
+		own = mask[:loc[0]]
 	}
 	if loc := mdSummaryRe.FindStringSubmatchIndex(own); loc != nil {
 		summary = strings.Join(strings.Fields(text[loc[2]:loc[3]]), " ")
@@ -178,7 +180,7 @@ func parseDetails(lines []string, i int, attrs, rest string) (MdBlock, int) {
 	for f := range strings.FieldsSeq(strings.ToLower(mdAttrValueRe.ReplaceAllString(attrs, ""))) {
 		open = open || f == "open" || strings.HasPrefix(f, "open=")
 	}
-	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i
+	return MdBlock{Kind: MdDetails, Text: summary, Inner: ParseMarkdown(text, false), Open: open}, i, after
 }
 
 // maskCode is s with the code spans (`…`) blanked out, at the same length, so
@@ -362,8 +364,13 @@ func ParseMarkdown(src string, frontMatter bool) []MdBlock {
 		if m := mdDetailsRe.FindStringSubmatch(strings.TrimSpace(line)); m != nil {
 			flushPara()
 			var b MdBlock
-			b, i = parseDetails(lines, i, m[1], m[2])
+			var after string
+			b, i, after = parseDetails(lines, i, m[1], m[2])
 			out = append(out, b)
+			if strings.TrimSpace(after) != "" { // more on the line of the </details>
+				lines[i] = after
+				i--
+			}
 			continue
 		}
 

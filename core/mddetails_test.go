@@ -149,3 +149,29 @@ func TestDetailsOpenOnlyAsAttribute(t *testing.T) {
 		}
 	}
 }
+
+func TestDetailsSummaryNotFromCode(t *testing.T) {
+	for _, src := range []string{
+		"<details>\n\n```html\n<summary>Example</summary>\n```\n</details>\n",
+		"<details>\nuse `<summary>Example</summary>` here\n</details>\n",
+	} {
+		b := solid(ParseMarkdown(src, false))
+		if len(b) != 1 || b[0].Text != "" {
+			t.Fatalf("%q: blocks = %+v", src, b)
+		}
+		if got := detailsText(RenderMarkdown(src, 60, MdOpts{})); !strings.Contains(got, "<summary>Example</summary>") {
+			t.Fatalf("%q: the example should stay in the body:\n%s", src, got)
+		}
+	}
+}
+
+func TestDetailsTextAfterTheEnd(t *testing.T) {
+	b := solid(ParseMarkdown("<details><summary>First</summary>one</details><details><summary>Second</summary>two</details>\n", false))
+	if len(b) != 2 || b[0].Text != "First" || b[1].Text != "Second" {
+		t.Fatalf("blocks = %+v", b)
+	}
+	b = solid(ParseMarkdown("<details><summary>S</summary>x</details> tail\n", false))
+	if len(b) != 2 || b[1].Kind != MdPara || b[1].Text != "tail" {
+		t.Fatalf("blocks = %+v", b)
+	}
+}
