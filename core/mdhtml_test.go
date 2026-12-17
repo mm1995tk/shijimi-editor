@@ -98,3 +98,10 @@ func TestMarkdownCommentEdgeCases(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkdownBrTwiceAndQuotedAttributes(t *testing.T) {
+	got := mdPlain("first<br><br>second<br>\n\nbefore <span title=\"1 > 0\">visible</span> after", 60)
+	if !strings.Contains(got, "first\n\nsecond\n\nbefore visible after") {
+		t.Fatalf("got:\n%q", got)
+	}
+}

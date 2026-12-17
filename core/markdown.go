@@ -321,15 +321,15 @@ func formatMarkdown(blocks []MdBlock, w int, o MdOpts) MdDoc {
 	// rows under its text.
 	emitBr := func(prefix screen.Span, text string) {
 		pw := ansi.StringWidth(prefix.Text)
-		for i, row := range inlineRows(text) {
-			row = row.trim()
+		rows := inlineRows(text)
+		for len(rows) > 1 && rows[len(rows)-1].trim().width() == 0 {
+			rows = rows[:len(rows)-1] // a <br> at the end breaks nothing
+		}
+		for i, row := range rows {
 			if i > 0 {
-				if row.width() == 0 {
-					continue
-				}
 				prefix = PlainSpan(strings.Repeat(" ", pw))
 			}
-			emit(prefix, row)
+			emit(prefix, row.trim())
 		}
 	}
 	gap := func() {

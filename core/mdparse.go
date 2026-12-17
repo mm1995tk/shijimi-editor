@@ -12,7 +12,8 @@ var (
 	mdFenceRe   = regexp.MustCompile("^\\s*(```+|~~~+)\\s*([^\\s`]*)")
 	mdTableSep  = regexp.MustCompile(`^\s*\|?\s*:?-{1,}:?\s*(\|\s*:?-{1,}:?\s*)*\|?\s*$`)
 	// mdTagRe is an HTML tag at the start of the text: <b>, </b>, <br/>, <a href="…">
-	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(\s[^<>]*)?/?>`)
+	// (an attribute value in quotes may hold < and >)
+	mdTagRe = regexp.MustCompile(`^</?[A-Za-z][A-Za-z0-9-]*(?:\s+[^\s"'<>=/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'<>=` + "`" + `]+))?)*\s*/?>`)
 	// mdBrRe is a line break written in HTML
 	mdBrRe = regexp.MustCompile(`(?i)<br\s*/?>`)
 )
