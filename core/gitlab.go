@@ -42,17 +42,28 @@ type gitlabHost struct{ root string }
 var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return output(cmd, stdin, "glab") }
 
 // glTarget is the server and the project of the remote origin of the folder:
-// the host of its URL (an alias of an SSH host as ssh reads it) and the path
-// of the project, escaped to be one part of an endpoint.
+// the host of its URL (an alias of an SSH host as ssh reads it; with the port
+// of an http(s) URL, as glab names such a server) and the path of the
+// project, escaped to be one part of an endpoint.
 func (h gitlabHost) glTarget() (host, project string, err error) {
 	remote := originURL(h.root)
 	host, project = remoteHost(remote), remoteProject(remote)
 	if host == "" || project == "" {
 		return "", "", msg.Err("gl.noproject")
 	}
-	if _, known := knownPRHosts[host]; !known && sshRemote(remote) {
-		// a host the user named, which may be the alias of an SSH host
-		host = sshHostName(host)
+	if sshRemote(remote) {
+		if _, known := knownPRHosts[host]; !known {
+			// a host the user named, which may be the alias of an SSH host
+			host = sshHostName(host)
+		}
+		// the port of ssh is not the port of the API
+	} else if u, err := url.Parse(remote); err == nil && u.Port() != "" {
+		// glab keeps the login of a server with a port under host:port, and
+		// sends the requests to that port
+		if strings.Contains(host, ":") {
+			host = "[" + host + "]"
+		}
+		host += ":" + u.Port()
 	}
 	return host, strings.ReplaceAll(project, "/", "%2F"), nil
 }

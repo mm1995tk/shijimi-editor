@@ -220,6 +220,8 @@ func TestGlabNamesOrigin(t *testing.T) {
 		{"git@gitlab.com:group/r.git", "git@evil.example:x/y.git", "api --hostname gitlab.com --method GET projects/group%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"ssh://git@git.example.com:2222/team/app", "", "api --hostname git.example.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"git@gitlab-work:team/app.git", "", "api --hostname gitlab.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{"https://git.example.com:8443/team/app.git", "", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
+		{"https://Git.Example.com:8443/team/app.git", "https://evil.example:9000/x/y.git", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 	} {
 		root := repoWithOrigin(t, c.origin)
 		if c.upstream != "" {
