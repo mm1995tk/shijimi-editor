@@ -1,10 +1,13 @@
 package core
 
 import (
+	"context"
 	"crypto/sha1"
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -18,8 +21,10 @@ import (
 // gitlabHost is GitLab (gitlab.com, or a server of one's own) as the host of
 // the pull requests of the repository root is in. Everything goes through
 // glab: `glab api` for the REST API and `glab mr checkout` for the checkout.
-// glab finds the server and the project from the remotes of the folder and
-// holds the token, so the editor reads no token and sends none.
+// glab holds the token, so the editor reads no token and sends none. The
+// editor names the server and the project to `glab api` (glTarget): those of
+// the remote origin, which the kind of host was taken from. glab runs only in
+// a trusted folder (extCommands).
 //
 // The ID of a PrInfo is the numeric id of the project the merge request is
 // in, and its Number the iid of the merge request. The ID of a PrThread is
@@ -33,20 +38,122 @@ import (
 //     changes is the state of the reviewer, set when the drafts are published.
 type gitlabHost struct{ root string }
 
-// glabRun runs glab; tests replace it.
-var glabRun = run
+// glabRun runs glab, made by command; tests replace it.
+var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return output(cmd, stdin, "glab") }
+
+// glTarget is the server and the project of the remote origin of the folder:
+// the host of its URL (an alias of an SSH host as ssh reads it) and the path
+// of the project, escaped to be one part of an endpoint.
+func (h gitlabHost) glTarget() (host, project string, err error) {
+	remote := originURL(h.root)
+	host, project = remoteHost(remote), remoteProject(remote)
+	if host == "" || project == "" {
+		return "", "", msg.Err("gl.noproject")
+	}
+	if _, known := knownPRHosts[host]; !known && sshRemote(remote) {
+		// a host the user named, which may be the alias of an SSH host
+		host = sshHostName(host)
+	}
+	return host, strings.ReplaceAll(project, "/", "%2F"), nil
+}
+
+// glProjectPart is a part of the path of a project on GitLab.
+var glProjectPart = regexp.MustCompile(`^[A-Za-z0-9_.][A-Za-z0-9_.-]*$`)
+
+// remoteProject is the path of the project (group/sub/name) in the URL of a
+// remote, without .git, or "" when the URL has none that GitLab could have.
+func remoteProject(remote string) string {
+	var path string
+	if strings.Contains(remote, "://") {
+		u, err := url.Parse(remote)
+		if err != nil {
+			return ""
+		}
+		// as it is in the URL: an escaped character is not one GitLab has
+		path = u.EscapedPath()
+	} else if at, rest, ok := strings.Cut(remote, ":"); ok && !strings.ContainsAny(at, `/\`) {
+		path = rest
+	}
+	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
+	parts := strings.Split(path, "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	for _, p := range parts {
+		if p == "." || p == ".." || !glProjectPart.MatchString(p) {
+			return ""
+		}
+	}
+	return path
+}
+
+// sshRemote reports whether the URL of a remote is reached through ssh (the
+// scp form, or ssh://).
+func sshRemote(remote string) bool {
+	scheme, _, ok := strings.Cut(remote, "://")
+	if !ok {
+		return true
+	}
+	switch strings.ToLower(scheme) {
+	case "ssh", "git+ssh", "ssh+git":
+		return true
+	}
+	return false
+}
+
+// sshHostName is the name of the host that ssh connects to for host, by the
+// user's settings of ssh (ssh -G), or host when they say nothing; tests
+// replace it.
+var sshHostName = func(host string) string {
+	if strings.HasPrefix(host, "-") {
+		return host
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, "ssh", "-G", "--", host).Output()
+	if err != nil {
+		return host
+	}
+	for line := range strings.SplitSeq(string(out), "\n") {
+		if name, ok := strings.CutPrefix(line, "hostname "); ok {
+			// read as the host of the scp form, to be checked as one
+			if name = remoteHost(strings.TrimSpace(name) + ":"); name != "" {
+				return name
+			}
+		}
+	}
+	return host
+}
 
 // api calls the REST API of GitLab through glab: endpoint is the path after
 // /api/v4/ with its query. body, when not nil, is sent as JSON; the answer is
 // decoded into out, when not nil.
 func (h gitlabHost) api(method, endpoint string, body, out any) error {
-	args := []string{"api", "--method", method, endpoint}
+	if _, restricted := restrictionOf(h.root); restricted {
+		// what the table refuses in a folder that is not trusted is refused
+		// before anything (ssh -G) runs for it
+		if _, _, err := restrictedArgs("glab", []string{"api"}); err != nil {
+			return err
+		}
+	}
+	host, project, err := h.glTarget()
+	if err != nil {
+		return err
+	}
+	if rest, ok := strings.CutPrefix(endpoint, glProject); ok {
+		endpoint = "projects/" + project + rest
+	}
+	args := []string{"api", "--hostname", host, "--method", method, endpoint}
 	var stdin []byte
 	if body != nil {
 		stdin, _ = json.Marshal(body)
 		args = append(args, "--header", "Content-Type: application/json", "--input", "-")
 	}
-	data, err := glabRun(h.root, stdin, "glab", args...)
+	cmd, err := command(h.root, "glab", args...)
+	if err != nil {
+		return err
+	}
+	data, err := glabRun(cmd, stdin)
 	if err != nil {
 		if m := glMessage(data); m != "" {
 			return fmt.Errorf("GitLab: %s", m)
@@ -99,9 +206,9 @@ func glPages[T any](h gitlabHost, endpoint string, each func([]T)) error {
 	}
 }
 
-// glProject is the project of the folder in an endpoint: glab puts the path
-// of the project there.
-const glProject = "projects/:fullpath"
+// glProject is the project of the folder at the start of an endpoint: api
+// puts the path of the project of the remote origin there (glTarget).
+const glProject = "projects/{project}"
 
 // glMR is a merge request as the API of GitLab gives it.
 type glMR struct {
