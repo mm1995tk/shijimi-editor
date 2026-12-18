@@ -14,7 +14,7 @@
 | Method | Action |
 | --- | --- |
 | `Ctrl+S` | Save |
-| "File: Save as" in the command palette | Save to another path |
+| `Space b a` | Save to another path |
 | `Space b S` | Save all |
 
 **Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).

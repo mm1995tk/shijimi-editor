@@ -14,7 +14,7 @@
 | 方法 | 動作 |
 | --- | --- |
 | `Ctrl+S` | 保存 |
-| コマンドパレットの「File: Save as」 | 別のパスに保存 |
+| `Space b a` | 別のパスに保存 |
 | `Space b S` | すべて保存 |
 
 **自動保存**が既定で有効です。編集が 1 秒止まると保存します。名前のないファイルは対象外です。切るには `[editor.auto-save.after-delay] enable = false` と書きます（[設定](config.md)）。

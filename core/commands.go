@@ -113,16 +113,18 @@ func (a *Core) openCmdline(kind string) []Effect {
 }
 
 // gotoLineInput goes to the line number typed in the line that Go to line
-// opens. Anything but a number does nothing.
-func (a *Core) gotoLineInput(v string) {
+// opens, and moves the focus to the editor (Go to line may be chosen while
+// the file tree has it). Anything but a number does nothing.
+func (a *Core) gotoLineInput(v string) []Effect {
 	n, err := strconv.Atoi(strings.TrimSpace(v))
 	t := a.CurText()
 	if err != nil || n < 1 || t == nil {
-		return
+		return nil
 	}
 	a.pushJump()
 	t.Buf.GotoLine(n)
 	a.Follow = true
+	return a.SetFocus(FocusEditor)
 }
 
 // cmdPrefix is what the command line shows before the text: the key that
@@ -149,8 +151,7 @@ func (a *Core) handleCmdlineKey(msg Key) []Effect {
 		kind := a.cmdKind
 		a.closeCmdline()
 		if kind == "#" {
-			a.gotoLineInput(v)
-			return nil
+			return a.gotoLineInput(v)
 		}
 		if kind == "s" {
 			a.selectMatches(v)

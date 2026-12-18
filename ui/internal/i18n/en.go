@@ -577,6 +577,7 @@ var en = map[string]string{
 	"space.files":               "Buffers and files",
 	"space.files.title":         " Space b  Buffers and files",
 	"space.save":                "Save",
+	"space.saveas":              "Save as",
 	"space.saveall":             "Save all",
 	"space.newfile":             "New file",
 	"space.close":               "Close",

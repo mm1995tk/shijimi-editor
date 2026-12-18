@@ -129,7 +129,7 @@ Hover and toggling a line comment are `K` and `Ctrl+C` in the editor.
 
 | Group | Keys |
 | --- | --- |
-| `Space b` buffers and files | `b` list of open buffers, `s` save, `S` save all, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
+| `Space b` buffers and files | `b` list of open buffers, `s` save, `S` save all, `a` save as, `n` new file, `d` close, `o` close the others, `D` close all, `r` reload from disk, `y` / `Y` copy the relative / absolute path of the current file |
 | `Space l` LSP | `r` rename, `.` code actions (apply diagnostic hints), `s` / `S` symbol list (in the file / whole project), `d` list of diagnostics, `f` format, `p` signature help, `R` restart the language server |
 | `Space k` marks | `n` / `p` next / previous mark (the same as `]m` / `[m`), `d` remove the mark of the cursor's line (done), `D` remove all the marks of the file, `l` list of marks ([Marks](agent.md#marks)) |
 | `Space g` diff mode | `p` open / close diff mode compared with the base of the pull request, `h` open / close diff mode compared with `HEAD`, `x` switch what is compared (PR base ← working tree → PR base ← `HEAD` → `HEAD` ← working tree), `c` move to CHANGES |
@@ -274,6 +274,7 @@ Space menu operations and hover:
 | `wclose` | `Space w q` | Close the split |
 | `resize_window` | `Space w r` | Resize mode |
 | `toggle_sidebar` | `Space w b` | Show or hide the file tree |
+| `save_as` | `Space b a` | Ask for a path and save the file there |
 | `new_file` | `Space b n` | Ask for a name and create a file (`:new` takes the name as an argument) |
 | `send_to_agent` | `Space a` | Send the current context to the agent |
 | `focus_file_tree` | `Space e` | Move to the file tree (also asks the GUI for it; `:tree` does not) |

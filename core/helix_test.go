@@ -95,10 +95,14 @@ func TestCmdline(t *testing.T) {
 	if a.CmdOpen {
 		t.Fatal(": opened the command line")
 	}
-	a.openCmdline("#") // Go to line, from the palette
+	a.Focus = FocusExplorer
+	a.openCmdline("#") // Go to line, from the palette, chosen while the tree has the focus
 	keys(a, "3", "enter")
 	if b.Cur.Row != 2 {
 		t.Fatalf("Go to line 3 -> row %d", b.Cur.Row)
+	}
+	if a.Focus != FocusEditor {
+		t.Errorf("Go to line left the focus on %v", a.Focus)
 	}
 	keys(a, "/", "b", "enter")
 	if b.Cur.Row != 1 {
