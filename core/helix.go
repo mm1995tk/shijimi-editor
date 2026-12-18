@@ -70,7 +70,10 @@ func (a *Core) HandleHelixKey(in Key) []Effect {
 	}
 	b := t.Buf
 	key := in.String()
-	a.Follow = a.Pending != "" || key != "z" // the z prefix alone must not pull the view back to the cursor
+	// The z prefix alone must not pull the view back to the cursor, nor must \,
+	// which only switches how the line numbers are counted: the view stays where
+	// it is, also with the cursor out of it (scrolled away with the wheel).
+	a.Follow = a.Pending != "" || key != "z" && key != string(lineFlipKey)
 	ext := a.Mode == ModeSelect
 
 	// pending multi-key sequences
