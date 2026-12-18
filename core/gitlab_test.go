@@ -410,6 +410,8 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 		t.Errorf("fetched %s, want the head of the merge request %s", got, head)
 	}
 
+	// glab is told the project of origin
+	glGit(t, root, "remote", "set-url", "origin", "https://gitlab.com/team/app.git")
 	bin := t.TempDir()
 	log := filepath.Join(bin, "calls")
 	os.WriteFile(filepath.Join(bin, "glab"), []byte("#!/bin/sh\nprintf '%s ' \"$@\" >> "+log+"\n"), 0o755)
@@ -417,7 +419,7 @@ func TestGitLabCheckoutAndFetch(t *testing.T) {
 	if err := h.checkoutPR(pr); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(log); string(b) != "mr checkout 7 " {
+	if b, _ := os.ReadFile(log); string(b) != "mr checkout 7 --repo https://gitlab.com/team/app " {
 		t.Errorf("checkout ran glab with %q", b)
 	}
 }

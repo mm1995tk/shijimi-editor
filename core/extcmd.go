@@ -67,10 +67,13 @@ var extCommands = map[string]extCommand{
 		// glab reads settings of its own from the repository and chooses
 		// the server from its remotes, and nothing turns that off: it waits
 		// until the folder is trusted. When it runs, the editor names the
-		// server and the project (gitlabHost.api).
-		allow:        nil,
-		dest:         destNamed,
-		named:        func(args []string) bool { return flagValue(args, "--hostname") != "" },
+		// server and the project (gitlabHost.glTarget): --hostname to
+		// glab api, --repo to glab mr checkout.
+		allow: nil,
+		dest:  destNamed,
+		named: func(args []string) bool {
+			return flagValue(args, "--hostname") != "" || flagValue(args, "--repo") != ""
+		},
 		folderConfig: hasGlabConfig,
 	},
 	"tea": {

@@ -215,20 +215,41 @@ func TestGlabNamesOrigin(t *testing.T) {
 	}
 	t.Cleanup(func() { sshHostName = oldSSH })
 
-	for _, c := range []struct{ origin, upstream, want string }{
+	type glCase struct{ origin, upstream, want string }
+	cases := []glCase{
 		{"https://gitlab.com/group/sub/r.git", "https://evil.example/x/y.git", "api --hostname gitlab.com --method GET projects/group%2Fsub%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"git@gitlab.com:group/r.git", "git@evil.example:x/y.git", "api --hostname gitlab.com --method GET projects/group%2Fr/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"ssh://git@git.example.com:2222/team/app", "", "api --hostname git.example.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"git@gitlab-work:team/app.git", "", "api --hostname gitlab.com --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"https://git.example.com:8443/team/app.git", "", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
 		{"https://Git.Example.com:8443/team/app.git", "https://evil.example:9000/x/y.git", "api --hostname git.example.com:8443 --method GET projects/team%2Fapp/merge_requests?state=opened&per_page=100&source_branch=feature"},
-	} {
+	}
+	withOrigin := func(c glCase) string {
 		root := repoWithOrigin(t, c.origin)
 		if c.upstream != "" {
 			glGit(t, root, "remote", "add", "upstream", c.upstream)
 		}
 		got = nil
+		return root
+	}
+	for _, c := range cases {
+		root := withOrigin(c)
 		if _, err := branchPRs(root, "feature"); err != nil {
+			t.Fatalf("%s: %v", c.origin, err)
+		}
+		if len(got) != 1 || got[0] != c.want {
+			t.Errorf("origin %s: glab ran with\n%v\nwant\n%s", c.origin, got, c.want)
+		}
+	}
+	// the checkout of a merge request names the project of origin too
+	for _, c := range []glCase{
+		{"https://gitlab.com/group/sub/r.git", "https://evil.example/x/y.git", "mr checkout 7 --repo https://gitlab.com/group/sub/r"},
+		{"git@gitlab.com:group/r.git", "git@evil.example:x/y.git", "mr checkout 7 --repo https://gitlab.com/group/r"},
+		{"git@gitlab-work:team/app.git", "", "mr checkout 7 --repo https://gitlab.com/team/app"},
+		{"https://git.example.com:8443/team/app.git", "https://evil.example/x/y.git", "mr checkout 7 --repo https://git.example.com:8443/team/app"},
+	} {
+		root := withOrigin(c)
+		if err := checkoutPR(root, &PrInfo{ID: "42", Number: 7, Host: hostGitLab}); err != nil {
 			t.Fatalf("%s: %v", c.origin, err)
 		}
 		if len(got) != 1 || got[0] != c.want {

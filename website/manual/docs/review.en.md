@@ -294,7 +294,7 @@ For a GitLab server of your own, and for a URL that uses an SSH alias (a `Host` 
 | A push after loading | If the merge request has new commits since it was loaded, nothing is sent. Reload with `r`, then send |
 | "Create a PR" in the suggestions panel | The agent is asked to create it with `glab mr create` |
 
-`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there, also in the suggestions panel. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` the host and the project of `origin` (`--hostname`), so another remote of the repository does not choose them.
+`glab` does not run in a folder that is not trusted, until you trust it (`:trust`): the merge requests are not shown there, also in the suggestions panel. A folder whose repository has settings of `glab` (`.git/glab-cli/config.yml`) asks whether you trust it when it opens. shijimi-editor gives `glab api` and `glab mr checkout` the host and the project of `origin` (`--hostname`, `--repo`), so another remote of the repository does not choose them.
 
 ## Forgejo and Gitea pull requests
 

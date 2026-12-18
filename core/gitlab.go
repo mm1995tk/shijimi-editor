@@ -22,8 +22,8 @@ import (
 // the pull requests of the repository root is in. Everything goes through
 // glab: `glab api` for the REST API and `glab mr checkout` for the checkout.
 // glab holds the token, so the editor reads no token and sends none. The
-// editor names the server and the project to `glab api` (glTarget): those of
-// the remote origin, which the kind of host was taken from. glab runs only in
+// editor names the server and the project to both (glTarget): those of the
+// remote origin, which the kind of host was taken from. glab runs only in
 // a trusted folder (extCommands).
 //
 // The ID of a PrInfo is the numeric id of the project the merge request is
@@ -44,7 +44,7 @@ var glabRun = func(cmd *exec.Cmd, stdin []byte) ([]byte, error) { return output(
 // glTarget is the server and the project of the remote origin of the folder:
 // the host of its URL (an alias of an SSH host as ssh reads it; with the port
 // of an http(s) URL, as glab names such a server) and the path of the
-// project, escaped to be one part of an endpoint.
+// project (group/sub/name).
 func (h gitlabHost) glTarget() (host, project string, err error) {
 	remote := originURL(h.root)
 	host, project = remoteHost(remote), remoteProject(remote)
@@ -65,7 +65,19 @@ func (h gitlabHost) glTarget() (host, project string, err error) {
 		}
 		host += ":" + u.Port()
 	}
-	return host, strings.ReplaceAll(project, "/", "%2F"), nil
+	return host, project, nil
+}
+
+// glNamed is glTarget for glab run with args. In a folder that is not
+// trusted, what the table refuses is refused before anything (ssh -G) runs
+// for it.
+func (h gitlabHost) glNamed(args ...string) (host, project string, err error) {
+	if _, restricted := restrictionOf(h.root); restricted {
+		if _, _, err := restrictedArgs("glab", args); err != nil {
+			return "", "", err
+		}
+	}
+	return h.glTarget()
 }
 
 // glProjectPart is a part of the path of a project on GitLab.
@@ -140,19 +152,13 @@ var sshHostName = func(host string) string {
 // /api/v4/ with its query. body, when not nil, is sent as JSON; the answer is
 // decoded into out, when not nil.
 func (h gitlabHost) api(method, endpoint string, body, out any) error {
-	if _, restricted := restrictionOf(h.root); restricted {
-		// what the table refuses in a folder that is not trusted is refused
-		// before anything (ssh -G) runs for it
-		if _, _, err := restrictedArgs("glab", []string{"api"}); err != nil {
-			return err
-		}
-	}
-	host, project, err := h.glTarget()
+	host, project, err := h.glNamed("api")
 	if err != nil {
 		return err
 	}
 	if rest, ok := strings.CutPrefix(endpoint, glProject); ok {
-		endpoint = "projects/" + project + rest
+		// the path of the project as one part of the endpoint
+		endpoint = "projects/" + strings.ReplaceAll(project, "/", "%2F") + rest
 	}
 	args := []string{"api", "--hostname", host, "--method", method, endpoint}
 	var stdin []byte
@@ -318,7 +324,17 @@ func (h gitlabHost) viewPR(num int) (*PrInfo, error) {
 }
 
 func (h gitlabHost) checkoutPR(pr *PrInfo) error {
-	_, err := run(h.root, nil, "glab", "mr", "checkout", fmt.Sprint(pr.Number))
+	host, project, err := h.glNamed("mr", "checkout")
+	if err != nil {
+		return err
+	}
+	// --repo: the merge request of origin, which the list showed, and not one
+	// of the remote glab would choose (upstream before origin)
+	cmd, err := command(h.root, "glab", "mr", "checkout", fmt.Sprint(pr.Number), "--repo", "https://"+host+"/"+project)
+	if err != nil {
+		return err
+	}
+	_, err = glabRun(cmd, nil)
 	return err
 }
 
