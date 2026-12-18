@@ -197,7 +197,7 @@ func hasGlabConfig(root string) bool {
 	cmd := gitCommand("rev-parse", "--git-dir", "--git-common-dir")
 	cmd.Dir = root
 	if out, err := cmd.Output(); err == nil {
-		for _, d := range strings.Split(strings.TrimSuffix(string(out), "\n"), "\n") {
+		for d := range strings.SplitSeq(strings.TrimSuffix(string(out), "\n"), "\n") {
 			d = strings.TrimSuffix(d, "\r")
 			if d == "" {
 				continue
