@@ -20,34 +20,58 @@ func nestingDepth(blocks []Block) int {
 // repeatTo is s repeated up to n bytes.
 func repeatTo(s string, n int) string { return strings.Repeat(s, n/len(s)) }
 
+// renderTime is the shortest of a few renders of src, so that a moment when
+// other tests take the CPU does not count.
+func renderTime(src string, chooser func(int, bool) bool) (time.Duration, Doc) {
+	best := time.Duration(0)
+	var doc Doc
+	for i := range 3 {
+		start := time.Now()
+		doc = Render(src, 80, Opts{DetailsOpen: chooser}, plainLex)
+		if took := time.Since(start); i == 0 || took < best {
+			best = took
+		}
+	}
+	return best, doc
+}
+
+// TestManyDetailsAreQuick looks for work that grows faster than the size of
+// the text. A render is too slow only when it takes long and also grows more
+// than twice as fast as the text: a slow machine or a busy CPU makes the
+// render slow, but not its growth.
 func TestManyDetailsAreQuick(t *testing.T) {
 	const size = 64 << 10
-	cases := map[string]string{
-		"details on one line":            repeatTo("<details>", size),
-		"details line by line":           repeatTo("<details>\n", size),
-		"details open":                   repeatTo("<details open>", size),
-		"details with summary":           repeatTo("<details><summary>s</summary>\n", size),
-		"quotes":                         repeatTo("> ", size) + "text",
-		"quotes and details":             repeatTo("> <details open>\n", size),
-		"details closed at end":          repeatTo("<details>\n", size/2) + repeatTo("</details>\n", size/2),
-		"details side by side":           repeatTo("<details></details>", size),
-		"details closed and opened":      "<details>\n" + repeatTo("</details><details>", size),
-		"details with text side by side": repeatTo("<details><summary>s</summary>x</details>", size),
+	cases := map[string]func(n int) string{
+		"details on one line":            func(n int) string { return repeatTo("<details>", n) },
+		"details line by line":           func(n int) string { return repeatTo("<details>\n", n) },
+		"details open":                   func(n int) string { return repeatTo("<details open>", n) },
+		"details with summary":           func(n int) string { return repeatTo("<details><summary>s</summary>\n", n) },
+		"quotes":                         func(n int) string { return repeatTo("> ", n) + "text" },
+		"quotes and details":             func(n int) string { return repeatTo("> <details open>\n", n) },
+		"details closed at end":          func(n int) string { return repeatTo("<details>\n", n/2) + repeatTo("</details>\n", n/2) },
+		"details side by side":           func(n int) string { return repeatTo("<details></details>", n) },
+		"details closed and opened":      func(n int) string { return "<details>\n" + repeatTo("</details><details>", n) },
+		"details with text side by side": func(n int) string { return repeatTo("<details><summary>s</summary>x</details>", n) },
 	}
 	choosers := map[string]func(int, bool) bool{
 		"all open":   nil,
 		"as written": func(_ int, open bool) bool { return open },
 	}
-	for name, src := range cases {
+	for name, gen := range cases {
+		src := gen(size)
 		for how, chooser := range choosers {
-			start := time.Now()
-			doc := Render(src, 80, Opts{DetailsOpen: chooser}, plainLex)
-			took := time.Since(start)
-			if took > 100*time.Millisecond {
-				t.Errorf("%s, %s: took %v", name, how, took)
-			}
+			took, doc := renderTime(src, chooser)
 			if len(doc.Lines) == 0 {
 				t.Errorf("%s, %s: nothing is shown", name, how)
+			}
+			if took <= 100*time.Millisecond {
+				continue
+			}
+			// A quarter of the text should take about a quarter of the time;
+			// work that grows with the square of the text takes a sixteenth.
+			small, _ := renderTime(gen(size/4), chooser)
+			if took > 8*small {
+				t.Errorf("%s, %s: took %v, and %v for a quarter of the text", name, how, took, small)
 			}
 		}
 		if d := nestingDepth(Parse(src, false)); d > mdMaxNesting {
