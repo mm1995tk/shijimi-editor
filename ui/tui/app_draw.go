@@ -183,7 +183,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		var box []string
 		if a.core.Completing() {
 			box = draw.Completion(a.core.CompletionOverlay(max(3, l.editH/2)))
-			x, y := popupPos(l, a.w, cx, cy, box)
+			x, y := draw.PopupPos(l.editArea(), a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
 			rows = cells.Overlay(rows, a.hoverBox(l), x, y)
@@ -193,7 +193,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
 			box := draw.Signature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
-			x, y := signaturePos(l, a.w, cx, cy, box)
+			x, y := draw.SignaturePos(l.editArea(), a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		}
 	}
@@ -225,7 +225,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = draw.Context(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
 	}
 	if a.core.IDE.ProposalsOpen() {
-		rows = a.renderProposal(rows)
+		p, w := a.core.IDE.PropView(), core.ProposalWidth(a.w)
+		box := draw.Proposal(p, a.core.Rel(p.NewPath), a.core.IDE.ProposalCount(), w, a.core.ProposalH())
+		rows = cells.Overlay(rows, box, (a.w-w)/2, 1)
 	}
 	rows = a.renderKeyHelp(rows, l)
 
@@ -248,22 +250,6 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	return strings.Join(rows, "\n"), a.caretCursor(l)
 }
 
-// popupPos places box below the cursor cell (cx, cy), or above it when there
-// is no room below, clamped to the editor area of a screen w cells wide.
-func popupPos(l layout, w, cx, cy int, box []string) (x, y int) {
-	bw := 0
-	for _, s := range box {
-		bw = max(bw, ansi.StringWidth(s))
-	}
-	x = core.Clamp(cx, l.rightX, max(l.rightX, w-bw))
-	y = cy + 1
-	if y+len(box) > l.editY+l.editH && cy-len(box) >= l.editY {
-		y = cy - len(box)
-	}
-	y = max(l.editY, min(y, l.editY+l.editH-len(box)))
-	return x, y
-}
-
 // hoverPos is the screen position of the hover popup's top-left corner.
 func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	t := a.core.CurText()
@@ -271,15 +257,11 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 		return 0, 0, false
 	}
 	if a.core.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
-		box := a.hoverBox(l)
-		bw := 0
-		for _, r := range box {
-			bw = max(bw, ansi.StringWidth(r))
-		}
-		return l.rightX + max(0, (l.rightW-bw)/2), l.editY + max(0, (l.editH-len(box))/2), true
+		x, y = draw.Centered(l.editArea(), a.hoverBox(l))
+		return x, y, true
 	}
 	cx, cy := a.popupAnchor(t, l)
-	x, y = popupPos(l, a.w, cx, cy, a.hoverBox(l))
+	x, y = draw.PopupPos(l.editArea(), a.w, cx, cy, a.hoverBox(l))
 	return x, y, true
 }
 
