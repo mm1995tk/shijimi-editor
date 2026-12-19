@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
 	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
@@ -165,9 +166,9 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		snip:    nil,
 		Hover:   HoverPopup{HoverPopup: lspui.NewHoverPopup()},
 		Ctx:     nil,
-		Point:   Pointing{cur: nil, seq: 0},
+		Point:   Pointing{Pointing: agent.Pointing{}},
 		copied:  titleCopied{path: "", seq: 0},
-		marks:   agentMarks{state: nil, gen: 0},
+		marks:   agent.Marks{},
 		noteFit: noteFit{tab: nil, marks: 0, shown: false},
 		Tour:    nil,
 		IDE: IDELink{
