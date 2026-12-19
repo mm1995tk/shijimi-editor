@@ -94,7 +94,7 @@ func TestCmdline(t *testing.T) {
 	a := newCoreWithText(t, "a\nb\nc\n")
 	b := a.CurText().Buf
 	keys(a, ":")
-	if a.CmdOpen {
+	if a.Cmd.Open {
 		t.Fatal(": opened the command line")
 	}
 	a.Focus = FocusExplorer

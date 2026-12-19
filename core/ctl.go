@@ -154,7 +154,7 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	cmd := a.ExecCommand(line)
 	// Only a key press clears this, so it must not carry over to a person.
 	a.confirmClose = false
-	if a.Pal.Open || a.CmdOpen {
+	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.closeCmdline()
 		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman"))}, cmd

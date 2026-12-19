@@ -93,16 +93,8 @@ type Core struct {
 	lastSearch     string
 	searchBackward bool
 
-	// bottom command line ("/" search, "#" go to line, "s" select)
-	CmdOpen  bool
-	cmdKind  string
-	cmdInput widget.InputField
-	cmdFrom  buffer.Pos
-
-	// find bar (Ctrl+F in insert mode)
-	FindOpen   bool
-	FindInput  widget.InputField
-	findOrigin buffer.Pos
+	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
+	Find FindBar // the find bar (Ctrl+F in insert mode)
 
 	Comp     *CompletionPopup
 	sig      *SignaturePopup
@@ -256,8 +248,8 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		Gd:         gitDiff{Split: true},
 		single:     single,
 		port:       portOrNop(p),
-		FindInput:  findInput,
-		cmdInput:   widget.NewInputField(0),
+		Find:       FindBar{Open: false, Input: findInput, origin: buffer.Pos{}},
+		Cmd:        CmdLine{Open: false, kind: "", input: widget.NewInputField(0), from: buffer.Pos{}},
 		Commands:   commands,
 	}
 	a.Pal.tr = a.text
@@ -835,31 +827,39 @@ func (a *Core) exit() []Effect {
 	return nil
 }
 
+// FindBar is the find bar (Ctrl+F in insert mode): whether it is open, what is
+// typed, and where the cursor was when it opened.
+type FindBar struct {
+	Open   bool
+	Input  widget.InputField
+	origin buffer.Pos
+}
+
 // OpenFind opens the find bar on the current file.
 func (a *Core) OpenFind() []Effect {
 	t := a.CurText()
 	if t == nil {
 		return nil
 	}
-	a.FindOpen = true
+	a.Find.Open = true
 	a.Focus = FocusEditor
-	a.findOrigin = t.Buf.Cur
+	a.Find.origin = t.Buf.Cur
 	if sel := t.Buf.SelectedText(); sel != "" && !strings.Contains(sel, "\n") {
-		a.FindInput.SetValue(sel)
+		a.Find.Input.SetValue(sel)
 	}
-	a.FindInput.CursorEnd()
-	a.FindInput.Focus()
+	a.Find.Input.CursorEnd()
+	a.Find.Input.Focus()
 	return nil
 }
 
 func (a *Core) closeFind() {
-	a.FindOpen = false
-	a.FindInput.Blur()
+	a.Find.Open = false
+	a.Find.Input.Blur()
 }
 
 func (a *Core) findNext(from buffer.Pos, backward bool) {
 	t := a.CurText()
-	q := a.FindInput.Value()
+	q := a.Find.Input.Value()
 	if t == nil || q == "" {
 		return
 	}
@@ -1116,7 +1116,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.Ctx != nil {
 		return a.HandleContextKey(in)
 	}
-	if a.CmdOpen {
+	if a.Cmd.Open {
 		return a.handleCmdlineKey(in)
 	}
 	if a.InResizeMode() {
@@ -1272,7 +1272,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 
 // dispatchEditorKey hands a key to the editor: the find bar, or the keys of the mode.
 func (a *Core) dispatchEditorKey(in input.Key) []Effect {
-	if a.FindOpen {
+	if a.Find.Open {
 		return a.handleFindKey(in)
 	}
 	return a.HandleHelixKey(in)
@@ -1418,10 +1418,10 @@ func (a *Core) handleFindKey(msg input.Key) []Effect {
 
 // findInputUpdate passes a key or a paste to the find bar.
 func (a *Core) findInputUpdate(msg input.Event) []Effect {
-	before := a.FindInput.Value()
-	a.lineInputUpdate(&a.FindInput, msg)
-	if a.FindInput.Value() != before {
-		a.findNext(a.findOrigin, false)
+	before := a.Find.Input.Value()
+	a.lineInputUpdate(&a.Find.Input, msg)
+	if a.Find.Input.Value() != before {
+		a.findNext(a.Find.origin, false)
 	}
 	return nil
 }
@@ -1647,7 +1647,7 @@ func (a *Core) refreshCompletion() []Effect {
 // whether its pane has the focus.
 func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	o := EditorOpts{
-		Focused:      focused && !a.FindOpen && !a.CmdOpen,
+		Focused:      focused && !a.Find.Open && !a.Cmd.Open,
 		CursorColor:  CurTheme.Cursor,
 		cursorAt:     t.Buf.Cur,
 		Relative:     a.relativeLineNumbers(),
@@ -1659,11 +1659,11 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 		o.point = &[2]int{s, e}
 	}
 	o.marks = a.marksOn(t)
-	if a.FindOpen {
-		o.Query = a.FindInput.Value()
+	if a.Find.Open {
+		o.Query = a.Find.Input.Value()
 	}
-	if a.CmdOpen && (a.cmdKind == "/" || a.cmdKind == "?") {
-		o.Query = a.cmdInput.Value()
+	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
+		o.Query = a.Cmd.input.Value()
 	}
 	switch a.Mode {
 	case ModeInsert:

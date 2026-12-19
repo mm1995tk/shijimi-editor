@@ -115,7 +115,7 @@ func (a *Core) endTour() {
 // begun and the find bar closed.
 func (a *Core) tourHasKeys() bool {
 	return a.Tour != nil && a.Focus == FocusEditor && a.CurText() != nil &&
-		a.Mode == ModeNormal && a.Pending == "" && a.count == 0 && !a.FindOpen
+		a.Mode == ModeNormal && a.Pending == "" && a.count == 0 && !a.Find.Open
 }
 
 // TourStatus is what the status line shows of the tour ("TOUR 2/5"), or

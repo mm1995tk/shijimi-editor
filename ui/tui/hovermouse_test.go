@@ -237,7 +237,7 @@ func TestMouseHoverOverKeyboardPopupAsksNothing(t *testing.T) {
 
 func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 	for name, set := range map[string]func(*App){
-		"cmdline": func(a *App) { a.core.CmdOpen = true },
+		"cmdline": func(a *App) { a.core.Cmd.Open = true },
 		"resize":  func(a *App) { a.resizeMode = true; a.pushLayout() },
 		"palette": func(a *App) { a.core.Pal.Open = true },
 	} {
@@ -259,13 +259,13 @@ func TestMouseHoverBlockedByKeyOwners(t *testing.T) {
 func TestMouseHoverClosedByKeyInCommandLine(t *testing.T) {
 	a := newTestApp(t, "hello world\n")
 	a.core.Focus = core.FocusEditor
-	a.core.CmdOpen = true
+	a.core.Cmd.Open = true
 	a.core.Hover.Text, a.core.Hover.At = "text", &core.Pos{Col: 2}
 	a.core.HandleKey(textKey(string('w')))
 	if a.core.Hover.Text != "" || a.core.Hover.At != nil {
 		t.Fatal("the pointer popup should close on a key typed in the command line")
 	}
-	if !a.core.CmdOpen {
+	if !a.core.Cmd.Open {
 		t.Fatal("the command line must stay open")
 	}
 }

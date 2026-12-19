@@ -28,7 +28,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 		return nil
 	case a.props.Len() > 0, a.Ctx != nil, a.InResizeMode():
 		return nil
-	case a.CmdOpen:
+	case a.Cmd.Open:
 		return a.cmdlineInput(in)
 	case a.Focus == FocusTerminal:
 		s := strings.ReplaceAll(strings.ReplaceAll(in.Content, "\r\n", "\r"), "\n", "\r")
@@ -41,7 +41,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 	if t == nil {
 		return nil
 	}
-	if a.FindOpen {
+	if a.Find.Open {
 		return a.findInputUpdate(in)
 	}
 	if a.Mode != ModeInsert {

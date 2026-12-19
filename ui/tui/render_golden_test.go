@@ -177,7 +177,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("cmdline", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "/", "w", "r", "i")
-		if !a.core.CmdOpen {
+		if !a.core.Cmd.Open {
 			t.Fatal("the command line is not open")
 		}
 		checkGolden(t, "cmdline", a)
@@ -187,7 +187,7 @@ func TestRenderGolden(t *testing.T) {
 		a := goldenApp(t)
 		drive(a, a.effectCmd(a.core.OpenFind()...))
 		keys(a, "f", "m", "t")
-		if !a.core.FindOpen {
+		if !a.core.Find.Open {
 			t.Fatal("the find bar is not open")
 		}
 		checkGolden(t, "find", a)

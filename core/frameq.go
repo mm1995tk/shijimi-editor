@@ -68,7 +68,7 @@ func (a *Core) ContextOpen() bool { return a.Ctx != nil }
 func (a *Core) ProposalsOpen() bool { return a.props.Len() > 0 }
 
 // CommandLineOpen reports whether the ":" / "/" line replaces the status line.
-func (a *Core) CommandLineOpen() bool { return a.CmdOpen }
+func (a *Core) CommandLineOpen() bool { return a.Cmd.Open }
 
 // CompletionOverlay is the completion popup as an Overlay, showing at most
 // rows of its items.

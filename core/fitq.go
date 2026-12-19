@@ -136,11 +136,11 @@ func (a *Core) FitPalette() {
 // FitFields sizes the find bar's input (findCells is the cells the bar has)
 // and the command line's (cmdCells), while they are open.
 func (a *Core) FitFields(findCells, cmdCells int) {
-	if a.FindOpen {
-		a.FindInput.SetWidth(max(1, findCells-1))
+	if a.Find.Open {
+		a.Find.Input.SetWidth(max(1, findCells-1))
 	}
-	if a.CmdOpen {
-		a.cmdInput.SetWidth(max(1, cmdCells-3))
+	if a.Cmd.Open {
+		a.Cmd.input.SetWidth(max(1, cmdCells-3))
 	}
 }
 
