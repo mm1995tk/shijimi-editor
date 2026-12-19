@@ -211,6 +211,19 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 	return a, nil
 }
 
+// startView is the file tree, the focus and the commands the editor starts
+// with. Single-file mode reads no folder: its tree is not loaded (no tree is
+// shown, and a large repository does not slow down $EDITOR), the editor has
+// focus, and there are no commands (the command palette is not reachable in
+// this mode; with no commands, it cannot open the views single-file mode
+// leaves out even if it were).
+func startView(root string, single bool) (*Explorer, Focus, []Command) {
+	if single {
+		return &Explorer{root: &Node{Name: filepath.Base(root), Path: root, isDir: true, expanded: true, depth: -1}}, FocusEditor, nil
+	}
+	return NewExplorer(root), FocusExplorer, defaultCommands()
+}
+
 // build is what New and NewSingle share: the trust of the folder root, the
 // configuration, and the Core with every part it starts with. single is
 // single-file mode.
@@ -229,17 +242,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		return nil, err
 	}
 	usePRSettings(cfg, o)
-	explorer := NewExplorer(root)
-	focus := FocusExplorer
-	commands := defaultCommands()
-	if single {
-		// not loaded: no tree is shown
-		explorer = &Explorer{root: &Node{Name: filepath.Base(root), Path: root, isDir: true, expanded: true, depth: -1}}
-		focus = FocusEditor
-		// The command palette is not reachable in this mode; with no commands, it
-		// cannot open the views single-file mode leaves out even if it were.
-		commands = nil
-	}
+	explorer, focus, commands := startView(root, single)
 	explorer.Icons = cfg.Editor.FileIcons
 	findInput := NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
