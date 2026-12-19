@@ -34,12 +34,12 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 		t.Fatalf("GutterWidth = %d, want 5", gw)
 	}
 	rows := renderEditor(tb, 30, 2, core.EditorOpts{
-		PaneOpts:    core.PaneOpts{IndentGuides: false},
-		Focused:     false,
-		Query:       "",
-		CursorColor: "",
-		Relative:    false,
-		GutterMark:  nil,
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
 	})
 	if got := strings.TrimRight(ansi.Strip(rows[0]), " "); got != "   1 abcdef" {
 		t.Errorf("drawn = %q", got)

@@ -169,23 +169,21 @@ func (b *Buffer) refuse() bool {
 // position.
 func (d *Doc) NewView() *Buffer {
 	b := &Buffer{
-		Doc:       d,
-		seen:      d.Version,
-		Cur:       Pos{Row: 0, Col: 0},
-		Anchor:    nil,
-		lineSel:   nil,
-		drag:      nil,
-		ScrollRow: 0,
-		ScrollCol: 0,
-		wantVis:   0,
-		multi: multi{
-			extra:      nil,
-			looping:    false,
-			batchBegun: false,
-			all:        nil,
-			active:     0,
-		},
-		marks: nil,
+		Doc:        d,
+		seen:       d.Version,
+		Cur:        Pos{Row: 0, Col: 0},
+		Anchor:     nil,
+		lineSel:    nil,
+		drag:       nil,
+		ScrollRow:  0,
+		ScrollCol:  0,
+		wantVis:    0,
+		extra:      nil,
+		looping:    false,
+		batchBegun: false,
+		all:        nil,
+		active:     0,
+		marks:      nil,
 	}
 	d.views = append(d.views, b)
 	return b

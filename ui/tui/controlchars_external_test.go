@@ -226,12 +226,12 @@ func TestControlCharsFromOtherProgramsAreDrawnVisibly(t *testing.T) {
 			Dim:        false,
 		},
 			80, 1, core.EditorOpts{
-				PaneOpts:    core.PaneOpts{IndentGuides: false},
-				Focused:     false,
-				Query:       "",
-				CursorColor: "",
-				Relative:    false,
-				GutterMark:  nil,
+				IndentGuides: false,
+				Focused:      false,
+				Query:        "",
+				CursorColor:  "",
+				Relative:     false,
+				GutterMark:   nil,
 			}),
 	}
 	for name, rows := range cases {

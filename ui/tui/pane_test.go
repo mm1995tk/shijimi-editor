@@ -22,12 +22,12 @@ func TestPaneWideAndCombining(t *testing.T) {
 	}
 	tb := paneTab(string(line))
 	rows := renderEditor(tb, 30, 1, core.EditorOpts{
-		PaneOpts:    core.PaneOpts{IndentGuides: false},
-		Focused:     false,
-		Query:       "",
-		CursorColor: "",
-		Relative:    false,
-		GutterMark:  nil,
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
 	})
 	if got := strings.TrimRight(string([]rune(ansi.Strip(rows[0]))[core.GutterWidth(tb.Buf):]), " "); got != "世é    x" {
 		t.Errorf("drawn = %q", got)

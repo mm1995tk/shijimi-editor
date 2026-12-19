@@ -156,12 +156,12 @@ func TestThreadMarkBeforeTheDiamond(t *testing.T) {
 		Head:   nil,
 	}
 	o := core.EditorOpts{
-		PaneOpts:    core.PaneOpts{IndentGuides: false},
-		Focused:     false,
-		Query:       "",
-		CursorColor: "",
-		Relative:    false,
-		GutterMark:  nil,
+		IndentGuides: false,
+		Focused:      false,
+		Query:        "",
+		CursorColor:  "",
+		Relative:     false,
+		GutterMark:   nil,
 	}
 	if s := ansi.Strip(newLineDrawer(p, 20, o).draw(ln)); !strings.HasPrefix(s, "◆") {
 		t.Errorf("without a thread: %q", s)
