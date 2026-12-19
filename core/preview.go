@@ -27,6 +27,15 @@ import (
 
 const mermaidDelay = 300 * time.Millisecond
 
+// previewJobs are the mermaid diagrams and images of the Markdown preview,
+// loading or loaded.
+type previewJobs struct {
+	Mermaid map[string]*previewJob
+	Images  map[string]*previewJob // by file path
+	// Gen counts finished jobs, so the preview is drawn again when one finishes.
+	Gen int
+}
+
 // previewJob is a mermaid diagram or an image of the preview being loaded,
 // or the result.
 type previewJob struct {
@@ -174,16 +183,16 @@ func (a *Core) SyncPreview() []Effect {
 	if len(blocks) == 0 {
 		return Batch(cmds...)
 	}
-	if a.Mermaid == nil {
-		a.Mermaid = map[string]*previewJob{}
+	if a.Previews.Mermaid == nil {
+		a.Previews.Mermaid = map[string]*previewJob{}
 	}
 	for _, code := range blocks {
 		key := a.MermaidKey(code)
-		if _, ok := a.Mermaid[key]; ok {
+		if _, ok := a.Previews.Mermaid[key]; ok {
 			continue
 		}
 		job := &previewJob{}
-		a.Mermaid[key] = job
+		a.Previews.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		if _, err := os.Stat(png); err == nil {
 			job.done, job.Img = true, NewImageView(png)
@@ -209,7 +218,7 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 		}
 	}
 	if !wanted {
-		delete(a.Mermaid, m.Key)
+		delete(a.Previews.Mermaid, m.Key)
 		return nil
 	}
 	command := a.Cfg.Editor.MermaidCommand
@@ -241,12 +250,12 @@ func (a *Core) HandleMermaidStart(m MermaidStartMsg) []Effect {
 
 // HandleMermaidDone keeps a rendered diagram for the preview.
 func (a *Core) HandleMermaidDone(m MermaidDoneMsg) {
-	job := a.Mermaid[m.key]
+	job := a.Previews.Mermaid[m.key]
 	if job == nil {
 		return
 	}
 	job.done = true
-	a.PreviewGen++
+	a.Previews.Gen++
 	if m.Err != nil {
 		job.Err = msg.Of(m.Err)
 		return
@@ -276,30 +285,30 @@ func (a *Core) syncMDImages() []Effect {
 		}
 		wanted[path] = true
 		stamp := statStamp(path)
-		job, ok := a.MdImages[path]
+		job, ok := a.Previews.Images[path]
 		if ok && job.Stamp == stamp {
 			continue
 		}
 		if !ok {
-			if a.MdImages == nil {
-				a.MdImages = map[string]*previewJob{}
+			if a.Previews.Images == nil {
+				a.Previews.Images = map[string]*previewJob{}
 			}
 			job = &previewJob{}
-			a.MdImages[path] = job
+			a.Previews.Images[path] = job
 		}
 		// a job being read again keeps showing the old result until the new one arrives
 		job.Stamp = stamp
 		cmds = append(cmds, async(func() Event { return MdImageDoneMsg{path, stamp, NewImageView(path)} }))
 	}
-	for path, job := range a.MdImages {
+	for path, job := range a.Previews.Images {
 		if !wanted[path] {
 			if job.Img != nil {
 				a.port.ImageClosed(job.Img.Id)
 			}
-			delete(a.MdImages, path)
+			delete(a.Previews.Images, path)
 			// a preview drawn before (another tab's) still refers to the
 			// freed image; draw it again so it says the image is loading
-			a.PreviewGen++
+			a.Previews.Gen++
 		}
 	}
 	return Batch(cmds...)
@@ -308,7 +317,7 @@ func (a *Core) syncMDImages() []Effect {
 // HandleMDImageDone keeps a loaded image for the preview, unless the file
 // changed meanwhile.
 func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
-	job := a.MdImages[m.Path]
+	job := a.Previews.Images[m.Path]
 	if job == nil || job.Stamp != m.Stamp {
 		return // dropped, or the file changed again while it was read
 	}
@@ -316,7 +325,7 @@ func (a *Core) HandleMDImageDone(m MdImageDoneMsg) {
 		a.port.ImageClosed(job.Img.Id)
 	}
 	job.done, job.Img, job.Err = true, nil, msg.Msg{}
-	a.PreviewGen++
+	a.Previews.Gen++
 	if err := m.Img.Err; err != nil {
 		// the path is shown already; keep only the reason
 		if pe, ok := errors.AsType[*fs.PathError](err); ok {
@@ -340,7 +349,7 @@ func (a *Core) mdImageLines(mdPath string) func(alt, src string, w int) *markdow
 		label := func() ([]screen.Line, []markdown.Copy) {
 			return []screen.Line{markdown.Row(markdown.FitSpans(markdown.InlineFlat("🖼 "+alt, screen.Span{Style: screen.StyleMdImage}), w)...)}, nil
 		}
-		return jobLines(a.text, a.MdImages[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
+		return jobLines(a.text, a.Previews.Images[path], BlobFile+path, w, msg.T("preview.loadingimage"), src+": ", label)
 	}
 }
 
@@ -355,12 +364,12 @@ const (
 // gone.
 func (a *Core) PreviewImage(blob string) *ImageView {
 	if path, ok := strings.CutPrefix(blob, BlobFile); ok {
-		if job := a.MdImages[path]; job != nil {
+		if job := a.Previews.Images[path]; job != nil {
 			return job.Img
 		}
 	}
 	if key, ok := strings.CutPrefix(blob, blobMermaid); ok {
-		if job := a.Mermaid[key]; job != nil {
+		if job := a.Previews.Mermaid[key]; job != nil {
 			return job.Img
 		}
 	}
@@ -406,13 +415,13 @@ func (a *Core) MermaidLines(code string, w int) *markdown.Media {
 		return markdown.CodeBlockCopy(strings.Split(code, "\n"), "mermaid", w, LexSpans)
 	}
 	key := a.MermaidKey(code)
-	return jobLines(a.text, a.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
+	return jobLines(a.text, a.Previews.Mermaid[key], blobMermaid+key, w, msg.T("preview.rendering"), "mermaid: ", source)
 }
 
 // previewFresh reports whether t's cached preview (prevCache) is the document
 // rendered at width w as the buffer and the images are now.
 func (a *Core) previewFresh(t *Tab, w int) bool {
-	return t.prevCache != nil && t.PrevW == w && t.prevVer == t.Buf.Version && t.prevGen == a.PreviewGen
+	return t.prevCache != nil && t.PrevW == w && t.prevVer == t.Buf.Version && t.prevGen == a.Previews.Gen
 }
 
 // renderPreview renders the Markdown of t at width w.
@@ -444,7 +453,7 @@ func (a *Core) FitPreview(t *Tab, w int) {
 	}
 	doc := a.renderPreview(t, w)
 	t.prevCache = &doc
-	t.PrevW, t.prevVer, t.prevGen = w, t.Buf.Version, a.PreviewGen
+	t.PrevW, t.prevVer, t.prevGen = w, t.Buf.Version, a.Previews.Gen
 }
 
 // BuildPreviewPane makes the Pane of the Markdown preview of t, w columns
@@ -526,7 +535,7 @@ func (a *Core) ToggleDetails(t *Tab, id int) {
 	}
 	t.detailsOpen[id] = !open
 	a.PrevSel = PreviewSel{}
-	a.PreviewGen++ // the preview is made again
+	a.Previews.Gen++ // the preview is made again
 }
 
 // previewDetailsDefaults is how each <details> of the document is written,

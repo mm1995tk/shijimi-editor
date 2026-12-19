@@ -123,7 +123,7 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 	case a.Confirm != nil:
 		ov.Title = a.Confirm.Prompt
 		ov.Items = []screen.Item{{Label: msg.S("y")}, {Label: msg.S("n")}}
-	case (a.confirmQuit || a.confirmClose) && !a.Msg.IsZero():
+	case (a.closing.quit || a.closing.tab) && !a.Msg.IsZero():
 		ov.Title = a.Msg
 	default:
 		return nil

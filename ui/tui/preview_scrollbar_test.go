@@ -112,7 +112,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 			tb := a.core.CurText()
 			tb.Preview = mode
 			a.core.SyncPreview()
-			for path, job := range a.core.MdImages {
+			for path, job := range a.core.Previews.Images {
 				a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
 			}
 			for _, width := range []int{100, 76, 120} {

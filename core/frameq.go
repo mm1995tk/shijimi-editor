@@ -32,14 +32,14 @@ func (a *Core) Hovering() bool { return a.Hover.Text != "" }
 // SignatureTab is the tab whose signature help is to be shown, or nil when
 // none is (a completion or a hover takes its place).
 func (a *Core) SignatureTab() *Tab {
-	if a.sig != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
-		return a.sig.tab
+	if a.sig.popup != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
+		return a.sig.popup.tab
 	}
 	return nil
 }
 
 // SignatureOverlay is the signature help as an Overlay.
-func (a *Core) SignatureOverlay() screen.Overlay { return a.sig.Overlay() }
+func (a *Core) SignatureOverlay() screen.Overlay { return a.sig.popup.Overlay() }
 
 // CardOpen reports whether a review thread is shown (it gives way to the
 // comment editor).

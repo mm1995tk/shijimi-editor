@@ -79,14 +79,14 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	if cmd := a.core.HandleMermaidStart(core.MermaidStartMsg{Key: key, Code: code}); cmd != nil {
 		t.Fatal("job for a hidden tab must not start")
 	}
-	if _, ok := a.core.Mermaid[key]; ok {
+	if _, ok := a.core.Previews.Mermaid[key]; ok {
 		t.Fatal("job should have been dropped")
 	}
 	a.core.Active = 0 // back, without editing
 	if a.core.SyncPreview() == nil {
 		t.Fatal("job must be re-registered after returning to the tab")
 	}
-	if _, ok := a.core.Mermaid[key]; !ok {
+	if _, ok := a.core.Previews.Mermaid[key]; !ok {
 		t.Fatal("job missing after return")
 	}
 }
@@ -217,11 +217,11 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("expected images to load")
 	}
-	if len(a.core.MdImages) != 2 {
-		t.Fatalf("only local images should load: %v", a.core.MdImages)
+	if len(a.core.Previews.Images) != 2 {
+		t.Fatalf("only local images should load: %v", a.core.Previews.Images)
 	}
-	for path := range a.core.MdImages {
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.MdImages[path].Stamp, Img: core.NewImageView(path)})
+	for path := range a.core.Previews.Images {
+		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: core.NewImageView(path)})
 	}
 	lines := a.previewLines(a.core.Tabs[0], w, 40)
 	for _, l := range lines {
@@ -257,17 +257,17 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 		if a.core.SyncPreview() == nil {
 			t.Fatal("expected the image to load")
 		}
-		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.MdImages[path].Stamp, Img: core.NewImageView(path)})
+		a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: a.core.Previews.Images[path].Stamp, Img: core.NewImageView(path)})
 	}
 
 	// written in the document before the file exists
 	load()
-	if a.core.MdImages[path].Err.IsZero() {
+	if a.core.Previews.Images[path].Err.IsZero() {
 		t.Fatal("missing file should be an error")
 	}
 	writePNG(t, path, 40, 20)
 	load()
-	job := a.core.MdImages[path]
+	job := a.core.Previews.Images[path]
 	if !job.Err.IsZero() || job.Img == nil {
 		t.Fatalf("image expected after the file was made: %q", tr(job.Err))
 	}
@@ -293,12 +293,12 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	// removing the image from the document frees it
 	b.Undo()
 	b.Insert("text\n")
-	gen := a.core.PreviewGen
+	gen := a.core.Previews.Gen
 	a.core.SyncPreview()
-	if len(a.core.MdImages) != 0 {
-		t.Fatalf("unused image should be dropped: %v", a.core.MdImages)
+	if len(a.core.Previews.Images) != 0 {
+		t.Fatalf("unused image should be dropped: %v", a.core.Previews.Images)
 	}
-	if a.core.PreviewGen == gen {
+	if a.core.Previews.Gen == gen {
 		t.Fatal("previews drawn with the freed image must be drawn again")
 	}
 }

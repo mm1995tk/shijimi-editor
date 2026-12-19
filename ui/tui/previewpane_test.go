@@ -117,7 +117,7 @@ func TestPreviewPaneImages(t *testing.T) {
 	a := previewApp(t, dir, "![図](a.png)\n\n> ![引用](a.png)\n\n![無い](missing.png)\n")
 	load := func() {
 		a.core.SyncPreview()
-		for path, job := range a.core.MdImages {
+		for path, job := range a.core.Previews.Images {
 			a.core.HandleMDImageDone(core.MdImageDoneMsg{Path: path, Stamp: job.Stamp, Img: core.NewImageView(path)})
 		}
 	}

@@ -153,7 +153,7 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	a.Msg, a.MsgErr = msg.Msg{}, false
 	cmd := a.ExecCommand(line)
 	// Only a key press clears this, so it must not carry over to a person.
-	a.confirmClose = false
+	a.closing.tab = false
 	if a.Pal.Open || a.Cmd.Open {
 		a.Pal.Close()
 		a.closeCmdline()

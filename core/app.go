@@ -54,8 +54,7 @@ type Core struct {
 	treeTicks      int     // watch ticks since the tree was last reloaded
 	shared         *Shared // what the process has one of (open files, the build)
 	Pal            *Palette
-	wsSyms         []lsp.Symbol // rows of the project symbol picker
-	wsClient       *lsp.Client  // server the project symbol picker asks
+	wsPick         symbolPicker // the project symbol picker (symbols.go)
 	Search         *SearchPanel
 	Tabs           []*Tab
 	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
@@ -84,8 +83,7 @@ type Core struct {
 	Find FindBar // the find bar (Ctrl+F in insert mode)
 
 	Comp     *CompletionPopup
-	sig      *SignaturePopup
-	sigSeq   int // bumped on every request and close; stale replies are dropped
+	sig      sigHelp // the signature help popup (signature.go)
 	snip     *snippetSession
 	Hover    HoverPopup // the hover popup of the language server (hover.go)
 	Ctx      *CtxPreview
@@ -102,17 +100,15 @@ type Core struct {
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel
 
-	Clipboard    string
-	Msg          msg.Msg
-	MsgErr       bool
-	confirmQuit  bool
-	confirmClose bool
-	closeAsked   bool // CloseTab asked the question during this key
-	Follow       bool // scroll to the cursor on next render
-	dragging     bool
-	Hold         holdScroll
-	HoldSeq      int  // tells the current hold-scroll tick chain from stale ones
-	LineFlip     bool // line numbers shown the other way (\ held, or toggled with \)
+	Clipboard string
+	Msg       msg.Msg
+	MsgErr    bool
+	closing   closeAsk // the questions before quitting or closing a tab with unsaved changes
+	Follow    bool     // scroll to the cursor on next render
+	dragging  bool
+	Hold      holdScroll
+	HoldSeq   int  // tells the current hold-scroll tick chain from stale ones
+	LineFlip  bool // line numbers shown the other way (\ held, or toggled with \)
 
 	single  bool // 単体編集モード: 1 つのファイルだけを開き、閉じたら終了する
 	PrevTab *Tab // the file shown before the current one (ga)
@@ -124,11 +120,7 @@ type Core struct {
 	otherPrev *Tab // PrevTab of the other pane
 	seenTab   *Tab // the file shown when the last event was handled
 	Commands  []Command
-	Mermaid   map[string]*previewJob
-	MdImages  map[string]*previewJob // images in the Markdown preview, by file path
-	// PreviewGen counts finished jobs, so the preview is drawn again when one
-	// finishes
-	PreviewGen int
+	Previews  previewJobs // the diagrams and images of the Markdown preview being made (preview.go)
 }
 
 // New creates the core rooted at dir, optionally opening file. p is the Port of the
@@ -648,6 +640,14 @@ func (a *Core) deleteFile() []Effect {
 	})
 }
 
+// closeAsk is where the questions before losing unsaved changes stand: the
+// next quit or close goes ahead when it was already asked once.
+type closeAsk struct {
+	quit  bool // quitting was asked about
+	tab   bool // closing the tab was asked about
+	asked bool // CloseTab asked the question during this key
+}
+
 // CloseTab closes the current tab; force closes it without asking about unsaved
 // changes.
 func (a *Core) CloseTab(force bool) []Effect {
@@ -655,13 +655,13 @@ func (a *Core) CloseTab(force bool) []Effect {
 	if t == nil {
 		return nil
 	}
-	if !force && t.dirty() && !a.confirmClose {
-		a.confirmClose = true
-		a.closeAsked = true
+	if !force && t.dirty() && !a.closing.tab {
+		a.closing.tab = true
+		a.closing.asked = true
 		a.Msg, a.MsgErr = msg.T("app.closeunsaved"), true
 		return nil
 	}
-	a.confirmClose = false
+	a.closing.tab = false
 	keep := a.Other
 	a.dropTab(a.Active)
 	switch {
@@ -707,7 +707,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 	a.Split, a.Pane, a.Other, a.otherPrev, a.PrevTab = false, 0, nil, nil, nil
 	a.Active = max(a.tabIndex(keep), 0)
 	a.seenTab = a.curTab()
-	a.confirmClose = false
+	a.closing.tab = false
 	a.Comp = nil
 	a.Mode = ModeNormal
 	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
@@ -794,8 +794,8 @@ func (a *Core) dirtyCount() int {
 
 // Quit ends the program, asking first when files have unsaved changes.
 func (a *Core) Quit() []Effect {
-	if d := a.dirtyCount(); d > 0 && !a.confirmQuit {
-		a.confirmQuit = true
+	if d := a.dirtyCount(); d > 0 && !a.closing.quit {
+		a.closing.quit = true
 		a.Msg, a.MsgErr = msg.T("app.quitunsaved", d), true
 		return nil
 	}
@@ -1051,14 +1051,14 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	// The question "discard and close?" is answered by asking to close again, by
 	// any key that does it (Space b d, or a key the user bound to :bc). It ends
 	// with the first key that neither asks again nor continues a Space sequence.
-	a.closeAsked = false
+	a.closing.asked = false
 	defer func() {
-		if !a.closeAsked && key != "q" && key != "esc" && !a.InSpaceTree() {
-			a.confirmClose = false
+		if !a.closing.asked && key != "q" && key != "esc" && !a.InSpaceTree() {
+			a.closing.tab = false
 		}
 	}()
 	a.Msg = msg.Msg{}
-	if a.sig != nil && (key == "esc" || !a.sigVisible()) {
+	if a.sig.popup != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
 	}
 	if a.Hover.At != nil {
@@ -1070,7 +1070,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		a.Card = nil // the same for a comment card the pointer opened
 	}
 	if key != "ctrl+q" {
-		a.confirmQuit = false
+		a.closing.quit = false
 	}
 	if a.keyHelp != a.activeArea() {
 		// The `?` list of a place that no longer has the keys (the pointer moved

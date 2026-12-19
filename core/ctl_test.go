@@ -62,8 +62,8 @@ func TestCtlExec(t *testing.T) {
 			t.Errorf("bc with unsaved changes: %+v", r)
 		}
 	}
-	if len(a.Tabs) != 1 || a.confirmClose {
-		t.Errorf("tab lost or confirmClose left on: tabs=%d confirm=%v", len(a.Tabs), a.confirmClose)
+	if len(a.Tabs) != 1 || a.closing.tab {
+		t.Errorf("tab lost or confirmClose left on: tabs=%d confirm=%v", len(a.Tabs), a.closing.tab)
 	}
 	if r := ctlCall(a, ctl.Request{Cmd: "exec", Line: ":reload"}); r.OK {
 		t.Errorf("reload with unsaved changes: %+v", r)
