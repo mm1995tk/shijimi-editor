@@ -129,7 +129,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 					return nil
 				}
 				// the icon: the last cells of the text, where drawHoverHead puts it
-				if c := x - bx - 2; c >= v.Width-hoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
+				if c := x - bx - 2; c >= v.Width-draw.HoverIconWidth(a.core.Cfg.Editor.FileIcons) && c < v.Width {
 					return a.core.CopyHoverSection(sec)
 				}
 				a.core.Hover.FocusSection(sec)
