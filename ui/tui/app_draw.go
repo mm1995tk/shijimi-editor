@@ -127,7 +127,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	t := a.core.Cur()
 	if a.areas.showTerm {
-		panel := a.term.render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
+		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
 		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
 			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
@@ -396,7 +396,7 @@ func (a *App) fit() {
 	a.core.FitPalette()
 	a.core.FitContext(a.h)
 	if a.areas.showTerm {
-		a.term.fit(l.fullW, l.panelH)
+		a.term.Fit(l.fullW, l.panelH)
 	}
 	a.core.FitFields(draw.FindInputCells(l.rightW), a.w)
 	if a.core.SideVisible() {
