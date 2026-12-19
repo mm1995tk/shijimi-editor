@@ -280,7 +280,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	case msg.Region == input.RegionNone:
 		return nil // the diff mode header and help lines
 	case msg.Region == input.RegionEditor && msg.Row == 0 && a.diffHeaderShown():
-		if f := a.core.Gd.FileOf(a.core.Cur()); !a.core.DiffSingle(f) { // the header of a diff, in the place of the title row
+		if f := a.core.Gd.FileOf(a.core.Cur()); !core.DiffSingle(f) { // the header of a diff, in the place of the title row
 			a.core.ToggleSplit()
 		}
 		return nil
@@ -298,7 +298,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 				g := a.dvGeom(l)
 				if msg.Col >= g.BarX-l.rightX {
 					if dv := a.core.DiffFor(t); dv != nil {
-						a.core.DiffBarClick(t, dv, g, y)
+						dv.BarClick(t.Buf, g, y)
 					}
 					return nil
 				}
