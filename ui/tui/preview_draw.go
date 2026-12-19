@@ -84,7 +84,7 @@ func (a *App) drawMdRows(lines []screen.Line, top int, images []screen.PreviewIm
 		im := images[idx]
 		if rows[idx] == nil {
 			iw := max(0, w-im.Col)
-			if iv := a.core.PreviewImage(im.Image.Blob); iv != nil {
+			if iv := a.core.Previews.Image(im.Image.Blob); iv != nil {
 				rows[idx] = imageBody(iv, iw, im.Rows)
 			} else { // gone: drawn again when the preview is made again
 				blank := stEmpty.Render(strings.Repeat(" ", iw))

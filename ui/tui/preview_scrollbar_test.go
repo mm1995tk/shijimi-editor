@@ -146,7 +146,7 @@ func TestPreviewScrollBarImages(t *testing.T) {
 					t.Fatalf("preview images: %+v", p.Preview.Images)
 				}
 				im := p.Preview.Images[0]
-				iv := a.core.PreviewImage(im.Image.Blob)
+				iv := a.core.Previews.Image(im.Image.Blob)
 				rows := a.renderText(tb, l, true)
 				if iv.CacheW != pw-im.Col {
 					t.Fatalf("image drawn at width %d, want %d", iv.CacheW, pw-im.Col)

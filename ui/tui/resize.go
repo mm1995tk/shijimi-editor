@@ -100,10 +100,10 @@ func (a *App) ResetPanes() {
 // StartResize starts moving the borders with the keys.
 func (a *App) StartResize() {
 	a.core.CloseCompletion()
-	a.core.CloseHover()
+	a.core.Hover.Close()
 	a.areas.resizeMode = true
 	a.pushLayout()
-	a.core.Info("resize.hint")
+	a.core.Status.Info("resize.hint")
 }
 
 // editorBorder is the border inside the editor area of t: the │ of a split
@@ -111,7 +111,7 @@ func (a *App) StartResize() {
 func (a *App) editorBorder(t *core.Tab) input.ResizeTarget {
 	switch {
 	case t == nil:
-	case a.core.DiffFile(t) != nil:
+	case a.core.Gd.FileOf(t) != nil:
 		if a.core.SplitShown() {
 			return input.ResizeDiff
 		}
@@ -125,7 +125,7 @@ func (a *App) editorBorder(t *core.Tab) input.ResizeTarget {
 // the focused pane, a vertical border for ← → and a horizontal one for ↑ ↓.
 func (a *App) keyBorder(_ layout, across bool) input.ResizeTarget {
 	if !across {
-		if (a.core.FocusIs(core.FocusExplorer) || a.core.FocusIs(core.FocusChanges)) && a.core.SideVisible() && a.core.DiffMode() && !a.core.TreeHidden() {
+		if (a.core.FocusIs(core.FocusExplorer) || a.core.FocusIs(core.FocusChanges)) && a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() {
 			return input.ResizeExplorer
 		}
 		return input.ResizeTerm
@@ -218,10 +218,10 @@ func (a *App) ResizeKey(key string) {
 		a.ResetPanes()
 	case "esc", "enter", "q", "alt+r":
 		a.areas.resizeMode = false
-		a.core.ClearMsg()
+		a.core.Status.Clear()
 		return
 	}
-	a.core.Info("resize.hint")
+	a.core.Status.Info("resize.hint")
 }
 
 // resizeHit returns the border under (x, y), if any.
@@ -231,7 +231,7 @@ func (a *App) resizeHit(l layout, x, y int) input.ResizeTarget {
 		return input.ResizeSide
 	case a.areas.showTerm && y == l.panelY && x >= l.fullX:
 		return input.ResizeTerm
-	case a.core.SideVisible() && a.core.DiffMode() && !a.core.TreeHidden() && x < l.sideW && y == l.top+a.core.ExplorerH():
+	case a.core.SideVisible() && a.core.Gd.On && !a.core.GUI.TreeHidden() && x < l.sideW && y == l.top+a.core.ExplorerH():
 		return input.ResizeExplorer
 	}
 	t := a.core.CurText()

@@ -130,7 +130,7 @@ func (a *App) resolveMux() {
 	m.b = nil
 	want := tuicfg.Of(a.core.Settings()).Terminal.Multiplexer
 	if m.gui != nil && want == "none" {
-		a.core.Info("mux.guioff.none")
+		a.core.Status.Info("mux.guioff.none")
 	}
 	if m.gui != nil && want != "none" {
 		// In the primary of a GUI workspace the GUI is the multiplexer whatever
@@ -149,15 +149,15 @@ func (a *App) resolveMux() {
 		switch b := m.makeBackend(kind); {
 		case b == nil && kind == "gui":
 			if explicit {
-				a.core.Info(keyMuxUnavailable, i18n.T("mux.guiname"))
+				a.core.Status.Info(keyMuxUnavailable, i18n.T("mux.guiname"))
 			}
 		case b == nil:
 			if explicit {
-				a.core.Info(keyMuxUnsupported, want)
+				a.core.Status.Info(keyMuxUnsupported, want)
 			}
 		case !muxUsable(kind):
 			if explicit {
-				a.core.Info(keyMuxUnavailable, want)
+				a.core.Status.Info(keyMuxUnavailable, want)
 			}
 		default:
 			m.b = b
@@ -183,7 +183,7 @@ func (a *App) muxOn() bool {
 	if !tuicfg.Of(a.core.Settings()).Experimental.Multiplexer {
 		if a.mux.gui != nil && !a.mux.offTold {
 			a.mux.offTold = true // once, not after every message
-			a.core.Info("mux.guioff.experimental")
+			a.core.Status.Info("mux.guioff.experimental")
 		}
 		return false
 	}
@@ -281,6 +281,6 @@ func (a *App) muxClose() {
 // muxResult reports err from a multiplexer call on the status line.
 func (a *App) muxResult(err error) {
 	if err != nil {
-		a.core.Fail(a.muxError(err))
+		a.core.Status.Fail(a.muxError(err))
 	}
 }

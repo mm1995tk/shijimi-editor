@@ -39,7 +39,7 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 // full-screen preview, the terminal panel without a cursor).
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
-	case a.core.FocusIs(core.FocusExplorer) && a.core.SideVisible() && !a.core.TreeHidden():
+	case a.core.FocusIs(core.FocusExplorer) && a.core.SideVisible() && !a.core.GUI.TreeHidden():
 		for i, r := range explorerRows(a.core.Explorer, a.core.ExplorerH(), "") {
 			if r.selected {
 				// The first row of the sidebar is its title.
@@ -67,7 +67,7 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 	switch {
 	case a.core.Composing():
 		return a.composerCaret(l)
-	case a.core.CmdlineOpen():
+	case a.core.Cmd.Open:
 		x = a.core.CmdlineCaretCols()
 		return min(x, a.w-1), a.h - 1, true
 	case a.core.SearchOpen():
@@ -75,7 +75,7 @@ func (a *App) caretPos(l layout) (x, y int, ok bool) {
 	case a.core.PaletteOpen():
 		pw := a.core.PaletteWidth()
 		return (a.w-pw)/2 + a.core.PaletteCaretCols(), 2, true
-	case a.core.FindShown():
+	case a.core.Find.Open:
 		return l.rightX + a.core.FindCaretCols(), l.editY - 1, true
 	case a.core.FocusIs(core.FocusTerminal) && a.areas.showTerm:
 		tab := a.term.cur()

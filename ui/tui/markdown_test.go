@@ -68,7 +68,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	if !ok || done.Err != nil {
 		t.Fatalf("msg = %#v", msg)
 	}
-	a.core.HandleMermaidDone(done)
+	a.core.Previews.MermaidDone(done)
 	lines := a.testMedia(a.core.MermaidLines(code, 30), 30)
 	if len(lines) < 3 || strings.Contains(ansi.Strip(strings.Join(lines, "")), "mermaid") {
 		t.Fatalf("diagram expected, got %d lines", len(lines))

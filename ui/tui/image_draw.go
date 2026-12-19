@@ -26,7 +26,7 @@ func sendImage(v *core.ImageView, w, h int) {
 // (drawMdRows) to the terminal.
 func (a *App) sendMdImages(images []screen.PreviewImage, w int) {
 	for _, im := range images {
-		sendImage(a.core.PreviewImage(im.Image.Blob), max(0, w-im.Col), im.Rows)
+		sendImage(a.core.Previews.Image(im.Image.Blob), max(0, w-im.Col), im.Rows)
 	}
 }
 

@@ -27,7 +27,7 @@ func findInputCells(w int) int {
 }
 
 func (a *App) renderFind(w int) string {
-	return drawFind(*a.core.FindState(), viewField(a.core.FindField(), inputStyleOn(cPaletteBg)), w)
+	return drawFind(*a.core.Find.State(), viewField(a.core.Find.Field(), inputStyleOn(cPaletteBg)), w)
 }
 
 var modeStyles map[core.EditMode]lipgloss.Style
@@ -40,7 +40,7 @@ func (a *App) renderStatus() string {
 // scroll bar in its last column (the diff view has its change bar there too).
 // Zero while the Markdown preview fills the area.
 func (a *App) editW(t *core.Tab, l layout) int {
-	if a.core.DiffFile(t) != nil {
+	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	return max(0, a.editAreaW(t, l)-1)
@@ -49,7 +49,7 @@ func (a *App) editW(t *core.Tab, l layout) int {
 // editAreaW is the width of the editor with its scroll bar, narrower while the
 // Markdown preview is open and zero while the preview fills the area.
 func (a *App) editAreaW(t *core.Tab, l layout) int {
-	if a.core.DiffFile(t) != nil {
+	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
 	switch t.Md.Mode {
@@ -67,7 +67,7 @@ func (a *App) editAreaW(t *core.Tab, l layout) int {
 // all of the area for a full preview, what the editor leaves beside it
 // otherwise, and 0 when none is shown (off, or the diff view in its place).
 func (a *App) previewAreaW(t *core.Tab, l layout) int {
-	if t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
+	if t.Md.Mode == core.PreviewOff || a.core.Gd.FileOf(t) != nil {
 		return 0
 	}
 	if t.Md.Mode == core.PreviewFull {
@@ -123,7 +123,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	mine := a.renderPane(a.core.Cur(), l, true, editorFocused)
 	if l.split {
 		theirs := a.renderPane(a.core.OtherTab(), l.otherLayout(), false, false)
-		if a.core.FocusedFirst() {
+		if a.core.Panes.FocusedFirst() {
 			right = append(right, joinPanes(mine, theirs, l.rightW, l.otherW)...)
 		} else {
 			right = append(right, joinPanes(theirs, mine, l.otherW, l.rightW)...)
@@ -147,7 +147,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		activePath = t.Path()
 	}
 	if a.core.SideVisible() {
-		if !a.core.TreeHidden() {
+		if !a.core.GUI.TreeHidden() {
 			side = drawExplorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
 		}
 		if a.core.ChangesListShown() {
@@ -166,9 +166,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		}
 		rows[i] = sb.String()
 	}
-	if a.core.DiffMode() {
+	if a.core.Gd.On {
 		branch, pr, right := a.core.CompareBase()
-		if _, _, note := a.core.DriftSides(); !note.IsZero() {
+		if _, _, note := a.core.Gd.DriftSides(); !note.IsZero() {
 			rows = append([]string{drawDriftBand(cells.Visible(tr(note)), a.w)}, rows...)
 		}
 		rows = append([]string{drawCompareBar(branch, pr, right, a.w)}, rows...)
@@ -181,7 +181,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 
 	// popups anchored at the cursor
-	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.Hovering()) {
+	if t := a.core.CurText(); t != nil && !a.core.FullPreview(t) && (a.core.Completing() || a.core.Hover.Open()) {
 		cx, cy := a.popupAnchor(t, l)
 		var box []string
 		if a.core.Completing() {
@@ -195,7 +195,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	if st := a.core.SignatureTab(); st != nil {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
-			box := drawSignature(a.core.SignatureOverlay(), max(10, a.w-l.rightX))
+			box := drawSignature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
 			x, y := signaturePos(l, a.w, cx, cy, box)
 			rows = cells.Overlay(rows, box, x, y)
 		}
@@ -227,7 +227,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.ContextOpen() {
 		rows = drawContext(rows, a.core.ContextPreview(), a.core.ScreenW(), a.core.ScreenH())
 	}
-	if a.core.ProposalsOpen() {
+	if a.core.IDE.ProposalsOpen() {
 		rows = a.renderProposal(rows)
 	}
 	rows = a.renderKeyHelp(rows, l)
@@ -243,8 +243,8 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		rows = cells.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
-	if a.core.CommandLineOpen() {
-		rows = append(rows, drawCmdline(*a.core.CmdlineState(), viewField(a.core.CmdField(), inputStyleOn(cEditorBg)), a.core.ScreenW()))
+	if a.core.Cmd.Open {
+		rows = append(rows, drawCmdline(*a.core.Cmd.State(), viewField(a.core.Cmd.Field(), inputStyleOn(cEditorBg)), a.core.ScreenW()))
 	} else {
 		rows = append(rows, a.renderStatus())
 	}
@@ -273,7 +273,7 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 	if t == nil || a.core.FullPreview(t) {
 		return 0, 0, false
 	}
-	if a.core.HoverZoomed() { // the zoomed popup stands in the middle of the editor
+	if a.core.Hover.Zoomed() { // the zoomed popup stands in the middle of the editor
 		box := a.hoverBox(l)
 		bw := 0
 		for _, r := range box {
@@ -290,8 +290,8 @@ func (a *App) hoverPos(l layout) (x, y int, ok bool) {
 // capped to the larger free side of the cursor so it never overflows.
 func (a *App) hoverView(l layout) core.HoverView {
 	normalW := min(80, l.rightW-2)
-	if a.core.HoverZoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
-		return a.hview.get(a.core.HoverContent(), a.core.HoverDiagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
+	if a.core.Hover.Zoomed() { // about two thirds of the editor whatever the text is, and never narrower than the popup was
+		return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), max(l.rightW*2/3, normalW, 20), max(l.editH*2/3, 8), true)
 	}
 	h := l.editH * 2 / 3
 	if t := a.core.CurText(); t != nil {
@@ -300,7 +300,7 @@ func (a *App) hoverView(l layout) core.HoverView {
 		above := cy - l.editY
 		h = min(h, max(below, above))
 	}
-	return a.hview.get(a.core.HoverContent(), a.core.HoverDiagnostics(), normalW, max(h, 6), false)
+	return a.hview.get(a.core.Hover.Text, a.core.Hover.Diagnostics(), normalW, max(h, 6), false)
 }
 
 // hoverViewCache keeps the last laid-out hover popup. Laying out is slow for
@@ -329,7 +329,7 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is drawHover's work.
 func (a *App) hoverOverlay(l layout) screen.Overlay {
-	ov := a.hoverView(l).Overlay(a.core.HoverTop(), a.core.HoverFocus(), a.core.HoverCopied())
+	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
 		at := core.ToScreenPos(a.core.PopupAnchorPos(t))
@@ -350,7 +350,7 @@ func (a *App) hoverBox(l layout) []string {
 // images sent to the terminal. It runs before renderFrame, which only reads
 // the state.
 func (a *App) fit() {
-	if !a.core.Hovering() && !a.hsel.dragging {
+	if !a.core.Hover.Open() && !a.hsel.dragging {
 		a.hsel = hoverSel{
 			text:     "",
 			dragging: false,
@@ -370,14 +370,14 @@ func (a *App) fit() {
 		return
 	}
 	l := a.layout()
-	if a.core.Hovering() {
+	if a.core.Hover.Open() {
 		v := a.hoverView(l)
-		if a.core.TakeHoverFollow() { // Tab moved to a section: bring its heading into view
-			if r := v.SectionRow(a.core.HoverFocus()); r < a.core.HoverTop() || r >= a.core.HoverTop()+v.Height {
-				a.core.SetHoverTop(r)
+		if a.core.Hover.TakeFollow() { // Tab moved to a section: bring its heading into view
+			if r := v.SectionRow(a.core.Hover.Focus()); r < a.core.Hover.Scroll || r >= a.core.Hover.Scroll+v.Height {
+				a.core.Hover.SetTop(r)
 			}
 		}
-		a.core.SetHoverTop(core.Clamp(a.core.HoverTop(), 0, v.MaxScroll())) // ScrollHover does not know the popup's size
+		a.core.Hover.SetTop(core.Clamp(a.core.Hover.Scroll, 0, v.MaxScroll())) // HoverPopup.ScrollBy does not know the popup's size
 	}
 	// The panes: a tab's diff view and Markdown preview are made here, and
 	// the scroll of a pane that is not being edited follows its cursor in the
@@ -467,7 +467,7 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 	} else {
 		rows = append(rows, a.renderTitle(t, l.rightW, current))
 	}
-	if a.core.FindShown() {
+	if a.core.Find.Open {
 		if current {
 			rows = append(rows, a.renderFind(l.rightW))
 		} else {

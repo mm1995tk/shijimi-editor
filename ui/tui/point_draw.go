@@ -50,7 +50,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 	if t == nil || a.core.FullPreview(t) {
 		return nil, 0, 0, false
 	}
-	start, end, ok := a.core.PointBubble(t)
+	start, end, ok := a.core.Point.Bubble(t)
 	if !ok {
 		return nil, 0, 0, false
 	}
@@ -74,7 +74,7 @@ func (a *App) pointBox(l layout) (box []string, x, y int, ok bool) {
 		return nil, 0, 0, false
 	}
 	below, above := top+h-(ye+1), ys-top
-	box = drawPointBubble(a.core.PointOverlay(w, max(below, above, 3)-2), w)
+	box = drawPointBubble(a.core.Point.Overlay(w, max(below, above, 3)-2), w)
 	y = ye + 1
 	if y+len(box) > top+h && ys-len(box) >= top {
 		y = ys - len(box)

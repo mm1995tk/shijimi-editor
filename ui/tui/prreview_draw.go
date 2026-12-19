@@ -118,7 +118,7 @@ func (a *App) composerBox(l layout) (rows []string, x, y int) {
 // markerAt returns the thread whose marker is at screen cell (x, y), if any.
 func (a *App) markerAt(l layout, x, y int) *core.PrThread {
 	t := a.core.CurText()
-	if t == nil || !a.core.PrShown() {
+	if t == nil || !a.core.Gd.PrShown() {
 		return nil
 	}
 	dv := a.core.DiffFor(t)
