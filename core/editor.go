@@ -41,6 +41,11 @@ type headView struct {
 type Tab struct {
 	*textPart            // what a text tab has; nil on an image tab
 	img       *ImageView // the image of an image tab; nil on a text tab
+
+	// a transient tab (VS Code: preview) gives way to the next one until
+	// kept. Both kinds can be one (an image previewed from the file tree).
+	Transient    bool
+	transientVer int // text: buffer version when opened; an edit keeps the tab
 }
 
 // textPart is what only a text tab has.
@@ -52,10 +57,6 @@ type textPart struct {
 	conflict bool // changed on disk while holding unsaved edits (already reported)
 
 	lspOn tabLSP // the language servers the tab is open on
-
-	// a transient tab (VS Code: preview) gives way to the next one until kept
-	Transient    bool
-	transientVer int // buffer version when opened; an edit keeps the tab
 
 	tabDiff // how diff mode shows the tab
 
@@ -75,24 +76,22 @@ type tabDiff struct {
 
 // NewImageTab is a tab that shows the image v.
 func NewImageTab(v *ImageView) *Tab {
-	tab2 := Tab{textPart: nil, img: v}
+	tab2 := Tab{textPart: nil, img: v, Transient: false, transientVer: 0}
 	return &tab2
 }
 
 // NewTab is a text tab holding b.
 func NewTab(b *buffer.Buffer) *Tab {
 	text := textPart{
-		Buf:          b,
-		Hl:           NewHighlighter(b.Path),
-		lspOn:        tabLSP{version: -1, servers: nil},
-		Lang:         nil,
-		AutoVer:      0,
-		conflict:     false,
-		Transient:    false,
-		transientVer: 0,
-		Dv:           nil,
-		head:         headView{tab: nil, rev: ""},
-		leftOf:       nil,
+		Buf:      b,
+		Hl:       NewHighlighter(b.Path),
+		lspOn:    tabLSP{version: -1, servers: nil},
+		Lang:     nil,
+		AutoVer:  0,
+		conflict: false,
+		Dv:       nil,
+		head:     headView{tab: nil, rev: ""},
+		leftOf:   nil,
 		Md: MdPreview{
 			Mode:        0,
 			cache:       nil,
@@ -108,7 +107,7 @@ func NewTab(b *buffer.Buffer) *Tab {
 			scanImages:  nil,
 		},
 	}
-	tab2 := Tab{textPart: &text, img: nil}
+	tab2 := Tab{textPart: &text, img: nil, Transient: false, transientVer: 0}
 	return &tab2
 }
 
