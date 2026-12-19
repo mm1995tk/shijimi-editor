@@ -63,7 +63,9 @@ func (a *Core) SplitOpen() []Effect {
 		a.Status.InfoText(msg.T("win.nofile"))
 		return nil
 	}
-	cur.Transient = false
+	if cur.IsText() {
+		cur.Transient = false
+	}
 	prev := a.Panes.Prev
 	if a.tabIndex(prev) < 0 || prev == cur {
 		prev = nil
@@ -176,7 +178,7 @@ func (a *Core) NormalizeSplit() {
 	if a.curTab() == nil && a.Panes.Other == nil {
 		a.Panes.Split, a.Panes.Pane = false, 0
 	}
-	if a.Panes.Other != nil {
+	if a.Panes.Other.IsText() {
 		a.Panes.Other.Transient = false
 	}
 }

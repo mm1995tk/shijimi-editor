@@ -43,6 +43,9 @@ func (a *App) editW(t *core.Tab, l layout) int {
 // editAreaW is the width of the editor with its scroll bar, narrower while the
 // Markdown preview is open and zero while the preview fills the area.
 func (a *App) editAreaW(t *core.Tab, l layout) int {
+	if !t.IsText() {
+		return l.rightW
+	}
 	if a.core.Gd.FileOf(t) != nil {
 		return a.dvGeom(l).RightW
 	}
@@ -377,10 +380,10 @@ func (a *App) fit() {
 	// the scroll of a pane that is not being edited follows its cursor in the
 	// width it has now.
 	for _, p := range a.framePanes(l) {
-		if p.t == nil || p.t.Kind == core.TabImage {
+		if p.t == nil || p.t.Kind() == core.TabImage {
 			continue
 		}
-		if p.t.Kind == core.TabText {
+		if p.t.Kind() == core.TabText {
 			a.core.DiffFor(p.t)
 			if pw := a.previewW(p.t, p.l); pw > 0 {
 				a.core.FitPreview(p.t, pw)
@@ -433,9 +436,9 @@ func (a *App) fitPaneImages(l layout) {
 	for _, p := range a.framePanes(l) {
 		switch {
 		case p.t == nil:
-		case p.t.Kind == core.TabImage:
+		case p.t.Kind() == core.TabImage:
 			a.sendImagePane(p.t, p.l.rightW, p.l.editH)
-		case p.t.Kind == core.TabText:
+		case p.t.Kind() == core.TabText:
 			if pw := a.previewW(p.t, p.l); pw > 0 {
 				a.sendMdImages(a.core.BuildPreviewPane(p.t, pw, p.l.editH).Preview.Images, pw)
 			}
@@ -473,7 +476,7 @@ func (a *App) renderPane(t *core.Tab, l layout, current, focused bool) []string 
 		rows = append(rows, body...)
 	case t == nil:
 		rows = append(rows, draw.RenderWelcome(l.rightW, l.editH)...)
-	case t.Kind == core.TabImage:
+	case t.Kind() == core.TabImage:
 		rows = append(rows, a.imageLines(t, l.rightW, l.editH)...)
 	default:
 		rows = append(rows, a.renderText(t, l, focused)...)

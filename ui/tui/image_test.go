@@ -155,18 +155,7 @@ func TestBuildImagePane(t *testing.T) {
 		Cache:     nil,
 	}
 	bad := &imageView2
-	tab := core.Tab{
-		Kind:      core.TabImage,
-		Img:       bad,
-		Buf:       nil,
-		Hl:        nil,
-		Lang:      nil,
-		AutoVer:   0,
-		Transient: false,
-		Dv:        nil,
-		Md:        core.MdPreview{Mode: 0, W: 0, Top: 0},
-	}
-	a.core.Tabs = append(a.core.Tabs, &tab)
+	a.core.Tabs = append(a.core.Tabs, core.NewImageTab(bad))
 	p = a.core.BuildImagePane(a.core.Tabs[1], 30, 4)
 	if p.Image != nil || !strings.Contains(tr(p.Caption), "boom") {
 		t.Fatalf("pane = %+v", p)

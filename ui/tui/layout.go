@@ -100,7 +100,7 @@ func (a *App) pushSizes() { a.core.SetSizes(a.sizes()) }
 // tab, where the sideways wheel scrolls it.
 func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	if t == nil || t.Kind != core.TabText || a.core.FullPreview(t) || msg.Region != input.RegionEditor {
+	if t == nil || t.Kind() != core.TabText || a.core.FullPreview(t) || msg.Region != input.RegionEditor {
 		return false
 	}
 	top := l.editY - l.top
@@ -111,7 +111,7 @@ func (a *App) inEditorText(l layout, msg input.Mouse) bool {
 // the text of the current tab.
 func (a *App) overPreview(l layout, msg input.Mouse) bool {
 	t := a.core.Cur()
-	return t != nil && t.Kind == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.Gd.FileOf(t) == nil &&
+	return t != nil && t.Kind() == core.TabText && t.Md.Mode == core.PreviewSplit && a.core.Gd.FileOf(t) == nil &&
 		msg.Col > a.editAreaW(t, l) && msg.Row >= l.editY-l.top && msg.Row < l.editY-l.top+l.editH
 }
 
