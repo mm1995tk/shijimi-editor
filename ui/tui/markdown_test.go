@@ -32,7 +32,7 @@ func TestMermaidRenderWithExternalCommand(t *testing.T) {
 	b.Path = "x.md"
 	cfg := &config.Config{Editor: config.Editor{MermaidCommand: "cp " + core.ShellQuote(src) + " {out}"}}
 	a := appOf(&core.Core{Cfg: cfg, Tabs: []*core.Tab{core.NewTab(b)}})
-	a.core.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
 	if cmd := a.core.SyncPreview(); cmd == nil {
 		t.Fatal("expected a scheduled render")
@@ -68,7 +68,7 @@ func TestMermaidJobRestoredAfterTabSwitch(t *testing.T) {
 	b1.Insert("other")
 	b1.Path = "b.md"
 	a := appOf(&core.Core{Cfg: &config.Config{Editor: config.Editor{MermaidCommand: "true {in} {out}"}}, Tabs: []*core.Tab{core.NewTab(a1), core.NewTab(b1)}})
-	a.core.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 
 	if a.core.SyncPreview() == nil {
 		t.Fatal("expected a scheduled render")
@@ -105,12 +105,12 @@ func TestTogglePreviewCyclesToFullWidth(t *testing.T) {
 	}{{core.PreviewSplit, 39}, {core.PreviewFull, 0}, {core.PreviewOff, 80}}
 	for _, w := range want {
 		a.core.TogglePreview()
-		if tb.Preview != w.mode || a.editW(tb, l) != w.editW {
-			t.Fatalf("mode %v editW %d, want %v %d", tb.Preview, a.editW(tb, l), w.mode, w.editW)
+		if tb.Md.Mode != w.mode || a.editW(tb, l) != w.editW {
+			t.Fatalf("mode %v editW %d, want %v %d", tb.Md.Mode, a.editW(tb, l), w.mode, w.editW)
 		}
 	}
 
-	tb.Preview = core.PreviewFull
+	tb.Md.Mode = core.PreviewFull
 	lines := a.renderText(tb, l, true)
 	if len(lines) != l.editH || !strings.Contains(ansi.Strip(lines[0]), "見出し") {
 		t.Fatalf("full preview: %q", lines)
@@ -128,7 +128,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b.Path = "x.md"
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Helix: core.HelixState{Mode: core.ModeInsert}})
 	tb := a.core.Tabs[0]
-	tb.Preview = core.PreviewFull
+	tb.Md.Mode = core.PreviewFull
 	ver := b.Version
 
 	press := func(s string) {
@@ -157,7 +157,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	b.Insert("abc\n")
 	b.Path = "x.md"
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Pal: &core.Palette{}, Search: &core.SearchPanel{}})
-	a.core.Tabs[0].Preview = core.PreviewFull
+	a.core.Tabs[0].Md.Mode = core.PreviewFull
 	ver := b.Version
 
 	a.core.HandleHelixKey(textKey(" "))
@@ -187,8 +187,8 @@ func TestLeavingPreviewKeepsNoSidewaysScroll(t *testing.T) {
 		a.core.TogglePreview()
 		a.core.Follow = true // as after a cursor move
 		a.render()
-		if tb.Preview != mode {
-			t.Fatalf("mode %v, want %v", tb.Preview, mode)
+		if tb.Md.Mode != mode {
+			t.Fatalf("mode %v, want %v", tb.Md.Mode, mode)
 		}
 	}
 	if tb.Buf.ScrollCol != 0 {
@@ -206,7 +206,7 @@ func TestMarkdownImageInPreview(t *testing.T) {
 	b.Insert("# t\n\n![図](a.png)\n\n![無い](missing.png)\n\n![外](https://example.com/x.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
-	a.core.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	const w = 30
 
 	plain := func() string { return ansi.Strip(strings.Join(a.previewLines(a.core.Tabs[0], w, 40), "\n")) }
@@ -251,7 +251,7 @@ func TestMarkdownImageReloadedWhenFileChanges(t *testing.T) {
 	b.Insert("![図](out.png)\n")
 	b.Path = filepath.Join(dir, "x.md")
 	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}})
-	a.core.Tabs[0].Preview = core.PreviewSplit
+	a.core.Tabs[0].Md.Mode = core.PreviewSplit
 	load := func() {
 		t.Helper()
 		if a.core.SyncPreview() == nil {

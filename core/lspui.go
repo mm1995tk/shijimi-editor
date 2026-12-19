@@ -56,7 +56,7 @@ func (m *lspManager) clientsFor(t *Tab) ([]*lsp.Client, []error) {
 	var out []*lsp.Client
 	var errs []error
 	root := t.Lang.FindRoot(t.Buf.Path, m.root)
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		if s.wait != slotReady {
 			continue
 		}
@@ -170,7 +170,7 @@ func (a *Core) attachLSP(t *Tab) {
 	if t.Lang.IndentUnit != "" {
 		t.Buf.SetIndentUnit(t.Lang.IndentUnit)
 	}
-	t.servers = a.Lsp.serversFor(t.Lang)
+	t.lspOn.servers = a.Lsp.serversFor(t.Lang)
 	cs, errs := a.Lsp.clientsFor(t)
 	for _, err := range errs {
 		a.Fail(err)
@@ -178,7 +178,7 @@ func (a *Core) attachLSP(t *Tab) {
 	for _, c := range cs {
 		c.DidOpen(t.Buf.Path, t.Lang.ID(), t.Buf.Text(), t.Buf.Version+1)
 	}
-	t.lspVersion = t.Buf.Version
+	t.lspOn.version = t.Buf.Version
 }
 
 func (a *Core) detachLSP(t *Tab) {
@@ -197,7 +197,7 @@ func (a *Core) SyncLSP() {
 
 // syncTab sends didChange for t if it was edited since the last sync.
 func (a *Core) syncTab(t *Tab) {
-	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspVersion {
+	if t.Kind != TabText || t.Lang == nil || t.Buf.Version == t.lspOn.version {
 		return
 	}
 	cs, _ := a.Lsp.clientsFor(t)
@@ -205,7 +205,7 @@ func (a *Core) syncTab(t *Tab) {
 	for _, c := range cs {
 		c.DidChange(t.Buf.Path, text, t.Buf.Version+1)
 	}
-	t.lspVersion = t.Buf.Version
+	t.lspOn.version = t.Buf.Version
 }
 
 // HoverMsg is the language server's hover text.
@@ -766,7 +766,7 @@ func (a *Core) lspStatus() string {
 	}
 	var names []string
 	root := t.Lang.FindRoot(t.Buf.Path, a.Root)
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		n := s.name
 		if s.wait != slotReady {
 			continue // not shown until it is chosen

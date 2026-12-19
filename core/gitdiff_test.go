@@ -200,7 +200,7 @@ func TestFullPreviewDoesNotBlockEditingInGitDiff(t *testing.T) {
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
 
 	tb := a.CurText()
-	tb.Preview = PreviewFull
+	tb.Md.Mode = PreviewFull
 	if a.DiffFile(tb) == nil || a.FullPreview(tb) {
 		t.Fatalf("diffFile %v fullPreview %v", a.DiffFile(tb), a.FullPreview(tb))
 	}

@@ -184,7 +184,7 @@ func TestBoundSpaceLeafInFullPreview(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol"}}
 	a.loadKeymap()
-	a.CurText().Preview = PreviewFull
+	a.CurText().Md.Mode = PreviewFull
 	a.Update(altKey("r"))
 	if a.Pal.Open {
 		t.Fatal("rename_symbol should not run over the full preview")

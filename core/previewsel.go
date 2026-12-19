@@ -47,7 +47,7 @@ func (a *Core) previewSelLive(t *Tab, w int) bool {
 // previewDoc is the document of t's preview at width w.
 func (a *Core) previewDoc(t *Tab, w int) markdown.Doc {
 	if a.previewFresh(t, w) {
-		return *t.prevCache
+		return *t.Md.cache
 	}
 	return a.renderPreview(t, w)
 }

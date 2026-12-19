@@ -101,7 +101,7 @@ func (a *App) editorBorder(t *core.Tab) input.ResizeTarget {
 		if a.core.SplitShown() {
 			return input.ResizeDiff
 		}
-	case t.Preview == core.PreviewSplit:
+	case t.Md.Mode == core.PreviewSplit:
 		return input.ResizePreview
 	}
 	return input.ResizeNone

@@ -83,7 +83,7 @@ func TestCycleSides(t *testing.T) {
 		t.Fatalf("Space g x: sides=%v", a.Sides())
 	}
 	loadSides(a)
-	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || a.curTab().head != nil {
+	if changedPaths(a) != "a.txt,u.txt" || a.Cur().ReadOnlyShown() || a.curTab().head.tab != nil {
 		t.Errorf("HEAD <- work: files=%s read-only=%v", changedPaths(a), a.Cur().ReadOnlyShown())
 	}
 

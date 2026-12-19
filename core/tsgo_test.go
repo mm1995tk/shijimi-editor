@@ -280,7 +280,7 @@ func open(t *testing.T, a *Core, path string) *Tab {
 
 func slotNames(t *Tab) []string {
 	var out []string
-	for _, s := range t.servers {
+	for _, s := range t.lspOn.servers {
 		if s.wait != slotReady {
 			out = append(out, "(waiting)")
 		} else {

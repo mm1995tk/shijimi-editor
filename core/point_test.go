@@ -246,12 +246,12 @@ func TestPointShowsTheLinesOfAFullPreview(t *testing.T) {
 	os.WriteFile(f, []byte("# a\n\nb\n"), 0o644)
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
-	a.CurText().Preview = PreviewFull
+	a.CurText().Md.Mode = PreviewFull
 	if r, _ := pointCall(a, f, "3", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}
-	if a.CurText().Preview != PreviewSplit {
-		t.Errorf("preview = %v, want the source beside it", a.CurText().Preview)
+	if a.CurText().Md.Mode != PreviewSplit {
+		t.Errorf("preview = %v, want the source beside it", a.CurText().Md.Mode)
 	}
 }
 

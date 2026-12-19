@@ -579,7 +579,7 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 		tb := a.core.CurText()
 		if preview {
-			tb.Preview = core.PreviewSplit
+			tb.Md.Mode = core.PreviewSplit
 		}
 		a.pushSizes()
 		l := a.layout()

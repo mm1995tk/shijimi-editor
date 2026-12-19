@@ -50,8 +50,8 @@ func (a *Core) WheelEditor(wheel int) {
 // WheelPreview scrolls the Markdown preview of the current tab by wheel rows
 // of the rendered document, and leaves the cursor where it is.
 func (a *Core) WheelPreview(wheel int) {
-	if t := a.Cur(); t != nil && t.Kind == TabText && t.Preview != PreviewOff {
-		t.PrevTop = max(0, t.PrevTop+wheel) // BuildPreviewPane clamps it to the end
+	if t := a.Cur(); t != nil && t.Kind == TabText && t.Md.Mode != PreviewOff {
+		t.Md.Top = max(0, t.Md.Top+wheel) // BuildPreviewPane clamps it to the end
 	}
 }
 

@@ -274,7 +274,7 @@ func TestResizeKeysEditorBorders(t *testing.T) {
 	}
 
 	// the Markdown preview: its left edge
-	a.core.CurText().Preview = core.PreviewSplit
+	a.core.CurText().Md.Mode = core.PreviewSplit
 	l := a.layout()
 	edit := a.editW(a.core.CurText(), l)
 	press(a, "l")

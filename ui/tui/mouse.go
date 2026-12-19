@@ -309,7 +309,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 					a.core.ShowCard(th, t.Buf.Path, x, y, false)
 					return nil
 				}
-			} else if t.Preview != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
+			} else if t.Md.Mode != core.PreviewOff && msg.Col >= a.editAreaW(t, l) {
 				if msg.Col == l.rightW-1 && a.previewAreaW(t, l) > 0 {
 					a.core.PreviewBarClick(t, a.previewW(t, l), l.editH, msg.Row-(l.editY-l.top))
 					return nil
@@ -317,7 +317,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 				// the preview text is read-only; a drag selects and copies it
 				if px, py := a.previewOrigin(t, l); x >= px {
 					// a click with no drag on the summary of a <details> opens or closes it
-					a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.PrevTop + y - py, Col: x - px})
+					a.core.PreviewSelStart(t, a.previewW(t, l), core.TextPos{Row: t.Md.Top + y - py, Col: x - px})
 				}
 				return nil
 			} else if ew := a.editW(t, l); ew > 0 && msg.Col == ew { // the scroll bar
@@ -560,7 +560,7 @@ func (a *App) hoverSelect(l layout, msg input.Mouse, x, y int) (handled bool) {
 // Markdown preview, in its first row.
 func (a *App) previewOrigin(t *core.Tab, l layout) (x, y int) {
 	x = l.rightX
-	if t.Preview != core.PreviewFull {
+	if t.Md.Mode != core.PreviewFull {
 		x += a.editAreaW(t, l) + 1 // the editor and the line between
 	}
 	return x, l.editY
@@ -578,7 +578,7 @@ func (a *App) previewDrag(l layout, msg input.Mouse) bool {
 		return false
 	}
 	t := a.core.CurText()
-	if t == nil || t.Preview == core.PreviewOff || a.core.DiffFile(t) != nil {
+	if t == nil || t.Md.Mode == core.PreviewOff || a.core.DiffFile(t) != nil {
 		a.core.PrevSel = core.PreviewSel{}
 		return true
 	}
@@ -589,12 +589,12 @@ func (a *App) previewDrag(l layout, msg input.Mouse) bool {
 	row := y - py
 	switch {
 	case row < 0:
-		t.PrevTop = max(0, t.PrevTop-1)
+		t.Md.Top = max(0, t.Md.Top-1)
 		row = 0
 	case row >= rows:
-		t.PrevTop++ // BuildPreviewPane keeps it inside the document
+		t.Md.Top++ // BuildPreviewPane keeps it inside the document
 		row = rows - 1
 	}
-	a.core.PreviewSelMove(t, w, core.TextPos{Row: t.PrevTop + row, Col: x - px}, msg.Action == input.MouseRelease)
+	a.core.PreviewSelMove(t, w, core.TextPos{Row: t.Md.Top + row, Col: x - px}, msg.Action == input.MouseRelease)
 	return true
 }
