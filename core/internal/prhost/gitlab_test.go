@@ -300,9 +300,8 @@ func TestGitLabMergeRequests(t *testing.T) {
 		Host:        GitLab,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 	}
-	want.Author.Login = "u"
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
 	}
@@ -1216,7 +1215,7 @@ func TestGitLabPositionOfLargeFile(t *testing.T) {
 		t.Errorf("an unchanged line: %v, %v", pos, err)
 	}
 	// without the commits there is no diff to read the line from
-	refs.BaseSha = strings.Repeat("0", 40)
+	refs = glDiffRefs{BaseSha: strings.Repeat("0", 40), StartSha: base, HeadSha: head}
 	thread3 := Thread{
 		Path:     "big.txt",
 		Lines:    prline.Line(prline.Head, 3),

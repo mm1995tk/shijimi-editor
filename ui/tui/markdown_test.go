@@ -538,19 +538,20 @@ func testMd(src string, w int, o core.MdOpts) []string {
 
 // testMedia draws the rows of m as lines of w cells.
 func (a *App) testMedia(m *core.MdMedia, w int) []string {
-	doc := core.MdDoc{
-		Lines:   m.Lines,
-		Images:  nil,
-		Copy:    nil,
-		Details: nil,
-	}
+	var images []screen.PreviewImage
 	if m.Image != nil {
-		doc.Images = []screen.PreviewImage{{
+		images = []screen.PreviewImage{{
 			Rows:  len(m.Lines),
 			Image: *m.Image,
 			Row:   0,
 			Col:   0,
 		}}
+	}
+	doc := core.MdDoc{
+		Lines:   m.Lines,
+		Images:  images,
+		Copy:    nil,
+		Details: nil,
 	}
 	return a.drawMdDoc(doc, w)
 }

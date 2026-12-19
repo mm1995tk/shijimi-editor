@@ -291,26 +291,27 @@ func readTOML(path string, schema map[string]field, user bool) (raw map[string]a
 		}}, false
 	}
 	if _, err := toml.Decode(string(data), &raw); err != nil {
-		p := Problem{
-			File:    path,
-			code:    "config.err.syntax",
-			args:    []any{err.Error()},
-			Line:    0,
-			Key:     "",
-			Warning: false,
-		}
+		line, args := 0, []any{err.Error()}
 		if pe, ok := errors.AsType[toml.ParseError](err); ok {
-			p.Line = pe.Position.Line
+			line = pe.Position.Line
 			msg := pe.Message
 			if msg == "" {
 				msg = tomlPrefix.ReplaceAllString(err.Error(), "")
 			}
 			// The decoder counts the newline that ended the line as part of the
 			// next one when it was not expected there.
-			if p.Line > 1 && strings.Contains(msg, `'\n'`) {
-				p.Line--
+			if line > 1 && strings.Contains(msg, `'\n'`) {
+				line--
 			}
-			p.args = []any{msg}
+			args = []any{msg}
+		}
+		p := Problem{
+			File:    path,
+			code:    "config.err.syntax",
+			args:    args,
+			Line:    line,
+			Key:     "",
+			Warning: false,
 		}
 		return nil, []Problem{p}, false
 	}

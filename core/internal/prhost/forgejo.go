@@ -249,7 +249,7 @@ func (p *fjPull) base() fjBranch {
 }
 
 func (p *fjPull) summary() Summary {
-	s := Summary{
+	return Summary{
 		Number:      p.Number,
 		Title:       p.Title,
 		HeadRefName: p.head().Ref,
@@ -257,10 +257,8 @@ func (p *fjPull) summary() Summary {
 		ID:          "",
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: p.User.name()},
 	}
-	s.Author.Login = p.User.name()
-	return s
 }
 
 // info is the pull request as the editor keeps it, or an error when its base
@@ -543,14 +541,15 @@ func fjThreadOf(id string) (comment, review int64, line int, path string, err er
 // loadReview reads the reviews and the comments of each, makes threads of
 // the comments, and adds the viewed marks the editor keeps.
 func (h forgejoHost) loadReview(pr *Info) (Review, error) {
-	d := Review{Viewed: map[string]bool{}, Threads: nil}
+	viewed := map[string]bool{}
+	var threads []*Thread
 	path, err := h.pullPath(pr)
 	if err != nil {
-		return d, err
+		return Review{Viewed: viewed, Threads: threads}, err
 	}
 	reviews, err := h.reviews(path)
 	if err != nil {
-		return d, err
+		return Review{Viewed: viewed, Threads: threads}, err
 	}
 	var comments []fjComment
 	for _, r := range reviews {
@@ -560,7 +559,7 @@ func (h forgejoHost) loadReview(pr *Info) (Review, error) {
 		}
 		var cs []fjComment
 		if err := h.api("GET", fmt.Sprintf("%s/reviews/%d/comments", path, r.ID), nil, &cs); err != nil {
-			return d, err
+			return Review{Viewed: viewed, Threads: threads}, err
 		}
 		for _, c := range cs {
 			// the commit goes to git: one that is no commit id is as none
@@ -571,9 +570,9 @@ func (h forgejoHost) loadReview(pr *Info) (Review, error) {
 			comments = append(comments, c)
 		}
 	}
-	d.Threads = h.threads(pr, comments)
-	d.Viewed = viewedStoreOf(pr).load(h.root, pr)
-	return d, nil
+	threads = h.threads(pr, comments)
+	viewed = viewedStoreOf(pr).load(h.root, pr)
+	return Review{Viewed: viewed, Threads: threads}, nil
 }
 
 func (h forgejoHost) reviews(pullPath string) ([]fjReview, error) {

@@ -82,18 +82,19 @@ func (a *Core) loadReview() []Effect {
 		if fetch {
 			prhost.Fetch(root, pr)
 		}
-		m := prReviewMsg{
+		sync := prhost.SyncWith(root, pr.HeadRefOid)
+		sync.NotFetched = !fetch
+		data, err := prhost.Review{Threads: nil, Viewed: nil}, error(nil)
+		if pr.ID != "" {
+			data, err = prhost.LoadReview(root, pr)
+		}
+		return prReviewMsg{
 			seq:  seq,
 			num:  pr.Number,
-			sync: prhost.SyncWith(root, pr.HeadRefOid),
-			data: prhost.Review{Threads: nil, Viewed: nil},
-			err:  nil,
+			sync: sync,
+			data: data,
+			err:  err,
 		}
-		m.sync.NotFetched = !fetch
-		if pr.ID != "" {
-			m.data, m.err = prhost.LoadReview(root, pr)
-		}
-		return m
 	})
 }
 
@@ -505,17 +506,17 @@ func (a *Core) startSubmit(event string) []Effect {
 // that went out, but not as event asked (reviewSentBut), is a sent one: the
 // host's words are shown in place of the usual ones.
 func sendReview(root string, pr *prhost.Info, event, body string, threads []*prhost.Thread) reviewSentMsg {
-	m := reviewSentMsg{
+	done := msg.T("rv.submitted", eventNames()[event])
+	err := prhost.Submit(root, pr, event, body, threads)
+	if but, ok := errors.AsType[*prhost.SentBut](err); ok {
+		done, err = but.Msg, nil
+	}
+	return reviewSentMsg{
 		num:  pr.Number,
-		done: msg.T("rv.submitted", eventNames()[event]),
+		done: done,
 		sent: threads,
-		err:  nil,
+		err:  err,
 	}
-	m.err = prhost.Submit(root, pr, event, body, threads)
-	if but, ok := errors.AsType[*prhost.SentBut](m.err); ok {
-		m.done, m.err = but.Msg, nil
-	}
-	return m
 }
 
 func (a *Core) handleReviewSent(m reviewSentMsg) []Effect {
@@ -604,10 +605,11 @@ type PrCard struct {
 // each comment a header line, then its body, with a rule between comments.
 func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 	t := c.Thread
-	var doc markdown.Doc
+	var lines []screen.Line
+	var images []screen.PreviewImage
 	for i, cm := range t.Comments {
 		if i > 0 {
-			doc.Lines = append(doc.Lines, markdown.Row(screen.Span{
+			lines = append(lines, markdown.Row(screen.Span{
 				Text:      strings.Repeat("─", w),
 				Style:     screen.StyleDim,
 				Bg:        "",
@@ -652,7 +654,7 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 				Link:      "",
 			})
 		}
-		doc.Lines = append(doc.Lines, markdown.Row(markdown.Graphemes(head).Prefix(w).Spans()...))
+		lines = append(lines, markdown.Row(markdown.Graphemes(head).Prefix(w).Spans()...))
 		body := markdown.Render(cm.Body, w, markdown.Opts{
 			Mermaid:     a.MermaidLines,
 			DetailsName: a.text(msg.T("preview.details.name")),
@@ -664,12 +666,12 @@ func (a *Core) cardDoc(c *PrCard, w int) markdown.Doc {
 			DetailsHint: nil,
 		}, LexSpans)
 		for _, im := range body.Images {
-			im.Row += len(doc.Lines)
-			doc.Images = append(doc.Images, im)
+			im.Row += len(lines)
+			images = append(images, im)
 		}
-		doc.Lines = append(doc.Lines, body.Lines...)
+		lines = append(lines, body.Lines...)
 	}
-	return doc
+	return markdown.Doc{Lines: lines, Images: images, Copy: nil, Details: nil}
 }
 
 // CardSize is the open card's content width and most rows in an area areaW x
@@ -711,34 +713,37 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 		Total: len(doc.Lines),
 		Left:  0,
 	}
-	ov := screen.Overlay{
+	var pane string
+	var at *screen.Pos
+	if t := a.fileTab(a.CurText()); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
+		pane, at = a.markPlace(t, c.Thread)
+	}
+	var lines []screen.Line
+	for i, l := range doc.Lines[top:end] {
+		l.No = top + i
+		lines = append(lines, l)
+	}
+	var images []screen.PreviewImage
+	for _, im := range doc.Images {
+		if im.Row < end && im.Row+im.Rows > top {
+			images = append(images, im)
+		}
+	}
+	return screen.Overlay{
 		Kind:      screen.OverlayReviewCard,
 		View:      &viewport,
 		Hint:      a.cardHint(c),
-		Pane:      "",
-		At:        nil,
+		Pane:      pane,
+		At:        at,
 		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
+		Lines:     lines,
 		Items:     nil,
 		Active:    0,
 		Field:     nil,
 		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
+		Images:    images,
 		Compose:   nil,
 	}
-	if t := a.fileTab(a.CurText()); t != nil && t.Buf.Path != "" && a.RepoPath(t.Buf.Path) == c.Path {
-		ov.Pane, ov.At = a.markPlace(t, c.Thread)
-	}
-	for i, l := range doc.Lines[top:end] {
-		l.No = top + i
-		ov.Lines = append(ov.Lines, l)
-	}
-	for _, im := range doc.Images {
-		if im.Row < end && im.Row+im.Rows > top {
-			ov.Images = append(ov.Images, im)
-		}
-	}
-	return ov
 }
 
 func relTime(t time.Time) msg.Msg {
@@ -1044,33 +1049,43 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 		Left:  0,
 		Total: 0,
 	}
-	compose := screen.Compose{Text: c.Ta.Value(), Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: msg.Msg{Key: "", Args: nil}}
-	ov := screen.Overlay{
+	hint := msg.T("rv.hint.input")
+	if c.orig != nil {
+		hint = msg.T("rv.hint.inputsugg")
+	}
+	text := c.Ta.Value()
+	label := msg.Msg{Key: "", Args: nil}
+	var lines []screen.Line
+	var images []screen.PreviewImage
+	if previewRows > 0 {
+		label = msg.T("rv.preview")
+		lines, images = a.composerPreview(text, iw, previewRows-1)
+	}
+	compose := screen.Compose{Text: text, Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: label}
+	return screen.Overlay{
 		Kind:      screen.OverlayReviewCard,
 		Title:     c.Title,
-		Hint:      msg.T("rv.hint.input"),
+		Hint:      hint,
 		View:      &viewport,
 		Compose:   &compose,
 		Pane:      "",
 		At:        nil,
-		Lines:     nil,
+		Lines:     lines,
 		Items:     nil,
 		Active:    0,
 		Field:     nil,
 		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
+		Images:    images,
 	}
-	if c.orig != nil {
-		ov.Hint = msg.T("rv.hint.inputsugg")
+}
+
+// composerPreview is the first rows lines of text rendered as markdown at
+// width w, and the images on them; nothing when text is blank.
+func (a *Core) composerPreview(text string, w, rows int) ([]screen.Line, []screen.PreviewImage) {
+	if strings.TrimSpace(text) == "" {
+		return nil, nil
 	}
-	if previewRows <= 0 {
-		return ov
-	}
-	ov.Compose.PreviewLabel = msg.T("rv.preview")
-	if strings.TrimSpace(ov.Compose.Text) == "" {
-		return ov
-	}
-	doc := markdown.Render(ov.Compose.Text, iw, markdown.Opts{
+	doc := markdown.Render(text, w, markdown.Opts{
 		Mermaid:     a.MermaidLines,
 		DetailsName: a.text(msg.T("preview.details.name")),
 		Image:       nil,
@@ -1080,17 +1095,19 @@ func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 		DetailsOpen: nil,
 		DetailsHint: nil,
 	}, LexSpans)
-	n := min(len(doc.Lines), previewRows-1)
+	n := min(len(doc.Lines), rows)
+	var lines []screen.Line
 	for i, l := range doc.Lines[:n] {
 		l.No = i
-		ov.Lines = append(ov.Lines, l)
+		lines = append(lines, l)
 	}
+	var images []screen.PreviewImage
 	for _, im := range doc.Images {
 		if im.Row < n {
-			ov.Images = append(ov.Images, im)
+			images = append(images, im)
 		}
 	}
-	return ov
+	return lines, images
 }
 
 // reviewMermaid returns the mermaid blocks of the open card and editor.

@@ -783,23 +783,9 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 		start = c.Sel - n + 1
 	}
 	at := ToScreenPos(c.Tab.Buf.Cur)
-	ov := screen.Overlay{
-		Kind:      screen.OverlayCompletion,
-		Pane:      c.Tab.Path(),
-		At:        &at,
-		Active:    c.Sel - start,
-		Title:     msg.Msg{Key: "", Args: nil},
-		Lines:     nil,
-		Items:     nil,
-		Field:     nil,
-		View:      nil,
-		Hint:      msg.Msg{Key: "", Args: nil},
-		CopyLabel: msg.Msg{Key: "", Args: nil},
-		Images:    nil,
-		Compose:   nil,
-	}
+	var items []screen.Item
 	for _, it := range c.Items[start : start+n] {
-		ov.Items = append(ov.Items, screen.Item{
+		items = append(items, screen.Item{
 			Label:   msg.S(it.Label),
 			Detail:  msg.S(it.Detail),
 			Kind:    msg.S(completionKinds[it.Kind]),
@@ -807,7 +793,21 @@ func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
 			Group:   false,
 		})
 	}
-	return ov
+	return screen.Overlay{
+		Kind:      screen.OverlayCompletion,
+		Pane:      c.Tab.Path(),
+		At:        &at,
+		Active:    c.Sel - start,
+		Title:     msg.Msg{Key: "", Args: nil},
+		Lines:     nil,
+		Items:     items,
+		Field:     nil,
+		View:      nil,
+		Hint:      msg.Msg{Key: "", Args: nil},
+		CopyLabel: msg.Msg{Key: "", Args: nil},
+		Images:    nil,
+		Compose:   nil,
+	}
 }
 
 func (a *Core) lspStatus() string {

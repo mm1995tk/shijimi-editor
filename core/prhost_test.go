@@ -151,10 +151,9 @@ func TestGitHubPRCommands(t *testing.T) {
 		IsDraft:     true,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 		Host: "",
 	}
-	want.Author.Login = "u"
 	if *pr != want {
 		t.Errorf("pr = %+v", *pr)
 	}

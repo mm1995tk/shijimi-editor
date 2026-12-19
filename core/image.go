@@ -191,7 +191,13 @@ func (v *ImageView) RowsFor(w int) int {
 // are what Image.Blob names). It changes nothing.
 func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 	v := t.Img
-	p := screen.Pane{
+	var img *screen.ImageRef
+	if v.Err == nil {
+		b := v.Img.Bounds()
+		imageRef := screen.ImageRef{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
+		img = &imageRef
+	}
+	return screen.Pane{
 		ID:   v.Path,
 		Kind: screen.KindImage,
 		Title: screen.Title{
@@ -218,17 +224,11 @@ func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 		CurLine:    0,
 		Cursors:    nil,
 		Selections: nil,
-		Image:      nil,
+		Image:      img,
 		Diff:       nil,
 		Preview:    nil,
 		Dim:        false,
 	}
-	if v.Err == nil {
-		b := v.Img.Bounds()
-		imageRef := screen.ImageRef{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
-		p.Image = &imageRef
-	}
-	return p
 }
 
 // BlobImage is the image that a Blob names (the TUI draws it, image_draw.go): a local file, which may

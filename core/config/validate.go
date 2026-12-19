@@ -406,16 +406,17 @@ func validate(raw map[string]any, schema map[string]field, file, text string, us
 }
 
 func (v *validator) add(path []string, code string, args ...any) {
+	line := 0
+	if v.lines != nil {
+		line = v.lines.find(path)
+	}
 	p := Problem{
 		File:    v.file,
 		Key:     pathString(path),
 		code:    code,
 		args:    args,
 		Warning: code == codeUnknown,
-		Line:    0,
-	}
-	if v.lines != nil {
-		p.Line = v.lines.find(path)
+		Line:    line,
 	}
 	v.out = append(v.out, p)
 }

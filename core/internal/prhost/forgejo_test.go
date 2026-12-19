@@ -321,9 +321,8 @@ func TestForgejoPullRequests(t *testing.T) {
 		Host:        Forgejo,
 		Author: struct {
 			Login string "json:\"login\""
-		}{Login: ""},
+		}{Login: "u"},
 	}
-	want.Author.Login = "u"
 	pr, err := h.viewPR(7)
 	if err != nil || *pr != want {
 		t.Errorf("pr = %+v, %v", pr, err)

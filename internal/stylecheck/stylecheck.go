@@ -5,6 +5,8 @@
 //   - A struct literal names its fields: T{A: 1, B: 2}, never T{1, 2}.
 //   - A pointer to a new struct is taken from a variable: x := T{...} and &x,
 //     never &T{...}.
+//   - A struct made in a function gets its fields in its literal: after
+//     var x T, x := T{...} or x := new(T), no x.F = ... follows.
 package stylecheck
 
 import (
@@ -162,6 +164,91 @@ func checkFile(fset *token.FileSet, f *ast.File, info *types.Info) []Finding {
 		case *ast.UnaryExpr:
 			if cl, ok := n.X.(*ast.CompositeLit); ok && n.Op == token.AND && isStruct(info.TypeOf(cl)) {
 				report(n, "&T{...}: make the value with x := T{...} and pass &x")
+			}
+		case *ast.FuncDecl:
+			if n.Body != nil {
+				out = append(out, checkAssigns(fset, n.Body, info)...)
+			}
+		case *ast.FuncLit:
+			out = append(out, checkAssigns(fset, n.Body, info)...)
+		}
+		return true
+	})
+	return out
+}
+
+// made reports whether e makes a new struct value: T{...} or new(T).
+func made(e ast.Expr, info *types.Info) bool {
+	switch e := ast.Unparen(e).(type) {
+	case *ast.CompositeLit:
+		return isStruct(info.TypeOf(e))
+	case *ast.CallExpr:
+		if id, ok := e.Fun.(*ast.Ident); ok && id.Name == "new" && len(e.Args) == 1 {
+			if _, ok := info.Uses[id].(*types.Builtin); ok {
+				return isStruct(info.TypeOf(e.Args[0]))
+			}
+		}
+	}
+	return false
+}
+
+// checkAssigns finds x.F = ... after x was made in body (var x T, x := T{...},
+// x := new(T)). The literals of functions inside body are checked on their own.
+func checkAssigns(fset *token.FileSet, body *ast.BlockStmt, info *types.Info) []Finding {
+	fresh := map[types.Object]bool{}
+	var out []Finding
+	ast.Inspect(body, func(n ast.Node) bool {
+		switch n := n.(type) {
+		case *ast.FuncLit:
+			return false
+		case *ast.DeclStmt:
+			gd, ok := n.Decl.(*ast.GenDecl)
+			if !ok || gd.Tok != token.VAR {
+				return true
+			}
+			for _, s := range gd.Specs {
+				vs := s.(*ast.ValueSpec)
+				for i, name := range vs.Names {
+					obj := info.Defs[name]
+					if obj == nil {
+						continue
+					}
+					if len(vs.Values) == 0 && isStruct(obj.Type()) || i < len(vs.Values) && made(vs.Values[i], info) {
+						fresh[obj] = true
+					}
+				}
+			}
+		case *ast.AssignStmt:
+			if n.Tok == token.DEFINE && len(n.Lhs) == len(n.Rhs) {
+				for i, l := range n.Lhs {
+					if id, ok := l.(*ast.Ident); ok {
+						if obj := info.Defs[id]; obj != nil && made(n.Rhs[i], info) {
+							fresh[obj] = true
+						}
+					}
+				}
+			}
+			if n.Tok != token.ASSIGN {
+				return true
+			}
+			for _, l := range n.Lhs {
+				sel, ok := ast.Unparen(l).(*ast.SelectorExpr)
+				if !ok {
+					continue
+				}
+				root := sel.X
+				for {
+					if s, ok := ast.Unparen(root).(*ast.SelectorExpr); ok {
+						root = s.X
+						continue
+					}
+					break
+				}
+				if id, ok := ast.Unparen(root).(*ast.Ident); ok && fresh[info.Uses[id]] {
+					if s := info.Selections[sel]; s != nil && s.Kind() == types.FieldVal {
+						out = append(out, Finding{Pos: fset.Position(l.Pos()), Rule: id.Name + ".F = ... after " + id.Name + " was made: give the field in the literal"})
+					}
+				}
 			}
 		}
 		return true

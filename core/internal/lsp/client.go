@@ -967,27 +967,28 @@ func parseCodeAction(raw json.RawMessage) (CodeAction, bool) {
 			Raw:         nil,
 		}, false
 	}
-	out := CodeAction{
+	var edit WorkspaceEdit
+	if len(a.Edit) > 0 {
+		edit = parseWorkspaceEdit(a.Edit)
+	}
+	var cmd Command
+	var command *Command
+	var name string
+	if json.Unmarshal(a.Command, &name) == nil {
+		if json.Unmarshal(raw, &cmd) == nil {
+			command = &cmd
+		}
+	} else if json.Unmarshal(a.Command, &cmd) == nil && cmd.Command != "" {
+		command = &cmd
+	}
+	return CodeAction{
 		Title:       a.Title,
 		Kind:        a.Kind,
 		IsPreferred: a.IsPreferred,
 		Raw:         raw,
-		Edit:        nil,
-		Command:     nil,
-	}
-	if len(a.Edit) > 0 {
-		out.Edit = parseWorkspaceEdit(a.Edit)
-	}
-	var cmd Command
-	var name string
-	if json.Unmarshal(a.Command, &name) == nil {
-		if json.Unmarshal(raw, &cmd) == nil {
-			out.Command = &cmd
-		}
-	} else if json.Unmarshal(a.Command, &cmd) == nil && cmd.Command != "" {
-		out.Command = &cmd
-	}
-	return out, true
+		Edit:        edit,
+		Command:     command,
+	}, true
 }
 
 // ResolveCodeAction fills in an action's edit via codeAction/resolve when the

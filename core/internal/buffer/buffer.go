@@ -1029,10 +1029,9 @@ func (b *Buffer) SetCursor(row, vis int, extend bool) {
 // starts on. The cursor goes where SetCursor puts it.
 func (b *Buffer) StartDrag(row, vis int) {
 	b.SetCursor(row, vis, false)
-	s := Pos{Row: b.Cur.Row, Col: 0}
-	line := b.Lines[s.Row]
+	line := b.Lines[b.Cur.Row]
 	col, ok := charAtVisual(line, vis)
-	s.Col = col
+	s := Pos{Row: b.Cur.Row, Col: col}
 	e := s
 	if ok {
 		e.Col++

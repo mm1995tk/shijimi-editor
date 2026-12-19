@@ -580,8 +580,19 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	}
 	t.Md.Top, t.Md.cur = top, t.Buf.Cur
 	end := min(len(all), top+rows)
-	previewInfo := screen.PreviewInfo{Top: top, Rows: len(all), Images: []screen.PreviewImage{}}
-	p := screen.Pane{
+	var lines []screen.Line
+	for i, l := range all[top:end] {
+		l.No = top + i
+		lines = append(lines, l)
+	}
+	images := []screen.PreviewImage{}
+	for _, im := range doc.Images {
+		if im.Row < end && im.Row+im.Rows > top {
+			images = append(images, im)
+		}
+	}
+	previewInfo := screen.PreviewInfo{Top: top, Rows: len(all), Images: images}
+	return screen.Pane{
 		ID:   t.Path() + "#preview",
 		Kind: screen.KindPreview,
 		Title: screen.Title{
@@ -605,7 +616,7 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 		},
 		CurLine:    t.Buf.Cur.Row,
 		Preview:    &previewInfo,
-		Lines:      nil,
+		Lines:      lines,
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,
@@ -613,16 +624,6 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 		Diff:       nil,
 		Dim:        false,
 	}
-	for i, l := range all[top:end] {
-		l.No = top + i
-		p.Lines = append(p.Lines, l)
-	}
-	for _, im := range doc.Images {
-		if im.Row < end && im.Row+im.Rows > top {
-			p.Preview.Images = append(p.Preview.Images, im)
-		}
-	}
-	return p
 }
 
 // PreviewDetailsAt returns the ID of the <details> whose summary is on row of
