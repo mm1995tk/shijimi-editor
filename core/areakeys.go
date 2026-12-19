@@ -250,9 +250,9 @@ func (a *Core) activeArea() Area {
 		return AreaSearch
 	case a.Pal.Open || a.Composer != nil || a.Confirm != nil:
 		return AreaNone
-	case a.props.Len() > 0:
+	case a.ide.props.Len() > 0:
 		return AreaProposal
-	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.changesSpace:
+	case a.Ctx != nil || a.Cmd.Open || a.InResizeMode() || a.gui.changesSpace:
 		return AreaNone
 	case a.Card != nil && !a.Card.ByPointer:
 		return AreaCard

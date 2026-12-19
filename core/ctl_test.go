@@ -108,7 +108,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		t.Error("refused when the shj shows the list itself")
 	}
 	a.SetChangesInGUI(true)
-	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "space"}); !r.OK || !a.changesSpace {
+	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "space"}); !r.OK || !a.gui.changesSpace {
 		t.Errorf("space: %+v", r)
 	}
 	// The next key is the Space's, with the keys of any editor.
@@ -119,15 +119,15 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	}
 	before := a.CurText().Buf.Cur
 	a.HandleKey(input.Key{Code: 'w', Text: "w"})
-	if !a.changesSpace || a.Pending != "space w" {
-		t.Errorf("after w: changesSpace=%v pending=%q", a.changesSpace, a.Pending)
+	if !a.gui.changesSpace || a.Pending != "space w" {
+		t.Errorf("after w: changesSpace=%v pending=%q", a.gui.changesSpace, a.Pending)
 	}
-	if !a.changesSpace {
+	if !a.gui.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
 	a.HandleKey(input.Key{Code: 'l', Text: "l"})
-	if a.changesSpace || a.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
-		t.Errorf("after l: changesSpace=%v pending=%q", a.changesSpace, a.Pending)
+	if a.gui.changesSpace || a.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
+		t.Errorf("after l: changesSpace=%v pending=%q", a.gui.changesSpace, a.Pending)
 	}
 	a.Pending = ""
 	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "r"}); !r.OK {

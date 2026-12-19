@@ -65,7 +65,7 @@ func (a *Core) SearchOpen() bool { return a.Search.Open }
 func (a *Core) ContextOpen() bool { return a.Ctx != nil }
 
 // ProposalsOpen reports whether an agent's changes are waiting for a decision.
-func (a *Core) ProposalsOpen() bool { return a.props.Len() > 0 }
+func (a *Core) ProposalsOpen() bool { return a.ide.props.Len() > 0 }
 
 // CommandLineOpen reports whether the ":" / "/" line replaces the status line.
 func (a *Core) CommandLineOpen() bool { return a.Cmd.Open }

@@ -316,8 +316,8 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 	} else {
 		out = cmd.run(a, c)
 	}
-	if insertCommands[bd.name] && a.Mode == ModeInsert && !a.replaying {
-		a.recIns = &insertRecord{bd: bd, count: count, hadCount: hadCount}
+	if insertCommands[bd.name] && a.Mode == ModeInsert && !a.dot.replaying {
+		a.dot.rec = &insertRecord{bd: bd, count: count, hadCount: hadCount}
 	}
 	return out
 }
@@ -327,6 +327,14 @@ func (a *Core) runBinding(bd binding, b *buffer.Buffer, ext bool, count int, had
 var insertCommands = map[string]bool{
 	"insert_mode": true, "append_mode": true, "insert_at_line_start": true, "insert_at_line_end": true,
 	"open_below": true, "open_above": true, "change_selection": true, "change_selection_noyank": true,
+}
+
+// dotRepeat is what "." repeats: the last insert, the one being recorded until
+// Esc, and whether "." is running (then nothing is recorded).
+type dotRepeat struct {
+	last      *insertRecord
+	rec       *insertRecord
+	replaying bool
 }
 
 // insertRecord is one insert: the command that began it and what followed.
@@ -349,12 +357,12 @@ type insertStep struct {
 // repeatLastInsert replays the last insert: the command that entered insert
 // mode, the keys typed, and Esc. Nothing happens before the first insert.
 func (a *Core) repeatLastInsert(b *buffer.Buffer, ext bool) []Effect {
-	r := a.lastIns
-	if r == nil || a.replaying {
+	r := a.dot.last
+	if r == nil || a.dot.replaying {
 		return nil
 	}
-	a.replaying = true
-	defer func() { a.replaying = false }()
+	a.dot.replaying = true
+	defer func() { a.dot.replaying = false }()
 	cmds := [][]Effect{a.runBinding(r.bd, b, ext, r.count, r.hadCount)}
 	for _, s := range r.steps {
 		if a.Mode != ModeInsert {

@@ -105,8 +105,8 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	a.OpenFile(f)
 	args := map[string]any{"old_file_path": f, "new_file_path": f, "new_file_contents": "one\n2\nthree\n", "tab_name": "edit"}
 	ch, _, done := ideCallRaw(a, "openDiff", args)
-	if done || a.props.Len() != 1 {
-		t.Fatalf("done=%v props=%d", done, a.props.Len())
+	if done || a.ide.props.Len() != 1 {
+		t.Fatalf("done=%v props=%d", done, a.ide.props.Len())
 	}
 	a.Update(input.Key{Code: input.KeyEnter})
 	r := <-ch
@@ -116,7 +116,7 @@ func TestIDEOpenDiffAccept(t *testing.T) {
 	if b, _ := os.ReadFile(f); string(b) != "one\ntwo\nthree\n" {
 		t.Errorf("editor wrote the file; Claude Code does that: %q", b)
 	}
-	if a.props.Len() != 0 {
+	if a.ide.props.Len() != 0 {
 		t.Error("proposal remains")
 	}
 }
@@ -156,13 +156,13 @@ func TestIDECloseAndCancel(t *testing.T) {
 		t.Errorf("close_tab status = %q", a.Msg)
 	}
 	a.cancelProposal(c3)
-	if a.props.Len() != 1 || a.props.First().Name != "two" {
-		t.Errorf("props after cancel = %d", a.props.Len())
+	if a.ide.props.Len() != 1 || a.ide.props.First().Name != "two" {
+		t.Errorf("props after cancel = %d", a.ide.props.Len())
 	}
 	if _, r, _ := ideCallRaw(a, "closeAllDiffTabs", nil); r.Content[0].Text != "CLOSED_1_DIFF_TABS" {
 		t.Errorf("closeAll = %+v", r)
 	}
-	if a.props.Len() != 0 {
+	if a.ide.props.Len() != 0 {
 		t.Error("proposals remain")
 	}
 }

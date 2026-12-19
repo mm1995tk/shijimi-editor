@@ -11,7 +11,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/input"
 	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
@@ -35,18 +34,9 @@ const (
 // keeps what only a terminal has: which regions are
 // shown, the terminal panel and the pane sizes the user picked.
 type Core struct {
-	sizes        input.Sizes  // the sizes the UI last gave (SetSizes)
-	layout       input.Layout // the regions the UI last said it shows (SetLayout)
-	treeHidden   bool         // the file tree is not in the sidebar (SetTreeHidden)
-	changesInGUI bool         // the GUI shows the CHANGES of the diff mode against HEAD (SetChangesInGUI)
-	// changesPRInGUI: the GUI shows those against a pull request too (SetChangesPRInGUI).
-	changesPRInGUI bool
-	// guiExplorer asks the GUI to focus its file explorer (SetGUIExplorer); nil outside a GUI workspace.
-	guiExplorer func() error
-	// guiChanges asks the GUI to focus its CHANGES list (SetGUIChanges); nil outside a GUI workspace.
-	guiChanges func() error
-	// changesSpace: the next key follows a Space pressed in the GUI CHANGES list (changes-key).
-	changesSpace bool
+	sizes  input.Sizes  // the sizes the UI last gave (SetSizes)
+	layout input.Layout // the regions the UI last said it shows (SetLayout)
+	gui    guiFront     // what the GUI around the editor (kisui-terminal) shows and asks for (layout.go)
 	// keyHelp is the place whose `?` list is open (AreaNone: none). See areakeys.go.
 	keyHelp Area
 
@@ -54,12 +44,10 @@ type Core struct {
 	GitTop         string
 	Cfg            *config.Config
 	keymap         helixKeymap
-	lastIns        *insertRecord // what "." repeats
-	recIns         *insertRecord // the insert being recorded, until Esc
-	replaying      bool          // "." is running; do not record
-	port           Port          // the UI's side of what the core cannot do itself (New)
-	releases       bool          // the terminal reports key releases (the ReleasesReported input)
-	copyOnOpenFail string        // the URL openPRURL asked to open: copy it if that fails
+	dot            dotRepeat // what "." repeats (helixkeys.go)
+	port           Port      // the UI's side of what the core cannot do itself (New)
+	releases       bool      // the terminal reports key releases (the ReleasesReported input)
+	copyOnOpenFail string    // the URL openPRURL asked to open: copy it if that fails
 	Lsp            *lspManager
 	Focus          Focus
 	Explorer       *Explorer
@@ -70,8 +58,7 @@ type Core struct {
 	wsClient       *lsp.Client  // server the project symbol picker asks
 	Search         *SearchPanel
 	Tabs           []*Tab
-	jumps          []jumpLoc // positions to return to (Ctrl+O / Ctrl+I)
-	jumpIdx        int       // where in jumps the user is; len(jumps) = at the newest
+	jumps          jumpList // positions to return to (Ctrl+O / Ctrl+I; jumplist.go)
 	Active         int
 	Branch         string
 	Gd             gitDiff
@@ -110,11 +97,7 @@ type Core struct {
 	noteFit  noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
 	Tour     *Tour       // the tour being shown (tour.go); nil = none
 
-	// Claude Code IDE integration (see ide.go)
-	ide       *ide.Server
-	props     ide.Proposals // agent changes waiting for the user's decision
-	propShown *ProposalView // the first of them as drawn (PropView)
-	selTrack  ide.SelectionTracker
+	ide ideLink // the Claude Code IDE integration (idecall.go, ideproposal.go)
 
 	// PrevSel is the text of the Markdown preview picked with the mouse.
 	PrevSel PreviewSel
@@ -773,7 +756,7 @@ func (a *Core) TrackLast() {
 
 // ToggleSide shows or hides the sidebar.
 func (a *Core) ToggleSide() {
-	if a.single || (a.treeHidden && !a.ChangesListShown()) {
+	if a.single || (a.gui.treeHidden && !a.ChangesListShown()) {
 		return // nothing to show or hide: the tree is elsewhere and there is no CHANGES list
 	}
 	a.SetSide(!a.SideShown())
@@ -1110,7 +1093,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.Confirm != nil {
 		return a.handleConfirmKey(key)
 	}
-	if a.props.Len() > 0 {
+	if a.ide.props.Len() > 0 {
 		return a.handleProposalKey(in)
 	}
 	if a.Ctx != nil {
@@ -1129,9 +1112,9 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		a.port.ResizeKey(key)
 		return nil
 	}
-	if a.changesSpace {
+	if a.gui.changesSpace {
 		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
-		a.changesSpace = false
+		a.gui.changesSpace = false
 		if key == "esc" {
 			a.Pending = ""
 			return nil
@@ -1141,7 +1124,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		}
 		cmd := a.spaceKey(key)
 		// A group of the Space tree waits for one more key, which follows the same way.
-		a.changesSpace = a.InSpaceTree()
+		a.gui.changesSpace = a.InSpaceTree()
 		return cmd
 	}
 	if a.Card != nil {
@@ -1225,7 +1208,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	}
 	t := a.Cur()
 	if t == nil {
-		if a.treeHidden {
+		if a.gui.treeHidden {
 			// The keys stay in the editor with no tab to show: the Space leader works
 			// here as it does in the tree.
 			if a.InSpaceTree() {

@@ -1093,7 +1093,7 @@ func (a *Core) BodyH() int {
 // each keep at least MinSideSectionH rows. Without a tree
 // (SetTreeHidden) it is 0, and CHANGES has the whole sidebar.
 func (a *Core) ExplorerH() int {
-	if a.treeHidden {
+	if a.gui.treeHidden {
 		return 0
 	}
 	if a.Gd.On {
@@ -1759,8 +1759,8 @@ func (a *Core) focusChangesList() []Effect {
 	if a.ChangesListInGUI() {
 		// The list is the GUI's: ask it for the focus. When it cannot (a kisui from
 		// before the request), there is no list of ours to move to.
-		if a.guiChanges != nil {
-			_ = a.guiChanges()
+		if a.gui.focusChanges != nil {
+			_ = a.gui.focusChanges()
 		}
 		return nil
 	}

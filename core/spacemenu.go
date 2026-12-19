@@ -319,7 +319,7 @@ func (a *Core) SpaceMenu() (title msg.Msg, items []KeyItem, ok bool) {
 // spaceTreeFocus is Space e: go to the file tree.
 func (a *Core) spaceTreeFocus() []Effect {
 	// The tree is the GUI's: ask it for the focus instead of moving to our own.
-	if a.treeHidden && a.guiExplorer != nil && a.guiExplorer() == nil {
+	if a.gui.treeHidden && a.gui.focusExplorer != nil && a.gui.focusExplorer() == nil {
 		return nil
 	}
 	a.SetSide(true)

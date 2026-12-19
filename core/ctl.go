@@ -83,9 +83,9 @@ func (a *Core) ctlChangesKey(line string) (CtlResponse, []Effect) {
 	if !a.ChangesListInGUI() {
 		return CtlResponse{Error: msg.T("ctl.nochangeslist")}, nil
 	}
-	a.changesSpace = false
+	a.gui.changesSpace = false
 	if line == "space" {
-		a.changesSpace = true
+		a.gui.changesSpace = true
 		return CtlResponse{OK: true}, nil
 	}
 	return CtlResponse{OK: true}, a.handleChangesKey(k)

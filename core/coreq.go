@@ -29,7 +29,7 @@ func (a *Core) FocusIs(f Focus) bool { return a.Focus == f }
 func (a *Core) FollowCursor() { a.Follow = true }
 
 // ProposalCount is the number of agent changes waiting for the user.
-func (a *Core) ProposalCount() int { return a.props.Len() }
+func (a *Core) ProposalCount() int { return a.ide.props.Len() }
 
 // LspEvents is where the language servers send what they have to say.
 func (a *Core) LspEvents() <-chan lsp.Event { return a.Lsp.events }

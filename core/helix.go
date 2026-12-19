@@ -200,7 +200,7 @@ func (a *Core) helixNormalKey(b *buffer.Buffer, key string, ext bool, count int,
 func (a *Core) PageSize() int { return max(1, a.EditRows()-2) }
 
 func (a *Core) enterInsert() []Effect {
-	a.recIns = nil
+	a.dot.rec = nil
 	a.Mode = ModeInsert
 	return nil
 }
@@ -301,11 +301,11 @@ func (a *Core) helixPending(p, key string, msg input.Key) []Effect {
 
 func (a *Core) handleInsertKey(msg input.Key) []Effect {
 	cmd := a.insertKey(msg)
-	if a.recIns != nil && !a.replaying {
+	if a.dot.rec != nil && !a.dot.replaying {
 		if a.Mode == ModeInsert {
-			a.recIns.steps = append(a.recIns.steps, insertStep{key: msg})
+			a.dot.rec.steps = append(a.dot.rec.steps, insertStep{key: msg})
 		} else {
-			a.lastIns, a.recIns = a.recIns, nil // left insert mode: the record is complete
+			a.dot.last, a.dot.rec = a.dot.rec, nil // left insert mode: the record is complete
 		}
 	}
 	return cmd

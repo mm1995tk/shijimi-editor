@@ -713,7 +713,7 @@ func (a *Core) acceptCompletion() {
 		a.startSnippet(c.Tab, start, text)
 		return
 	}
-	if r := a.recIns; r != nil && !a.replaying && start.Row == b.Cur.Row {
+	if r := a.dot.rec; r != nil && !a.dot.replaying && start.Row == b.Cur.Row {
 		r.steps = append(r.steps, insertStep{completion: true, text: text, back: b.Cur.Col - start.Col})
 	}
 	b.SelectRange(start, b.Cur)
