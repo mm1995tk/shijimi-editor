@@ -3,6 +3,7 @@ package tui
 import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
 // Pane resizing. The sizes the user picked are kept on the App, so they
@@ -154,9 +155,9 @@ func (a *App) borderLit(l layout, b input.ResizeTarget) bool {
 // separator is the │ of border b, lit or not (see borderLit).
 func (a *App) separator(l layout, b input.ResizeTarget) string {
 	if a.borderLit(l, b) {
-		return stSeparatorLit.Render("│")
+		return theme.StSeparatorLit.Render("│")
 	}
-	return stSeparator.Render("│")
+	return theme.StSeparator.Render("│")
 }
 
 // pctToward is the share that gives n cells of avail, or failing that the

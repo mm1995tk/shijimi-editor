@@ -7,6 +7,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/input"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // mouse.go is where a pointer on the screen is worked out: which cell it is
@@ -507,9 +508,9 @@ func (a *App) copyButtonHit(l layout, msg input.Mouse) bool {
 	}
 	w := l.rightW
 	if a.diffHeaderShown() { // the header of a diff: the hint takes its width first
-		w -= diffHintWidth(diffHint(a.core.DiffFor(t)))
+		w -= draw.DiffHintWidth(draw.DiffHint(a.core.DiffFor(t)))
 	}
-	bw := titleCopyWidth(a.core.TitleOf(t), w, a.core.Cfg.Editor.FileIcons) // the same width as drawDiffHeader
+	bw := draw.TitleCopyWidth(a.core.TitleOf(t), w, a.core.Cfg.Editor.FileIcons) // the same width as draw.DiffHeader
 	return bw > 0 && msg.Col >= 0 && msg.Col < bw
 }
 

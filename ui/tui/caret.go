@@ -5,6 +5,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/caret"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
 // SetCaret hands the app the output writer, which keeps the terminal's cursor
@@ -40,10 +41,10 @@ func (a *App) caretCursor(l layout) *tea.Cursor {
 func (a *App) restPos(l layout) (x, y int, ok bool) {
 	switch {
 	case a.core.FocusIs(core.FocusExplorer) && a.core.SideVisible() && !a.core.GUI.TreeHidden():
-		for i, r := range explorerRows(a.core.Explorer, a.core.ExplorerH(), "") {
-			if r.selected {
+		for i, r := range draw.ExplorerRows(a.core.Explorer, a.core.ExplorerH(), "") {
+			if r.Selected {
 				// The first row of the sidebar is its title.
-				return sideRowX(r.depth, l), l.top + 1 + i, true
+				return sideRowX(r.Depth, l), l.top + 1 + i, true
 			}
 		}
 	case a.core.FocusIs(core.FocusChanges) && a.core.SideVisible() && a.core.ChangesListShown():
