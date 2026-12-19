@@ -1,4 +1,4 @@
-package core
+package markdown
 
 import (
 	"strings"
@@ -7,10 +7,10 @@ import (
 )
 
 // nestingDepth is how deep the blocks nest.
-func nestingDepth(blocks []MdBlock) int {
+func nestingDepth(blocks []Block) int {
 	d := 0
 	for _, b := range blocks {
-		if b.Kind == MdQuote || b.Kind == MdDetails {
+		if b.Kind == Quote || b.Kind == Details {
 			d = max(d, 1+nestingDepth(b.Inner))
 		}
 	}
@@ -41,7 +41,7 @@ func TestManyDetailsAreQuick(t *testing.T) {
 	for name, src := range cases {
 		for how, chooser := range choosers {
 			start := time.Now()
-			doc := RenderMarkdown(src, 80, MdOpts{DetailsOpen: chooser})
+			doc := Render(src, 80, Opts{DetailsOpen: chooser}, plainLex)
 			took := time.Since(start)
 			if took > 100*time.Millisecond {
 				t.Errorf("%s, %s: took %v", name, how, took)
@@ -50,7 +50,7 @@ func TestManyDetailsAreQuick(t *testing.T) {
 				t.Errorf("%s, %s: nothing is shown", name, how)
 			}
 		}
-		if d := nestingDepth(ParseMarkdown(src, false)); d > mdMaxNesting {
+		if d := nestingDepth(Parse(src, false)); d > mdMaxNesting {
 			t.Errorf("%s: nests %d deep, more than %d", name, d, mdMaxNesting)
 		}
 	}
@@ -58,11 +58,11 @@ func TestManyDetailsAreQuick(t *testing.T) {
 
 func TestNestingUpToTheLimit(t *testing.T) {
 	src := strings.Repeat("<details><summary>S</summary>\n", mdMaxNesting) + "body\n" + strings.Repeat("</details>\n", mdMaxNesting)
-	blocks := ParseMarkdown(src, false)
+	blocks := Parse(src, false)
 	if d := nestingDepth(blocks); d != mdMaxNesting {
 		t.Fatalf("nests %d deep, want %d", d, mdMaxNesting)
 	}
-	doc := RenderMarkdown(src, 80, MdOpts{})
+	doc := Render(src, 80, Opts{}, plainLex)
 	if len(doc.Details) != mdMaxNesting {
 		t.Errorf("%d rows open and close a <details>, want %d", len(doc.Details), mdMaxNesting)
 	}
@@ -71,7 +71,7 @@ func TestNestingUpToTheLimit(t *testing.T) {
 		t.Errorf("innermost row = %q, want body after %d bars", got, mdMaxNesting)
 	}
 
-	quotes := ParseMarkdown(strings.Repeat("> ", mdMaxNesting+3)+"text", false)
+	quotes := Parse(strings.Repeat("> ", mdMaxNesting+3)+"text", false)
 	if d := nestingDepth(quotes); d != mdMaxNesting {
 		t.Errorf("quotes nest %d deep, want %d", d, mdMaxNesting)
 	}
