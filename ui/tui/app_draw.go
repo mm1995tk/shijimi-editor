@@ -232,7 +232,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	}
 	rows = a.renderKeyHelp(rows, l)
 
-	if a.core.TrustAsk != nil {
+	if a.core.Trust.Ask != nil {
 		tw := min(72, a.w)
 		box := drawTrust(a.core.TrustOverlay(), tw, len(rows))
 		rows = cells.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))

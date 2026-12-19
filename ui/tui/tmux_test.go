@@ -162,10 +162,10 @@ func TestTmuxCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "resize-pane"
-	a.core.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{}
 	a.core.ExecCommand("sh hide")
-	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.core.Msg)
+	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Status.Msg)
 	}
 }
 

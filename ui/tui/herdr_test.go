@@ -129,10 +129,10 @@ func TestHerdrCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "pane zoom"
-	a.core.Msg = msg.Msg{}
+	a.core.Status.Msg = msg.Msg{}
 	a.core.ExecCommand("sh hide")
-	if !a.core.MsgErr || !strings.Contains(tr(a.core.Msg), "boom") {
-		t.Fatalf("error not shown: %q", a.core.Msg)
+	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
+		t.Fatalf("error not shown: %q", a.core.Status.Msg)
 	}
 }
 
@@ -199,8 +199,8 @@ func TestMuxAutoNoMultiplexer(t *testing.T) {
 func TestMuxUnsupportedFallsBack(t *testing.T) {
 	a, _ := herdrApp(t)
 	tuicfg.Of(a.core.Cfg).Terminal.Multiplexer = "tmux"
-	if a.muxOn() || !strings.Contains(tr(a.core.Msg), "tmux") {
-		t.Fatalf("expected the built-in terminal and a message: %q", a.core.Msg)
+	if a.muxOn() || !strings.Contains(tr(a.core.Status.Msg), "tmux") {
+		t.Fatalf("expected the built-in terminal and a message: %q", a.core.Status.Msg)
 	}
 }
 
@@ -238,8 +238,8 @@ func TestMuxKindOf(t *testing.T) {
 func TestMuxHerdrWithoutEnv(t *testing.T) {
 	a, _ := herdrApp(t)
 	t.Setenv("HERDR_ENV", "")
-	if a.muxOn() || strings.Contains(tr(a.core.Msg), "not supported") || !strings.Contains(tr(a.core.Msg), "herdr") {
-		t.Fatalf("expected the unavailable message: %q", a.core.Msg)
+	if a.muxOn() || strings.Contains(tr(a.core.Status.Msg), "not supported") || !strings.Contains(tr(a.core.Status.Msg), "herdr") {
+		t.Fatalf("expected the unavailable message: %q", a.core.Status.Msg)
 	}
 }
 

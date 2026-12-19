@@ -101,8 +101,8 @@ func TestHitTestOtherPane(t *testing.T) {
 	}
 	// A press there focuses the pane; the position inside it is kept.
 	a.Update(a.locate(l.otherX+3, l.editY+1, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
-	if a.core.Pane == 1 || a.capture != input.RegionEditor {
-		t.Errorf("pane %d, capture %v", a.core.Pane, a.capture)
+	if a.core.Panes.Pane == 1 || a.capture != input.RegionEditor {
+		t.Errorf("pane %d, capture %v", a.core.Panes.Pane, a.capture)
 	}
 }
 

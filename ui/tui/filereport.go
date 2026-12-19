@@ -34,7 +34,7 @@ func (a *App) reportFile() {
 		return
 	}
 	pf.Diff = d
-	pf.Restricted = a.core.Restricted
+	pf.Restricted = a.core.Trust.Restricted
 	if a.core.Explorer != nil {
 		pf.Git = a.core.Explorer.GitReport()
 	}

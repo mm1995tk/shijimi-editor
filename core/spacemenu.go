@@ -193,7 +193,9 @@ func spaceGroupPending(key string) string { return "space " + key }
 
 // InSpaceTree reports whether the next key goes to the Space tree: after Space,
 // or after Space and a group key.
-func (a *Core) InSpaceTree() bool { return a.Helix.Pending == " " || strings.HasPrefix(a.Helix.Pending, "space ") }
+func (a *Core) InSpaceTree() bool {
+	return a.Helix.Pending == " " || strings.HasPrefix(a.Helix.Pending, "space ")
+}
 
 // spaceLevel is the level of the Space tree the next key picks from, and the
 // group it is in (nil on the first level).

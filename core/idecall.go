@@ -228,8 +228,8 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		if t.dirty() {
 			cmd = a.saveTab(t)
-			if a.MsgErr {
-				return fail("ide.cantsave", a.Msg)
+			if a.Status.Err {
+				return fail("ide.cantsave", a.Status.Msg)
 			}
 		}
 		return ide.Reply{Content: []ide.Content{ide.JSON(map[string]any{"success": true, "filePath": p, "saved": true})}}, cmd, false

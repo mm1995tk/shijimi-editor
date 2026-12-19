@@ -41,7 +41,7 @@ func (a *Core) Settings() *config.Config { return a.Cfg }
 func (a *Core) RootDir() string { return a.Root }
 
 // ClearMsg clears the message on the status line.
-func (a *Core) ClearMsg() { a.Msg = msg.Msg{} }
+func (a *Core) ClearMsg() { a.Status.Msg = msg.Msg{} }
 
 // CloseCompletion closes the completion popup.
 func (a *Core) CloseCompletion() { a.Comp = nil }
@@ -76,7 +76,7 @@ func (a *Core) OpenComposer() *composer { return a.Composer }
 func (a *Core) ComposerArea() *widget.TextArea { return a.Composer.Ta }
 
 // OtherPane is the side (0 = left) the pane that is not focused is on.
-func (a *Core) OtherPane() int { return 1 - a.Pane }
+func (a *Core) OtherPane() int { return 1 - a.Panes.Pane }
 
 // IsDragging reports whether a drag with the pointer is going on in the
 // editor or the file tree; SetDragging starts and ends one.

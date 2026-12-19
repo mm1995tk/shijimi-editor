@@ -117,14 +117,14 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 
 	// A key for the terminal leaves the bubble; Esc in the editor only closes it.
 	a.HandleKey(input.Key{Code: 'x', Text: "x"})
-	if a.Point == nil {
+	if a.point.cur == nil {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
 	a.Helix.Mode = ModeInsert
 	a.HandleKey(input.Key{Code: input.KeyEscape})
-	if a.Point != nil || a.Helix.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.Point, a.Helix.Mode)
+	if a.point.cur != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.point.cur, a.Helix.Mode)
 	}
 }
 
@@ -139,8 +139,8 @@ func TestPointKeyClosesTheBubbleAndGoesOn(t *testing.T) {
 		t.Fatalf("point: %+v", r)
 	}
 	a.HandleKey(input.Key{Code: 'j', Text: "j"})
-	if a.Point == nil || a.Point.Bubble || a.CurText().Buf.Cur.Row != 3 {
-		t.Errorf("j: point=%+v row=%d", a.Point, a.CurText().Buf.Cur.Row)
+	if a.point.cur == nil || a.point.cur.Bubble || a.CurText().Buf.Cur.Row != 3 {
+		t.Errorf("j: point=%+v row=%d", a.point.cur, a.CurText().Buf.Cur.Row)
 	}
 	// Without text there is no bubble, and the light alone goes with the fade.
 	_, effs := pointCall(a, f, "5", "")
@@ -174,8 +174,8 @@ func TestPointRefusesWhatIsNotThere(t *testing.T) {
 			t.Errorf("%s %s: %+v, want %q", c.path, c.lines, r, c.want)
 		}
 	}
-	if len(a.Tabs) != 0 || a.Point != nil {
-		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.Point)
+	if len(a.Tabs) != 0 || a.point.cur != nil {
+		t.Errorf("a refused pointing changed things: tabs=%d point=%v", len(a.Tabs), a.point.cur)
 	}
 }
 
@@ -233,7 +233,7 @@ func TestPointLinesWrap(t *testing.T) {
 			t.Errorf("%q in %d = %q, want %q", c.text, c.w, got, c.want)
 		}
 	}
-	a := &Core{Point: &Pointer{Text: "a b c d e f g h", End: 2}}
+	a := &Core{point: pointing{cur: &Pointer{Text: "a b c d e f g h", End: 2}, seq: 0}}
 	ov := a.PointOverlay(7, 2) // 3 cells of text, 2 rows
 	if len(ov.Lines) != 2 || ov.Lines[1].Spans[0].Text != "c …" || ov.At.Line != 3 {
 		t.Errorf("cut overlay = %+v", ov.Lines)

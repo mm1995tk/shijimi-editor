@@ -89,7 +89,7 @@ func TestRenderGolden(t *testing.T) {
 		a.core.SplitOpen()
 		keys(a, "esc") // close the file picker the split opens
 		a.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-		if !a.core.Split {
+		if !a.core.Panes.Split {
 			t.Fatal("the window is not split")
 		}
 		checkGolden(t, "split", a)
@@ -196,7 +196,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("status", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "i", "x", "esc", "v", "l")
-		a.core.Msg = msg.S("保存しました")
+		a.core.Status.Msg = msg.S("保存しました")
 		checkGolden(t, "status", a)
 	})
 
@@ -226,7 +226,7 @@ func (a *App) renderFrameText() string {
 func TestLineStates(t *testing.T) {
 	a := goldenApp(t)
 	keys(a, "i", "x", "esc")
-	a.core.Msg, a.core.MsgErr = msg.S("失敗"), true
+	a.core.Status.Msg, a.core.Status.Err = msg.S("失敗"), true
 
 	if ti := a.core.TitleOf(a.core.Cur()); ti == nil || ti.Text != "a.txt" || !ti.Dirty {
 		t.Errorf("title = %+v", ti)

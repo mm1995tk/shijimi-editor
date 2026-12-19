@@ -233,7 +233,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.exit()
 	case "wq", "x", "write-quit", "x!", "wq!":
 		a.save()
-		if a.MsgErr {
+		if a.Status.Err {
 			return nil
 		}
 		if d := a.dirtyCount(); d > 0 && !strings.HasSuffix(name, "!") {
@@ -243,7 +243,7 @@ func (a *Core) ExecCommand(line string) []Effect {
 		return a.exit()
 	case "wqa", "xa", "write-quit-all":
 		a.saveAll()
-		if a.MsgErr {
+		if a.Status.Err {
 			return nil
 		}
 		return a.exit()

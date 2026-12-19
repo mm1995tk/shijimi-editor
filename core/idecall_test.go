@@ -152,8 +152,8 @@ func TestIDECloseAndCancel(t *testing.T) {
 	if r := <-c1; r.Content[0].Text != "DIFF_REJECTED" {
 		t.Errorf("closed tab reply = %+v", r)
 	}
-	if strings.Contains(a.text(a.Msg), "idep.rejected") || !strings.Contains(a.text(a.Msg), "idep.decided") {
-		t.Errorf("close_tab status = %q", a.Msg)
+	if strings.Contains(a.text(a.Status.Msg), "idep.rejected") || !strings.Contains(a.text(a.Status.Msg), "idep.decided") {
+		t.Errorf("close_tab status = %q", a.Status.Msg)
 	}
 	a.cancelProposal(c3)
 	if a.ide.props.Len() != 1 || a.ide.props.First().Name != "two" {

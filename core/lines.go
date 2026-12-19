@@ -54,7 +54,7 @@ func (a *Core) StatusOf() screen.Status {
 		}
 	}
 	s.Tour = a.TourStatus()
-	if a.Restricted {
+	if a.Trust.Restricted {
 		s.Restricted = msg.T("trust.status")
 	}
 	s.Branch = a.Branch
@@ -103,8 +103,8 @@ func (a *Core) StatusOf() screen.Status {
 	switch {
 	case a.ConfirmOverlay() != nil:
 		// the confirmation is an Overlay, drawn over the status line
-	case !a.Msg.IsZero():
-		s.Msg, s.MsgErr = a.Msg, a.MsgErr
+	case !a.Status.Msg.IsZero():
+		s.Msg, s.MsgErr = a.Status.Msg, a.Status.Err
 	case a.PrShown() && !a.Gd.Rv.Sync.Text().IsZero():
 		s.Msg = a.Gd.Rv.Sync.Text()
 	case !a.DiffMode():
@@ -123,8 +123,8 @@ func (a *Core) ConfirmOverlay() *screen.Overlay {
 	case a.Confirm != nil:
 		ov.Title = a.Confirm.Prompt
 		ov.Items = []screen.Item{{Label: msg.S("y")}, {Label: msg.S("n")}}
-	case (a.closing.quit || a.closing.tab) && !a.Msg.IsZero():
-		ov.Title = a.Msg
+	case (a.closing.quit || a.closing.tab) && !a.Status.Msg.IsZero():
+		ov.Title = a.Status.Msg
 	default:
 		return nil
 	}

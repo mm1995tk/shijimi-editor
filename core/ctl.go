@@ -150,7 +150,7 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 	if agentNeedsHuman(name, arg) {
 		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needarg"))}, nil
 	}
-	a.Msg, a.MsgErr = msg.Msg{}, false
+	a.Status.Msg, a.Status.Err = msg.Msg{}, false
 	cmd := a.ExecCommand(line)
 	// Only a key press clears this, so it must not carry over to a person.
 	a.closing.tab = false
@@ -159,10 +159,10 @@ func (a *Core) ctlExec(line string) (CtlResponse, []Effect) {
 		a.closeCmdline()
 		return CtlResponse{Error: msg.Cat(":", name, msg.T("ctl.needhuman"))}, cmd
 	}
-	if a.MsgErr {
-		return CtlResponse{Error: a.Msg}, cmd
+	if a.Status.Err {
+		return CtlResponse{Error: a.Status.Msg}, cmd
 	}
-	return CtlResponse{OK: true, Message: a.Msg}, cmd
+	return CtlResponse{OK: true, Message: a.Status.Msg}, cmd
 }
 
 // CtlResponse is the answer to a control-socket request. Its texts are

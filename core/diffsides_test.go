@@ -107,8 +107,8 @@ func TestCycleSidesWithoutPR(t *testing.T) {
 	if a.handleBranchPRs(branchPRsMsg{seq: a.Gd.PrSeq, quiet: true}) != nil {
 		t.Error("the list of every pull request was asked for")
 	}
-	if a.Sides() != (Sides{BaseHead, RightWork}) || !strings.Contains(tt(a.Msg), "gd.nobranchprhead") {
-		t.Errorf("sides=%v msg=%q", a.Sides(), tt(a.Msg))
+	if a.Sides() != (Sides{BaseHead, RightWork}) || !strings.Contains(tt(a.Status.Msg), "gd.nobranchprhead") {
+		t.Errorf("sides=%v msg=%q", a.Sides(), tt(a.Status.Msg))
 	}
 }
 
@@ -123,8 +123,8 @@ func TestHeadSideIsReadOnly(t *testing.T) {
 	if string(h.Buf.Lines[0]) != "linea" || h.Buf.Dirty {
 		t.Errorf("HEAD view edited: %q dirty=%v", string(h.Buf.Lines[0]), h.Buf.Dirty)
 	}
-	if !a.MsgErr || !strings.Contains(tt(a.Msg), "gd.readonly") {
-		t.Errorf("msg = %q", tt(a.Msg))
+	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "gd.readonly") {
+		t.Errorf("msg = %q", tt(a.Status.Msg))
 	}
 	a.Update(input.Key{Code: 's', Mod: input.ModCtrl})
 	if got, _ := os.ReadFile(file); !strings.HasPrefix(string(got), "local") {
@@ -168,8 +168,8 @@ func TestHeadSideRefusesSaveAs(t *testing.T) {
 	if h := a.Cur(); !h.ReadOnlyShown() || h.Buf.Path != file || a.DiffFile(h) == nil {
 		t.Errorf("HEAD view after :w: path=%q diff=%v", h.Buf.Path, a.DiffFile(h) != nil)
 	}
-	if !a.MsgErr || !strings.Contains(tt(a.Msg), "buffer.readonly") {
-		t.Errorf("msg = %q", tt(a.Msg))
+	if !a.Status.Err || !strings.Contains(tt(a.Status.Msg), "buffer.readonly") {
+		t.Errorf("msg = %q", tt(a.Status.Msg))
 	}
 }
 

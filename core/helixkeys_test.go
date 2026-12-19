@@ -31,8 +31,8 @@ func TestHelixKeysRemap(t *testing.T) {
 		Insert: map[string]string{"A-j": "normal_mode"},
 	}
 	a.loadKeymap()
-	if !a.MsgErr || a.Msg.IsZero() {
-		t.Fatalf("an unknown command should be reported, got %q", a.Msg)
+	if !a.Status.Err || a.Status.Msg.IsZero() {
+		t.Fatalf("an unknown command should be reported, got %q", a.Status.Msg)
 	}
 	b := a.CurText().Buf
 	keys(a, "h")
@@ -163,8 +163,8 @@ func TestBindSpaceLeafCommand(t *testing.T) {
 	a := newCoreWithText(t, "one\ntwo\n")
 	a.Cfg.Keys = config.Keys{Normal: map[string]string{"A-f": "file_picker", "A-r": "rename_symbol", "A-k": "hover"}}
 	a.loadKeymap()
-	if a.MsgErr {
-		t.Fatalf("keymap: %v", a.Msg)
+	if a.Status.Err {
+		t.Fatalf("keymap: %v", a.Status.Msg)
 	}
 	a.Update(altKey("f"))
 	if !a.Pal.Open {

@@ -79,7 +79,7 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		// part of the screen takes it.
 		defer a.core.SetDragging(false)
 	}
-	if a.core.TrustAsk != nil {
+	if a.core.Trust.Ask != nil {
 		return nil // the question is answered with keys; nothing else happens until then
 	}
 	if a.core.SearchOpen() {

@@ -122,8 +122,8 @@ func TestCloseAllAndOthers(t *testing.T) {
 	}
 	a.Tabs[0].Buf.Dirty = true
 	a.ExecCommand("bco")
-	if len(a.Tabs) != 3 || !a.MsgErr {
-		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.Tabs), a.MsgErr)
+	if len(a.Tabs) != 3 || !a.Status.Err {
+		t.Fatalf("bco with unsaved changes: tabs=%d err=%v", len(a.Tabs), a.Status.Err)
 	}
 	a.ExecCommand("bca")
 	if len(a.Tabs) != 3 {

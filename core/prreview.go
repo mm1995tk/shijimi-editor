@@ -829,7 +829,7 @@ func (a *Core) applySuggestion(c *PrCard) []Effect {
 	a.Card = nil
 	a.Follow = true
 	cmd := a.saveTab(t)
-	if !a.MsgErr {
+	if !a.Status.Err {
 		a.Info("rv.suggapplied", c.Path)
 	}
 	return Batch(cmd, a.SetFocus(FocusEditor))
