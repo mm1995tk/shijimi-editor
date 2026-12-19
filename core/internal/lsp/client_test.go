@@ -311,3 +311,57 @@ func TestDocumentNotificationsKeepTheirOrder(t *testing.T) {
 		sw.Close()
 	}
 }
+
+// A server that fails to initialize gets no queue of documents: what was
+// queued is dropped, and later notifications are ignored.
+func TestFailedInitializationDropsQueuedDocuments(t *testing.T) {
+	cr, sw := io.Pipe()
+	sr, cw := io.Pipe()
+	server := config.Server{
+		Name:          "fake",
+		Command:       "fake",
+		Args:          nil,
+		Env:           nil,
+		Config:        nil,
+		Customized:    false,
+		CommandChosen: false,
+	}
+	events := make(chan Event, 16)
+	c := Connect(&server, t.TempDir(), cr, cw, events)
+	go func() {
+		r := bufio.NewReader(sr)
+		for {
+			body, err := readMessage(r)
+			if err != nil {
+				return
+			}
+			var m struct {
+				ID     *int   `json:"id"`
+				Method string `json:"method"`
+			}
+			if json.Unmarshal(body, &m) == nil && m.Method == "initialize" && m.ID != nil {
+				reply := fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":-32603,"message":"boom"}}`, *m.ID)
+				fmt.Fprintf(sw, "Content-Length: %d\r\n\r\n%s", len(reply), reply)
+			}
+		}
+	}()
+	c.DidOpen("/a.go", "go", "old", 1)
+	select {
+	case ev := <-events:
+		if ev.Err == nil {
+			t.Fatalf("event = %+v, want an initialization error", ev)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no initialization error")
+	}
+	for i := range 100 {
+		c.DidChange("/a.go", "text", i+2)
+	}
+	c.dmu.Lock()
+	defer c.dmu.Unlock()
+	if !c.failed || len(c.queued) != 0 {
+		t.Fatalf("failed = %v, queued = %d; want failed with an empty queue", c.failed, len(c.queued))
+	}
+	cw.Close()
+	sw.Close()
+}

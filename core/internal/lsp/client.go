@@ -171,9 +171,11 @@ type Client struct {
 	// dmu orders the document notifications (didOpen, didChange, didSave,
 	// didClose): until the server is initialized they wait in queued, and
 	// initialize sends them in the order they were called before it closes
-	// ready. After that they go out from the caller, under dmu.
+	// ready. After that they go out from the caller, under dmu. When the
+	// initialization fails (failed), the queue is dropped and they are ignored.
 	dmu    sync.Mutex
 	opened bool
+	failed bool
 	queued []func()
 
 	completionTriggers string
@@ -239,6 +241,7 @@ func newClient(s *config.Server, root string, w io.WriteCloser, events chan<- Ev
 		ready: make(chan struct{}), dead: make(chan struct{}),
 		dmu:                sync.Mutex{},
 		opened:             false,
+		failed:             false,
 		queued:             nil,
 		cmd:                nil,
 		wmu:                sync.Mutex{},
@@ -326,6 +329,10 @@ func (c *Client) initialize() {
 			Document:    "",
 			Resolved:    nil,
 		}
+		c.dmu.Lock()
+		c.failed = true
+		c.queued = nil
+		c.dmu.Unlock()
 		return
 	}
 	c.caps = res.Capabilities
@@ -371,6 +378,9 @@ func (c *Client) initialize() {
 func (c *Client) document(method string, params map[string]any) {
 	c.dmu.Lock()
 	defer c.dmu.Unlock()
+	if c.failed {
+		return
+	}
 	if !c.opened {
 		c.queued = append(c.queued, func() { c.Notify(method, params) })
 		return
