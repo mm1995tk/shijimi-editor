@@ -33,8 +33,8 @@ func TestSingleOpensOnlyThatFile(t *testing.T) {
 	if len(a.core.Tabs) != 1 || a.core.Tabs[0].Path() != p {
 		t.Fatalf("tabs = %d", len(a.core.Tabs))
 	}
-	if a.showSide || a.core.Focus != core.FocusEditor || a.core.GitTop != "" {
-		t.Fatalf("side=%v focus=%v", a.showSide, a.core.Focus)
+	if a.areas.showSide || a.core.Focus != core.FocusEditor || a.core.GitTop != "" {
+		t.Fatalf("side=%v focus=%v", a.areas.showSide, a.core.Focus)
 	}
 	if a.core.Tabs[0].Lang != nil {
 		t.Fatal("language server attached")
@@ -54,7 +54,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 		a.core.Helix.Mode = mode
 		for _, k := range keys {
 			a.core.HandleKey(k)
-			if a.core.Pal.Open || a.showSide || a.showTerm || a.core.Gd.On || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor {
+			if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor {
 				t.Fatalf("mode=%v %s opened something", mode, k)
 			}
 		}
@@ -65,7 +65,7 @@ func TestSingleBlocksOtherViews(t *testing.T) {
 	a, _ := newSingleApp(t, "a.txt", "hello\n")
 	for _, c := range []string{"tree", "sh", "gd", "grep x", "e other.txt", "new"} {
 		a.core.ExecCommand(c)
-		if a.core.Pal.Open || a.showSide || a.showTerm || a.core.Gd.On || a.core.Search.Open || len(a.core.Tabs) != 1 {
+		if a.core.Pal.Open || a.areas.showSide || a.areas.showTerm || a.core.Gd.On || a.core.Search.Open || len(a.core.Tabs) != 1 {
 			t.Fatalf(":%s opened something", c)
 		}
 	}

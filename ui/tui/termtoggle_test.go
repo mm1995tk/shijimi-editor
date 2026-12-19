@@ -15,26 +15,26 @@ func TestTerminalToggleKeys(t *testing.T) {
 	a.core.Focus = core.FocusEditor
 	a.core.Helix.Mode = core.ModeNormal
 	a.Update(ctrlBacktick)
-	if !a.showTerm || a.core.Focus != core.FocusTerminal {
-		t.Fatalf("ctrl+` from editor: showTerm=%v focus=%v, want terminal", a.showTerm, a.core.Focus)
+	if !a.areas.showTerm || a.core.Focus != core.FocusTerminal {
+		t.Fatalf("ctrl+` from editor: showTerm=%v focus=%v, want terminal", a.areas.showTerm, a.core.Focus)
 	}
 
 	// Shift+Enter arrives as ctrl+j from terminals that send LF; it belongs
 	// to the shell.
 	a.Update(ctrlJ)
-	if !a.showTerm || a.core.Focus != core.FocusTerminal {
-		t.Fatalf("ctrl+j in terminal: showTerm=%v focus=%v, want terminal kept", a.showTerm, a.core.Focus)
+	if !a.areas.showTerm || a.core.Focus != core.FocusTerminal {
+		t.Fatalf("ctrl+j in terminal: showTerm=%v focus=%v, want terminal kept", a.areas.showTerm, a.core.Focus)
 	}
 
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.core.Focus == core.FocusTerminal {
-		t.Fatalf("ctrl+` in terminal: showTerm=%v focus=%v, want closed", a.showTerm, a.core.Focus)
+	if a.areas.showTerm || a.core.Focus == core.FocusTerminal {
+		t.Fatalf("ctrl+` in terminal: showTerm=%v focus=%v, want closed", a.areas.showTerm, a.core.Focus)
 	}
 
 	a.Update(ctrlJ)
 	// Ctrl+J from the editor is not a shortcut any more (Space t toggles it).
-	if a.showTerm || a.core.Focus == core.FocusTerminal {
-		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want nothing", a.showTerm, a.core.Focus)
+	if a.areas.showTerm || a.core.Focus == core.FocusTerminal {
+		t.Fatalf("ctrl+j from editor: showTerm=%v focus=%v, want nothing", a.areas.showTerm, a.core.Focus)
 	}
 }
 
@@ -51,7 +51,7 @@ func TestRemovedShortcutsDoNothing(t *testing.T) {
 		a.core.Focus = core.FocusEditor
 		a.core.Helix.Mode = core.ModeNormal
 		a.Update(k)
-		if a.core.Pal.Open || a.showTerm || a.core.Gd.On || a.core.Panes.Split || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor || a.resizeMode {
+		if a.core.Pal.Open || a.areas.showTerm || a.core.Gd.On || a.core.Panes.Split || len(a.core.Tabs) != 1 || a.core.Focus != core.FocusEditor || a.areas.resizeMode {
 			t.Fatalf("%s did something", k)
 		}
 	}

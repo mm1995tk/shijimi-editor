@@ -48,7 +48,7 @@ func TestTerminalOSC52TooLarge(t *testing.T) {
 
 func TestTerminalDragSelectCopies(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View() // sizes the tab to the panel
 	tab.vt.Write([]byte("hello world\r\n日本語です"))
@@ -78,7 +78,7 @@ func TestTerminalDragSelectCopies(t *testing.T) {
 
 func TestTerminalClickDoesNotCopy(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View()
 	tab.vt.Write([]byte("hello"))
@@ -93,7 +93,7 @@ func TestTerminalClickDoesNotCopy(t *testing.T) {
 
 func TestTerminalShiftDragSelectsInMouseProgram(t *testing.T) {
 	a := newTestApp(t, "x\n")
-	a.showTerm = true
+	a.areas.showTerm = true
 	tab := addTermTab(a)
 	a.View()
 	tab.vt.Write([]byte("\x1b[?1002h\x1b[?1006habc"))

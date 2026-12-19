@@ -21,7 +21,7 @@ import (
 func TestStaleFileShowsMarks(t *testing.T) {
 	a, file := prApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 220, Height: 40})
-	a.sideWPref = 40
+	a.areas.sideW = 40
 	a.core.Gd.Rv.Threads = []*core.PrThread{
 		{ID: "T1", Path: "a.txt", Lines: core.PrLineRange(core.PrHead, 0, 10), Comments: []core.PrComment{{Author: "rev", Body: "hmm"}}},
 		{ID: "T2", Path: "a.txt", File: true, Comments: []core.PrComment{{Author: "rev", Body: "file"}}},
@@ -260,7 +260,7 @@ func TestResizeDragWithoutButton(t *testing.T) {
 	a.HandleMouse(a.locate(l.sideW, 5, input.Mouse{Action: input.MousePress, Button: input.MouseLeft}))
 	a.HandleMouse(a.locate(40, 5, input.Mouse{Action: input.MouseMotion, Button: input.MouseNone}))
 	a.HandleMouse(a.locate(40, 5, input.Mouse{Action: input.MouseRelease, Button: input.MouseNone}))
-	if a.layout().sideW != 40 || a.resizing != input.ResizeNone {
+	if a.layout().sideW != 40 || a.areas.resizing != input.ResizeNone {
 		t.Fatalf("side drag: %d", a.layout().sideW)
 	}
 }

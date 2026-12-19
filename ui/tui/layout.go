@@ -51,7 +51,7 @@ func (a *App) layout() layout {
 	if a.core.FindShown() {
 		l.editY++
 	}
-	if a.showTerm {
+	if a.areas.showTerm {
 		l.panelH = a.panelHeight()
 	}
 	l.editH = max(0, l.top+l.bodyH-l.editY-l.panelH)

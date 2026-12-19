@@ -97,7 +97,7 @@ func TestTmuxToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("split-window -v -l 30% -c "+a.core.Root+" -P -F #{pane_id}") || a.mux.id != "%2" || !a.mux.visible {
@@ -195,8 +195,8 @@ func TestTmuxOffKeepsBuiltinTerminal(t *testing.T) {
 		t.Fatal("tmux must be off outside tmux")
 	}
 	a.core.ToggleTerm()
-	if !a.showTerm || len(f.calls) != 0 {
-		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
+	if !a.areas.showTerm || len(f.calls) != 0 {
+		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
 	a.term.closeAll()
 }

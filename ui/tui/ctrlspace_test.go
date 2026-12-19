@@ -15,8 +15,8 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 		a.core.Focus = core.FocusEditor
 		a.core.Helix.Mode = core.ModeInsert
 		a.Update(ctrlSpace)
-		if a.showTerm || a.core.Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)
+		if a.areas.showTerm || a.core.Focus != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
 		}
 	})
 
@@ -25,8 +25,8 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 		a.core.Focus = core.FocusEditor
 		a.core.Helix.Mode = core.ModeNormal
 		a.Update(ctrlSpace)
-		if a.showTerm || a.core.Focus != core.FocusEditor {
-			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)
+		if a.areas.showTerm || a.core.Focus != core.FocusEditor {
+			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
 		}
 	})
 }
@@ -36,7 +36,7 @@ func TestCtrlSpaceWithoutTextTabDoesNothing(t *testing.T) {
 	a.core.Tabs = nil
 	a.core.Focus = core.FocusEditor
 	a.Update(input.Key{Code: KeySpace, Mod: input.ModCtrl})
-	if a.showTerm || a.core.Focus != core.FocusEditor {
-		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)
+	if a.areas.showTerm || a.core.Focus != core.FocusEditor {
+		t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.areas.showTerm, a.core.Focus)
 	}
 }

@@ -23,7 +23,7 @@ import (
 // is false when the event is not for the terminal.
 func (a *App) termMouse(l layout, msg input.Mouse) (cmd []core.Effect, ok bool) {
 	t := a.term
-	if !a.showTerm {
+	if !a.areas.showTerm {
 		return nil, false
 	}
 	x, y := msg.Col, msg.Row
@@ -99,8 +99,8 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		// The pane under the pointer is the focused one now. Its corner has not
 		// moved, so Row and Col stay; only the name of the region changes.
 		msg.Region = input.RegionEditor
-		if a.capture == input.RegionOther {
-			a.capture = input.RegionEditor
+		if a.ptr.capture == input.RegionOther {
+			a.ptr.capture = input.RegionEditor
 		}
 	}
 	if a.core.PreviewDragging() {
@@ -116,11 +116,11 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 	}
 	// Some terminals report a drag as motion with no button; while a border
 	// or a selection is being dragged, motion is the drag whatever it says.
-	if msg.Action == input.MouseMotion && msg.Button == input.MouseNone && a.resizing == input.ResizeNone && !a.core.IsDragging() && !a.term.sel.dragging && !a.hsel.dragging {
+	if msg.Action == input.MouseMotion && msg.Button == input.MouseNone && a.areas.resizing == input.ResizeNone && !a.core.IsDragging() && !a.term.sel.dragging && !a.hsel.dragging {
 		return a.passiveMotion(l, msg)
 	}
 	shiftSideways := msg.Shift && a.inEditorText(l, msg) // Shift turns the vertical wheel sideways, over the text only
-	if !a.wheelAxis.allow(msg, shiftSideways) {
+	if !a.ptr.wheelAxis.allow(msg, shiftSideways) {
 		return nil
 	}
 	x, y := a.screenCell(l, msg)
@@ -214,23 +214,23 @@ func (a *App) HandleMouse(msg input.Mouse) []core.Effect {
 		return nil
 	}
 
-	if a.resizing != input.ResizeNone {
+	if a.areas.resizing != input.ResizeNone {
 		switch msg.Action {
 		case input.MouseMotion:
 			a.dragResize(l, x, y)
 			return nil
 		case input.MouseRelease:
-			a.resizing = input.ResizeNone
+			a.areas.resizing = input.ResizeNone
 			return nil
 		case input.MousePress:
 			// handled after the switch
 		}
 		// A press means the release was lost (pointer left the window).
-		a.resizing = input.ResizeNone
+		a.areas.resizing = input.ResizeNone
 	}
 	if msg.Action == input.MousePress && msg.Button == input.MouseLeft {
 		if r := a.resizeHit(l, x, y); r != input.ResizeNone {
-			a.resizing = r
+			a.areas.resizing = r
 			if r == input.ResizeExplorer {
 				return a.core.SetFocus(core.FocusChanges)
 			}
@@ -385,7 +385,7 @@ func (a *App) passiveMotion(l layout, msg input.Mouse) []core.Effect {
 	if cmd, ok := a.termMouse(l, msg); ok {
 		return cmd
 	}
-	if th := a.markerAt(l, x, y); th != nil && a.core.Settings().Editor.MouseHover && a.core.FocusIs(core.FocusEditor) && !a.core.HoverBlocked() && a.resizing == input.ResizeNone {
+	if th := a.markerAt(l, x, y); th != nil && a.core.Settings().Editor.MouseHover && a.core.FocusIs(core.FocusEditor) && !a.core.HoverBlocked() && a.areas.resizing == input.ResizeNone {
 		// resting on a comment marker shows its thread
 		if !a.core.CardOnThread(th) {
 			a.core.ShowCard(th, a.core.CurText().Buf.Path, x, y, true)
@@ -399,7 +399,7 @@ func (a *App) passiveMotion(l layout, msg input.Mouse) []core.Effect {
 			a.core.CloseCard()
 		}
 	}
-	if !a.core.Settings().Editor.MouseHover || a.core.HoverBlocked() || a.resizing != input.ResizeNone {
+	if !a.core.Settings().Editor.MouseHover || a.core.HoverBlocked() || a.areas.resizing != input.ResizeNone {
 		return nil
 	}
 	if !a.core.FocusIs(core.FocusEditor) {

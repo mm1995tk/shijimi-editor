@@ -274,7 +274,7 @@ func TestPreviewWheelReadsEveryRowInShortViewport(t *testing.T) {
 				tb.Buf.Path = filepath.Join(t.TempDir(), "a.md")
 				tb.Md.Mode = mode
 				tb.Buf.Cur.Row = 0
-				a.showTerm = true
+				a.areas.showTerm = true
 				a.Update(tea.WindowSizeMsg{Width: 100, Height: height})
 				a.fit()
 				l := a.layout()

@@ -69,7 +69,7 @@ func TestHerdrToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("pane split --current --direction down --ratio 0.3 --cwd "+a.core.Root+" --focus") || a.mux.id != "w1-p2" || !a.mux.visible {
@@ -148,8 +148,8 @@ func TestHerdrOffKeepsBuiltinTerminal(t *testing.T) {
 		t.Fatal("herdr must be off outside herdr")
 	}
 	a.core.ToggleTerm()
-	if !a.showTerm || len(f.calls) != 0 {
-		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
+	if !a.areas.showTerm || len(f.calls) != 0 {
+		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
 	a.term.closeAll()
 }
@@ -161,8 +161,8 @@ func TestMuxNoneKeepsBuiltinTerminal(t *testing.T) {
 		t.Fatal("none must use the built-in terminal even inside herdr")
 	}
 	a.core.ToggleTerm()
-	if !a.showTerm || len(f.calls) != 0 {
-		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
+	if !a.areas.showTerm || len(f.calls) != 0 {
+		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
 	a.term.closeAll()
 }

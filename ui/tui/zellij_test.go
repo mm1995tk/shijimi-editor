@@ -82,7 +82,7 @@ func TestZellijToggle(t *testing.T) {
 	ctrlBacktick := input.Key{Code: '`', Mod: input.ModCtrl}
 	a.core.Focus = core.FocusEditor
 	a.Update(ctrlBacktick)
-	if a.showTerm || a.term.cur() != nil {
+	if a.areas.showTerm || a.term.cur() != nil {
 		t.Fatal("the built-in terminal must stay closed")
 	}
 	if !f.has("new-pane --direction down --close-on-exit --near-current-pane --cwd "+a.core.Root+" -- env ") ||
@@ -188,8 +188,8 @@ func TestZellijOffKeepsBuiltinTerminal(t *testing.T) {
 	}
 	t.Setenv("SHELL", "/bin/sh") // a shell that fails to start closes the panel at once
 	a.core.ToggleTerm()
-	if !a.showTerm || len(f.calls) != 0 {
-		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.showTerm, f.calls)
+	if !a.areas.showTerm || len(f.calls) != 0 {
+		t.Fatalf("built-in terminal expected: showTerm=%v calls=%v", a.areas.showTerm, f.calls)
 	}
 	a.term.closeAll()
 }
