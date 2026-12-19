@@ -104,27 +104,19 @@ type Core struct {
 	FindInput  widget.InputField
 	findOrigin buffer.Pos
 
-	Comp        *CompletionPopup
-	sig         *SignaturePopup
-	sigSeq      int // bumped on every request and close; stale replies are dropped
-	snip        *snippetSession
-	HoverText   string
-	HoverScroll int
-	hov         hoverState  // the popup's diagnostics, current section and zoom (hoversec.go)
-	HoverAt     *buffer.Pos // the character a mouse-triggered popup hangs from (a place in the file, not on the screen); nil = at the cursor
-	HoverWord   WordSpan    // word the pointer's pending or open hover belongs to
-	HoverCell   ScreenPt    // last cell the pointer rested on without a button
-	hoverPos    buffer.Pos  // the character under that cell (hoverPosOK: there is one)
-	hoverPosOK  bool
-	HoverSeq    int // bumped on every input; stale dwell timers and replies are dropped
-	Ctx         *CtxPreview
-	Point       *Pointer    // the lines an agent points at and its bubble (point.go); nil = none
-	pointSeq    int         // bumped on every pointing; the timer of an older one's light is dropped
-	copied      titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
-	marks       *markState  // the marks of agents (mark.go); nil until first needed
-	markGen     int         // bumped on every change of the marks; a diff view built before it is out of date
-	noteFit     noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
-	Tour        *Tour       // the tour being shown (tour.go); nil = none
+	Comp     *CompletionPopup
+	sig      *SignaturePopup
+	sigSeq   int // bumped on every request and close; stale replies are dropped
+	snip     *snippetSession
+	Hover    HoverPopup // the hover popup of the language server (hover.go)
+	Ctx      *CtxPreview
+	Point    *Pointer    // the lines an agent points at and its bubble (point.go); nil = none
+	pointSeq int         // bumped on every pointing; the timer of an older one's light is dropped
+	copied   titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
+	marks    *markState  // the marks of agents (mark.go); nil until first needed
+	markGen  int         // bumped on every change of the marks; a diff view built before it is out of date
+	noteFit  noteFit     // the cursor as the last frame showed it, to keep it in view when note rows come or go (FitCursor)
+	Tour     *Tour       // the tour being shown (tour.go); nil = none
 
 	// Claude Code IDE integration (see ide.go)
 	ide       *ide.Server
@@ -1086,10 +1078,10 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 	if a.sig != nil && (key == "esc" || !a.sigVisible()) {
 		a.closeSignature()
 	}
-	if a.HoverAt != nil {
+	if a.Hover.At != nil {
 		// A popup the pointer opened never takes keys: it closes whatever has the
 		// focus, and the key goes on to it.
-		a.HoverText, a.HoverAt = "", nil
+		a.Hover.Text, a.Hover.At = "", nil
 	}
 	if a.Card != nil && a.Card.ByPointer {
 		a.Card = nil // the same for a comment card the pointer opened
@@ -1166,7 +1158,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			return nil
 		}
 	}
-	if a.HoverText != "" {
+	if a.Hover.Text != "" {
 		if d := hoverScrollKey(key); d != 0 {
 			a.ScrollHover(d)
 			return nil
@@ -1181,7 +1173,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 			a.ToggleHoverZoom()
 			return nil
 		}
-		a.HoverText = ""
+		a.Hover.Text = ""
 		if key == "esc" {
 			return nil
 		}

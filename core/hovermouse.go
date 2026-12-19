@@ -37,7 +37,7 @@ func (a *Core) HoverBlocked() bool {
 
 // HoverDwell asks the language server about the word under a resting pointer.
 func (a *Core) HoverDwell(msg HoverDwell) []Effect {
-	if msg.Seq != a.HoverSeq || a.Focus != FocusEditor || a.HoverBlocked() {
+	if msg.Seq != a.Hover.Seq || a.Focus != FocusEditor || a.HoverBlocked() {
 		return nil
 	}
 	pos, word, ok := a.HoverCellWord()
@@ -66,10 +66,10 @@ func (a *Core) HoverDwell(msg HoverDwell) []Effect {
 
 // PopupAnchorPos is the place in the file a popup hangs from.
 func (a *Core) PopupAnchorPos(t *Tab) buffer.Pos {
-	if a.Comp == nil && a.HoverAt != nil {
+	if a.Comp == nil && a.Hover.At != nil {
 		// The file may have shrunk (a reload) since the pointer opened it.
-		row := Clamp(a.HoverAt.Row, 0, len(t.Buf.Lines)-1)
-		return buffer.Pos{Row: row, Col: Clamp(a.HoverAt.Col, 0, len(t.Buf.Lines[row]))}
+		row := Clamp(a.Hover.At.Row, 0, len(t.Buf.Lines)-1)
+		return buffer.Pos{Row: row, Col: Clamp(a.Hover.At.Col, 0, len(t.Buf.Lines[row]))}
 	}
 	return t.Buf.Cur
 }

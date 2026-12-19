@@ -851,7 +851,7 @@ type composer struct {
 // suggestion block.
 func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit func(string) []Effect) []Effect {
 	ta := widget.NewTextArea(initial)
-	a.Comp, a.HoverText = nil, ""
+	a.Comp, a.Hover.Text = nil, ""
 	a.Composer = &composer{Title: title, Ta: ta, orig: orig, onSubmit: onSubmit}
 	return nil
 }

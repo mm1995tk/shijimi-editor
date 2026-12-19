@@ -390,7 +390,7 @@ func TestPointDropsAPendingMouseHover(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	a.Focus = FocusEditor
-	pending := &MouseHover{Tab: a.Cur(), Seq: a.HoverSeq} // asked before the pointing
+	pending := &MouseHover{Tab: a.Cur(), Seq: a.Hover.Seq} // asked before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
 	}

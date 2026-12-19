@@ -115,7 +115,7 @@ func TestRenderGolden(t *testing.T) {
 	t.Run("hover", func(t *testing.T) {
 		a := goldenApp(t)
 		keys(a, "j", "j", "j", "j", "j", "w", "l")
-		a.core.HoverText = goplsHover
+		a.core.Hover.Text = goplsHover
 		checkGolden(t, "hover", a)
 	})
 

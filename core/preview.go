@@ -147,7 +147,7 @@ func (a *Core) TogglePreview() []Effect {
 	// the editor width changed: follow the cursor again from the left edge,
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.Follow = 0, true
-	a.Comp, a.HoverText = nil, "" // popups are anchored to the hidden buffer
+	a.Comp, a.Hover.Text = nil, "" // popups are anchored to the hidden buffer
 	if t.Preview == PreviewFull && a.Mode == ModeInsert {
 		a.Mode = ModeNormal // keystrokes must not edit a buffer that is not visible
 	}

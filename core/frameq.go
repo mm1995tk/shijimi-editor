@@ -27,12 +27,12 @@ func (a *Core) DiffMode() bool { return a.Gd.On }
 func (a *Core) Completing() bool { return a.completionApplies() }
 
 // Hovering reports whether a hover popup is open.
-func (a *Core) Hovering() bool { return a.HoverText != "" }
+func (a *Core) Hovering() bool { return a.Hover.Text != "" }
 
 // SignatureTab is the tab whose signature help is to be shown, or nil when
 // none is (a completion or a hover takes its place).
 func (a *Core) SignatureTab() *Tab {
-	if a.sig != nil && a.Comp == nil && a.HoverText == "" && a.sigVisible() {
+	if a.sig != nil && a.Comp == nil && a.Hover.Text == "" && a.sigVisible() {
 		return a.sig.tab
 	}
 	return nil

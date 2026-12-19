@@ -92,13 +92,13 @@ func (a *Core) FindField() *widget.InputField { return &a.FindInput }
 func (a *Core) CmdField() *widget.InputField { return &a.cmdInput }
 
 // HoverContent is the text of the open hover popup.
-func (a *Core) HoverContent() string { return a.HoverText }
+func (a *Core) HoverContent() string { return a.Hover.Text }
 
 // HoverTop is how far the hover popup is scrolled.
-func (a *Core) HoverTop() int { return a.HoverScroll }
+func (a *Core) HoverTop() int { return a.Hover.Scroll }
 
 // SetHoverTop scrolls the hover popup to row n.
-func (a *Core) SetHoverTop(n int) { a.HoverScroll = n }
+func (a *Core) SetHoverTop(n int) { a.Hover.Scroll = n }
 
 // SearchWindow is the state of the search window.
 func (a *Core) SearchWindow() *SearchPanel { return a.Search }

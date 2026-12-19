@@ -193,7 +193,7 @@ func (a *Core) openPointed(p Pointer) (*Tab, msg.Msg) {
 func (a *Core) placeAtPoint(t *Tab, p Pointer) {
 	// The popups that hang from the cursor, and a completion that would replace
 	// up to it, belong to where it was.
-	a.Comp, a.HoverText, a.HoverAt = nil, "", nil
+	a.Comp, a.Hover.Text, a.Hover.At = nil, "", nil
 	a.staleMouseHover() // a hover the pointer asked for and not answered yet is for there too
 	a.closeSignature()
 	a.endSnippet()
