@@ -440,14 +440,16 @@ func (a *Core) PointOverlay(w, rows int) screen.Overlay {
 		lines = lines[:rows]
 	}
 	ov.Pane, ov.Title, ov.Hint = p.Path, p.Title, p.Hint
-	ov.At = &screen.Pos{Line: p.End + 1, Col: 0}
-	ov.View = &screen.Viewport{
+	pos := screen.Pos{Line: p.End + 1, Col: 0}
+	ov.At = &pos
+	viewport := screen.Viewport{
 		Rows:  len(lines),
 		Cols:  tw,
 		Total: len(lines),
 		Top:   0,
 		Left:  0,
 	}
+	ov.View = &viewport
 	for i, l := range lines {
 		s := string(l)
 		if cut && i == len(lines)-1 {

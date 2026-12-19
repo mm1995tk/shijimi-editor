@@ -47,7 +47,7 @@ type ImageView struct {
 
 // NewImageView loads the image at path.
 func NewImageView(path string) *ImageView {
-	v := &ImageView{
+	imageView := ImageView{
 		Path:      path,
 		Id:        nextImageID(),
 		Img:       nil,
@@ -60,6 +60,7 @@ func NewImageView(path string) *ImageView {
 		CacheGen:  0,
 		Cache:     nil,
 	}
+	v := &imageView
 	f, st, err := regular.Open(path)
 	if err != nil {
 		v.Err = err
@@ -94,7 +95,7 @@ func decodeImage(r io.ReadSeeker) (image.Image, string, error) {
 // NewImageViewFromData shows already-loaded image bytes (for example a
 // rendered web page) under the given display name.
 func NewImageViewFromData(name string, data []byte) *ImageView {
-	v := &ImageView{
+	imageView := ImageView{
 		Path:      name,
 		Size:      int64(len(data)),
 		Id:        nextImageID(),
@@ -107,6 +108,7 @@ func NewImageViewFromData(name string, data []byte) *ImageView {
 		CacheGen:  0,
 		Cache:     nil,
 	}
+	v := &imageView
 	v.Img, v.Format, v.Err = decodeImage(bytes.NewReader(data))
 	return v
 }
@@ -223,7 +225,8 @@ func (a *Core) BuildImagePane(t *Tab, w, h int) screen.Pane {
 	}
 	if v.Err == nil {
 		b := v.Img.Bounds()
-		p.Image = &screen.ImageRef{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
+		imageRef := screen.ImageRef{Blob: BlobFile + v.Path, Width: b.Dx(), Height: b.Dy(), Format: v.Format, Size: v.Size}
+		p.Image = &imageRef
 	}
 	return p
 }

@@ -74,7 +74,8 @@ func (a *Core) showSignature(m signatureMsg) {
 		}
 		return
 	}
-	a.sig.popup = &SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
+	signaturePopup := SignaturePopup{tab: t, row: m.pos.Row, Help: m.help}
+	a.sig.popup = &signaturePopup
 }
 
 // signatureTyped keeps the popup in step with a typed rune: ")" closes it, a

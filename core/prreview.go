@@ -111,13 +111,14 @@ func (a *Core) handlePRReview(m prReviewMsg) []Effect {
 			a.Card = nil
 			for _, t := range rv.Threads {
 				if t.ID == c.Thread.ID {
-					a.Card = &PrCard{
+					prCard := PrCard{
 						Thread:    t,
 						Path:      c.Path,
 						scroll:    0,
 						ByPointer: false,
 						At:        nil,
 					}
+					a.Card = &prCard
 				}
 			}
 		}
@@ -271,7 +272,7 @@ func (a *Core) commentLines() []Effect {
 		a.Fail(msg.Err("fj.norange"))
 		return nil
 	}
-	th := &prhost.Thread{
+	thread := prhost.Thread{
 		Path:     p,
 		Lines:    at,
 		Pending:  true,
@@ -281,6 +282,7 @@ func (a *Core) commentLines() []Effect {
 		Outdated: false,
 		Comments: nil,
 	}
+	th := &thread
 	return a.Compose(msg.T("rv.commentlabel").Add(linesOf(p, at)), "", a.suggestFrom(p, th), func(body string) []Effect {
 		th.Comments = []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}}
 		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, th)
@@ -316,12 +318,13 @@ func (a *Core) commentFile() []Effect {
 		return nil
 	}
 	return a.Compose(msg.T("rv.filecommentlabel").Add(p), "", nil, func(body string) []Effect {
-		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &prhost.Thread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
+		thread := prhost.Thread{Path: p, Lines: prline.None(prline.Head), File: true, Pending: true,
 			Comments: []prhost.Comment{{Author: a.text(msg.T("rv.you")), Body: body, Created: time.Now()}},
 			ID:       "",
 			Resolved: false,
 			Outdated: false,
-		})
+		}
+		a.Gd.Rv.Pending = append(a.Gd.Rv.Pending, &thread)
 		a.InfoText(msg.T("rv.filecommentadded"))
 		return nil
 	})
@@ -338,13 +341,14 @@ func (a *Core) openThread() []Effect {
 	}
 	if t != nil && a.Focus != FocusChanges && !a.IsStale(p) {
 		if ts := a.Gd.Rv.MarkedAt(p, a.cursorRowLines(t)...); len(ts) == 1 {
-			a.Card = &PrCard{
+			prCard := PrCard{
 				Thread:    ts[0],
 				Path:      p,
 				scroll:    0,
 				ByPointer: false,
 				At:        nil,
 			}
+			a.Card = &prCard
 			return nil
 		}
 	}
@@ -354,13 +358,14 @@ func (a *Core) openThread() []Effect {
 		return nil
 	}
 	if len(all) == 1 {
-		a.Card = &PrCard{
+		prCard2 := PrCard{
 			Thread:    all[0],
 			Path:      p,
 			scroll:    0,
 			ByPointer: false,
 			At:        nil,
 		}
+		a.Card = &prCard2
 		return nil
 	}
 	items := make([]PaletteItem, len(all))
@@ -373,13 +378,14 @@ func (a *Core) openThread() []Effect {
 		}
 	}
 	return a.Pal.Pick(msg.T("rv.commentlabel").Add(p), items, func(i int) []Effect {
-		a.Card = &PrCard{
+		prCard := PrCard{
 			Thread:    all[i],
 			Path:      p,
 			scroll:    0,
 			ByPointer: false,
 			At:        nil,
 		}
+		a.Card = &prCard
 		return nil
 	})
 }
@@ -698,15 +704,16 @@ func (a *Core) CardOverlay(c *PrCard, w, maxH int) screen.Overlay {
 	h := min(len(doc.Lines), maxH)
 	top := Clamp(c.scroll, 0, max(0, len(doc.Lines)-h))
 	end := min(len(doc.Lines), top+h)
+	viewport := screen.Viewport{
+		Top:   top,
+		Rows:  h,
+		Cols:  w,
+		Total: len(doc.Lines),
+		Left:  0,
+	}
 	ov := screen.Overlay{
-		Kind: screen.OverlayReviewCard,
-		View: &screen.Viewport{
-			Top:   top,
-			Rows:  h,
-			Cols:  w,
-			Total: len(doc.Lines),
-			Left:  0,
-		},
+		Kind:      screen.OverlayReviewCard,
+		View:      &viewport,
 		Hint:      a.cardHint(c),
 		Pane:      "",
 		At:        nil,
@@ -976,13 +983,14 @@ type composer struct {
 func (a *Core) Compose(title msg.Msg, initial string, orig []string, onSubmit func(string) []Effect) []Effect {
 	ta := widget.NewTextArea(initial)
 	a.Comp, a.Hover.Text = nil, ""
-	a.Composer = &composer{
+	composer2 := composer{
 		Title:    title,
 		Ta:       ta,
 		orig:     orig,
 		onSubmit: onSubmit,
 		empty:    false,
 	}
+	a.Composer = &composer2
 	return nil
 }
 
@@ -1029,18 +1037,20 @@ func (a *Core) HandleComposerKey(in input.Key) []Effect {
 // work.
 func (a *Core) ComposerOverlay(iw, previewRows int) screen.Overlay {
 	c := a.Composer
+	viewport := screen.Viewport{
+		Rows:  max(0, previewRows),
+		Cols:  iw,
+		Top:   0,
+		Left:  0,
+		Total: 0,
+	}
+	compose := screen.Compose{Text: c.Ta.Value(), Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: msg.Msg{Key: "", Args: nil}}
 	ov := screen.Overlay{
-		Kind:  screen.OverlayReviewCard,
-		Title: c.Title,
-		Hint:  msg.T("rv.hint.input"),
-		View: &screen.Viewport{
-			Rows:  max(0, previewRows),
-			Cols:  iw,
-			Top:   0,
-			Left:  0,
-			Total: 0,
-		},
-		Compose:   &screen.Compose{Text: c.Ta.Value(), Cursor: screen.Pos{Line: c.Ta.Line(), Col: c.Ta.Column()}, PreviewLabel: msg.Msg{Key: "", Args: nil}},
+		Kind:      screen.OverlayReviewCard,
+		Title:     c.Title,
+		Hint:      msg.T("rv.hint.input"),
+		View:      &viewport,
+		Compose:   &compose,
 		Pane:      "",
 		At:        nil,
 		Lines:     nil,

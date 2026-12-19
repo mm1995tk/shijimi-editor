@@ -155,7 +155,7 @@ type Config struct {
 // still usable for what it needs before it reports (the UI language), but the
 // caller must not run with it.
 func Load(root string, o Options) (*Config, error) {
-	c := &Config{
+	config2 := Config{
 		Editor: Editor{
 			AutoSave:       true,
 			AutoSaveDelay:  time.Second,
@@ -176,6 +176,7 @@ func Load(root string, o Options) (*Config, error) {
 		Warnings:  nil,
 		values:    nil,
 	}
+	c := &config2
 	schema, values := withSections(o.Sections)
 	c.values = values
 	var probs []Problem
@@ -232,7 +233,8 @@ func Load(root string, o Options) (*Config, error) {
 		}
 	}
 	if len(errs) > 0 {
-		return c, &Error{Problems: errs}
+		error2 := Error{Problems: errs}
+		return c, &error2
 	}
 	return c, nil
 }
@@ -491,7 +493,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 			m, _ := v.(map[string]any)
 			s := c.Servers[name]
 			if s == nil {
-				s = &Server{
+				server := Server{
 					Name:          name,
 					Command:       "",
 					Args:          nil,
@@ -500,6 +502,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 					Customized:    false,
 					CommandChosen: false,
 				}
+				s = &server
 				c.Servers[name] = s
 			}
 			if !builtin {
@@ -534,7 +537,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		l := c.Languages[name]
 		if l == nil {
-			l = &Language{
+			language := Language{
 				Name:          name,
 				LanguageID:    "",
 				FileTypes:     nil,
@@ -545,6 +548,7 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 				IndentUnit:    "",
 				Formatter:     nil,
 			}
+			l = &language
 			c.Languages[name] = l
 		}
 		if v, ok := m["language-id"].(string); ok {
@@ -582,7 +586,8 @@ func (c *Config) mergeLanguagesRaw(raw map[string]any, source string, mayChooseC
 		}
 		if f, ok := m["formatter"].(map[string]any); ok && mayChooseCommands {
 			if cmd, _ := f["command"].(string); cmd != "" {
-				l.Formatter = &Formatter{Command: cmd, Args: strings_(f["args"])}
+				formatter := Formatter{Command: cmd, Args: strings_(f["args"])}
+				l.Formatter = &formatter
 			}
 		}
 		if ind, ok := m["indent"].(map[string]any); ok {

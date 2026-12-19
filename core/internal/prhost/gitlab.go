@@ -408,7 +408,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 	if err := h.api("GET", fmt.Sprintf("%s/merge_requests/%d", glProject, num), nil, &m); err != nil {
 		return nil, err
 	}
-	pr := &Info{
+	info := Info{
 		Number:      m.IID,
 		Title:       m.Title,
 		URL:         m.WebURL,
@@ -423,6 +423,7 @@ func (h gitlabHost) viewPR(num int) (*Info, error) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	if m.ProjectID > 0 {
 		pr.ID = strconv.FormatInt(m.ProjectID, 10)
 	}
@@ -526,7 +527,7 @@ type glDiscussion struct {
 // the head commit of the merge request: a note on another commit is outdated.
 func (d glDiscussion) thread(head string) *Thread {
 	var pos *glPosition
-	t := &Thread{
+	thread := Thread{
 		ID:       d.ID,
 		Lines:    prline.None(prline.Head),
 		Path:     "",
@@ -536,6 +537,7 @@ func (d glDiscussion) thread(head string) *Thread {
 		Pending:  false,
 		Comments: nil,
 	}
+	t := &thread
 	resolvable, open := false, false
 	for _, n := range d.Notes {
 		if n.System {
@@ -711,7 +713,8 @@ func (h gitlabHost) submitReview(pr *Info, event, body string, threads []*Thread
 	// (it then sets "reviewed", or nothing): the comments are out all the
 	// same, so this is said, not undone
 	if event == "REQUEST_CHANGES" && !h.requestedChanges(mr) {
-		return &SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
+		sentBut := SentBut{Msg: msg.T("gl.notrequested", pr.URL)}
+		return &sentBut
 	}
 	return nil
 }

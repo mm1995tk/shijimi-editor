@@ -62,13 +62,14 @@ const (
 // is (with its reason and what waits for it): one question at a time.
 func (a *Core) askTrust(reason trustReason) {
 	if a.Trust.Ask == nil {
-		a.Trust.Ask = &TrustAsk{
+		trustAsk := TrustAsk{
 			reason:   reason,
 			Sel:      0,
 			then:     nil,
 			declined: nil,
 			prSeq:    0,
 		}
+		a.Trust.Ask = &trustAsk
 	}
 }
 

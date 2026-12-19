@@ -91,7 +91,10 @@ type Selection struct {
 }
 
 // FileURL is the file:// URI of an absolute path.
-func FileURL(p string) string { return (&url.URL{Scheme: "file", Path: p}).String() }
+func FileURL(p string) string {
+	url2 := url.URL{Scheme: "file", Path: p}
+	return url2.String()
+}
 
 // SelectionOf describes the selection of b (or its cursor, when nothing is
 // selected); ok is false when b has no file name.
@@ -206,10 +209,11 @@ type Proposal struct {
 // NewProposal makes the proposal of newText for newPath, whose old contents are
 // oldText. reply gets the answer when the user decides.
 func NewProposal(name, oldPath, newPath, oldText, newText string, reply chan<- Reply) *Proposal {
-	return &Proposal{
+	proposal := Proposal{
 		Name: name, OldPath: oldPath, NewPath: newPath, NewText: newText,
 		Lines: UnifiedDiff(oldText, newText), reply: reply,
 	}
+	return &proposal
 }
 
 func splitLines(s string) []string {

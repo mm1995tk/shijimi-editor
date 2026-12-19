@@ -70,7 +70,7 @@ func (s termSel) ordered() (termPos, termPos) {
 }
 
 func newTerminal(cwd string) *terminal {
-	return &terminal{
+	terminal2 := terminal{
 		cwd:    cwd,
 		ch:     make(chan tea.Msg, 64),
 		w:      80,
@@ -86,6 +86,7 @@ func newTerminal(cwd string) *terminal {
 			b:        termPos{row: 0, col: 0},
 		},
 	}
+	return &terminal2
 }
 
 func (t *terminal) cur() *termTab { return t.sh }
@@ -125,7 +126,7 @@ func (t *terminal) start() (tea.Cmd, error) {
 		return nil, err
 	}
 	t.nextID++
-	tab := &termTab{
+	termTab2 := termTab{
 		id: t.nextID, sess: sess, cols: cols, rows: rows,
 		vt: vt.New(vt.Options{
 			Cols:       cols,
@@ -155,6 +156,7 @@ func (t *terminal) start() (tea.Cmd, error) {
 			},
 		},
 	}
+	tab := &termTab2
 	t.sh = tab
 	go t.pump(tab)
 	return t.wait(), nil

@@ -439,7 +439,10 @@ func changeTree(files []*diff.File) ([]*diff.File, []changeRow) {
 		dirs  map[string]*node
 		files []*diff.File
 	}
-	newNode := func() *node { return &node{dirs: map[string]*node{}, files: nil} }
+	newNode := func() *node {
+		node2 := node{dirs: map[string]*node{}, files: nil}
+		return &node2
+	}
 	root := newNode()
 	for _, f := range files {
 		n := root
@@ -845,11 +848,12 @@ func (a *Core) HandlePRFound(m PrFoundMsg) []Effect {
 		return nil
 	}
 	if rv := a.Gd.Rv; len(rv.Pending) > 0 && rv.num != pr.Number {
-		a.Confirm = &YesNo{
+		yesNo := YesNo{
 			Prompt: msg.T("gd.discardcomments", rv.num, len(rv.Pending), pr.Number),
 			yes:    proceed,
 			no:     func() []Effect { a.Info("gd.cancelopen", pr.Number); return nil },
 		}
+		a.Confirm = &yesNo
 		return nil
 	}
 	return proceed()
@@ -880,11 +884,12 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 	if strings.TrimSpace(string(out)) == "" {
 		return a.CheckoutPR(pr, false, right)
 	}
-	a.Confirm = &YesNo{
+	yesNo := YesNo{
 		Prompt: msg.T("gd.askstash"),
 		yes:    func() []Effect { return a.CheckoutPR(pr, true, right) },
 		no:     func() []Effect { a.Info("gd.cancelswitch", pr.Number); return nil },
 	}
+	a.Confirm = &yesNo
 	return nil
 }
 
@@ -1355,7 +1360,7 @@ func (a *Core) diffBuilt(dv *DiffView, t *Tab) bool {
 // newDiffView is the diff view of the changed file f against the compared
 // revision, not built yet.
 func (a *Core) newDiffView(f *diff.File) *DiffView {
-	dv := &DiffView{
+	diffView := DiffView{
 		rev:      a.Gd.rev,
 		Single:   a.DiffSingle(f),
 		path:     "",
@@ -1377,6 +1382,7 @@ func (a *Core) newDiffView(f *diff.File) *DiffView {
 		sub:      0,
 		subRow:   0,
 	}
+	dv := &diffView
 	dv.path = f.OldPath
 	if dv.path == "" {
 		dv.path = f.Path()
@@ -1717,7 +1723,8 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	two := dv.split && !dv.Single
 	start := dv.Start(b.ScrollRow)
 	info := func(side screen.DiffSide) *screen.DiffInfo {
-		return &screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		diffInfo := screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+		return &diffInfo
 	}
 
 	right := textPaneHead(t, g.RightW, g.H, o)
@@ -1957,7 +1964,7 @@ func listPRs(root, right string) []Effect {
 
 // untrackedFile returns the diff of an untracked file: every line added.
 func untrackedFile(abs, rel string) *diff.File {
-	f := &diff.File{
+	file := diff.File{
 		NewPath: rel,
 		Status:  "added",
 		OldPath: "",
@@ -1965,6 +1972,7 @@ func untrackedFile(abs, rel string) *diff.File {
 		Added:   0,
 		Deleted: 0,
 	}
+	f := &file
 	// a symlink is not followed: git keeps the path it points to as its content
 	st, err := os.Lstat(abs)
 	if err != nil || st.IsDir() {

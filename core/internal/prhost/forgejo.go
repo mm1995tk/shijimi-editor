@@ -125,7 +125,8 @@ func (h forgejoHost) call(method, endpoint string, body any) ([]byte, int, error
 			Message string `json:"message"`
 		}
 		json.Unmarshal(out, &e)
-		return nil, -1, &fjError{status: status, message: firstLine(e.Message)}
+		fjError2 := fjError{status: status, message: firstLine(e.Message)}
+		return nil, -1, &fjError2
 	}
 	return out, total, nil
 }
@@ -265,7 +266,7 @@ func (p *fjPull) summary() Summary {
 // info is the pull request as the editor keeps it, or an error when its base
 // branch or head commit cannot be given to git.
 func (p *fjPull) info() (*Info, error) {
-	pr := &Info{
+	info := Info{
 		Number:      p.Number,
 		Title:       p.Title,
 		URL:         p.HTMLURL,
@@ -280,6 +281,7 @@ func (p *fjPull) info() (*Info, error) {
 			Login string "json:\"login\""
 		}{Login: ""},
 	}
+	pr := &info
 	if p.Number > 0 {
 		pr.ID = strconv.Itoa(p.Number)
 	}
@@ -618,7 +620,7 @@ func (h forgejoHost) threads(pr *Info, comments []fjComment) []*Thread {
 // line changed since, or git cannot tell) is outdated, so a comment is not
 // shown on a line it may not be about.
 func (h forgejoHost) thread(pr *Info, first fjComment) *Thread {
-	t := &Thread{
+	thread := Thread{
 		ID:       fjThreadID(first),
 		Path:     first.Path,
 		Lines:    prline.None(prline.Head),
@@ -628,6 +630,7 @@ func (h forgejoHost) thread(pr *Info, first fjComment) *Thread {
 		Pending:  false,
 		Comments: nil,
 	}
+	t := &thread
 	line, extra := first.line(), max(first.ExtraLines, 0)
 	side, found := prline.Head, true
 	switch {
@@ -968,7 +971,8 @@ func (h forgejoHost) submitReview(pr *Info, event, body string, threads []*Threa
 		return err
 	}
 	if sent.State != "" && sent.State != fjEvents[event] {
-		return &SentBut{Msg: msg.T("fj.sentas", sent.State, pr.URL)}
+		sentBut := SentBut{Msg: msg.T("fj.sentas", sent.State, pr.URL)}
+		return &sentBut
 	}
 	return nil
 }

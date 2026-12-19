@@ -36,7 +36,7 @@ type lspManager struct {
 }
 
 func newLSPManager(cfg *config.Config, root string) *lspManager {
-	return &lspManager{
+	lspManager2 := lspManager{
 		cfg: cfg, root: root,
 		clients: map[string]*lsp.Client{},
 		failed:  map[string]bool{},
@@ -52,6 +52,7 @@ func newLSPManager(cfg *config.Config, root string) *lspManager {
 			gen:      0,
 		},
 	}
+	return &lspManager2
 }
 
 // clientsFor returns running clients for a tab, starting them if needed.
@@ -864,13 +865,14 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 			// for one): the popup would replace from there to the cursor.
 			return nil
 		}
-		a.Comp = &CompletionPopup{
+		completionPopup := CompletionPopup{
 			Tab:   t,
 			start: in.Start,
 			All:   in.Items,
 			Items: nil,
 			Sel:   0,
 		}
+		a.Comp = &completionPopup
 		a.Comp.filter()
 		if len(a.Comp.Items) == 0 {
 			a.Comp = nil

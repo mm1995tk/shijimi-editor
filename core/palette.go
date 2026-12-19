@@ -57,7 +57,7 @@ type Palette struct {
 }
 
 func newPalette() *Palette {
-	return &Palette{
+	palette := Palette{
 		Input:     widget.NewInputField(4096),
 		tr:        msg.Msg.String,
 		Open:      false,
@@ -73,6 +73,7 @@ func newPalette() *Palette {
 		live:      false,
 		liveSeq:   0,
 	}
+	return &palette
 }
 
 func indexFiles(root string) []string {
@@ -258,15 +259,16 @@ func (p *Palette) label() string {
 // drawPalette's work.
 func (p *Palette) Overlay() screen.Overlay {
 	title, prefix := p.head()
+	field := screen.Field{
+		Prefix:      prefix,
+		Text:        p.Input.Value(),
+		Cursor:      p.Input.Position(),
+		Placeholder: p.Input.Placeholder,
+	}
 	ov := screen.Overlay{
-		Kind:  screen.OverlayPalette,
-		Title: title,
-		Field: &screen.Field{
-			Prefix:      prefix,
-			Text:        p.Input.Value(),
-			Cursor:      p.Input.Position(),
-			Placeholder: p.Input.Placeholder,
-		},
+		Kind:      screen.OverlayPalette,
+		Title:     title,
+		Field:     &field,
 		Pane:      "",
 		At:        nil,
 		Lines:     nil,

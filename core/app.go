@@ -164,17 +164,18 @@ func NewSingle(p Port, file string, b Build) (*Core, error) {
 // leaves out even if it were).
 func startView(root string, single bool) (*Explorer, Focus, []Command) {
 	if single {
-		return &Explorer{
-			root: &Node{
-				Name:     filepath.Base(root),
-				Path:     root,
-				isDir:    true,
-				expanded: true,
-				depth:    -1,
-				loaded:   false,
-				parent:   nil,
-				children: nil,
-			},
+		node := Node{
+			Name:     filepath.Base(root),
+			Path:     root,
+			isDir:    true,
+			expanded: true,
+			depth:    -1,
+			loaded:   false,
+			parent:   nil,
+			children: nil,
+		}
+		explorer := Explorer{
+			root:    &node,
 			Flat:    nil,
 			Sel:     0,
 			Scroll:  0,
@@ -182,7 +183,8 @@ func startView(root string, single bool) (*Explorer, Focus, []Command) {
 			ignored: nil,
 			Icons:   false,
 			report:  nil,
-		}, FocusEditor, nil
+		}
+		return &explorer, FocusEditor, nil
 	}
 	return NewExplorer(root), FocusExplorer, defaultCommands()
 }
@@ -209,7 +211,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 	explorer.Icons = cfg.Editor.FileIcons
 	findInput := widget.NewInputField(0)
 	findInput.Placeholder = msg.T("app.find")
-	a := &Core{
+	core := Core{
 		Root:     root,
 		Trust:    trustState{Restricted: restricted, Ask: nil, prFetchDeclined: false},
 		Cfg:      cfg,
@@ -383,6 +385,7 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 		seenTab:  nil,
 		Previews: previewJobs{Mermaid: nil, Images: nil, Gen: 0},
 	}
+	a := &core
 	a.Pal.tr = a.text
 	if cfg.Editor.Theme != "" {
 		a.port.SetPalette(ThemeOrDefault(cfg.Editor.Theme))

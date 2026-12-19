@@ -68,7 +68,7 @@ type SearchPanel struct {
 }
 
 func newSearchPanel(def config.Search) *SearchPanel {
-	s := &SearchPanel{
+	searchPanel := SearchPanel{
 		Skipped:  map[string]bool{},
 		Open:     false,
 		In:       [4]widget.InputField{},
@@ -94,6 +94,7 @@ func newSearchPanel(def config.Search) *SearchPanel {
 		rect:       [4]int{},
 		View:       searchView{path: "", Lines: nil, Colors: nil},
 	}
+	s := &searchPanel
 	for i := range s.In {
 		s.In[i] = widget.NewInputField(4096)
 	}

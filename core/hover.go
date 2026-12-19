@@ -177,15 +177,16 @@ func NewHoverView(text string, diags []HoverDiag, boxW, boxH int, fill bool) Hov
 func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 	scroll = Clamp(scroll, 0, v.MaxScroll())
 	end := min(scroll+v.Height, len(v.lines))
+	viewport := screen.Viewport{
+		Top:   scroll,
+		Rows:  v.Height,
+		Cols:  v.Width,
+		Total: len(v.lines),
+		Left:  0,
+	}
 	ov := screen.Overlay{
-		Kind: screen.OverlayHover,
-		View: &screen.Viewport{
-			Top:   scroll,
-			Rows:  v.Height,
-			Cols:  v.Width,
-			Total: len(v.lines),
-			Left:  0,
-		},
+		Kind:      screen.OverlayHover,
+		View:      &viewport,
 		Hint:      HoverKeys(),
 		Pane:      "",
 		At:        nil,
@@ -218,13 +219,14 @@ func (v HoverView) Overlay(scroll, focus, copied int) screen.Overlay {
 		if l.head > 0 {
 			sec := l.head - 1
 			s := v.secs[sec]
-			h := &screen.HoverHead{
+			hoverHead := screen.HoverHead{
 				Title:    hoverTitle(s.kind),
 				Focus:    sec == focus,
 				Copied:   sec == copied,
 				Severity: msg.Msg{Key: "", Args: nil},
 				SevStyle: "",
 			}
+			h := &hoverHead
 			if s.kind == HoverDiagnostic {
 				h.Severity, h.SevStyle = hoverSeverity(s.sev), DiagStyle(screen.Severity(sevRank(s.sev)))
 			}

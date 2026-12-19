@@ -25,7 +25,7 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 	if !a.single && t.Path() != "" {
 		name = a.Rel(t.Path())
 	}
-	return &screen.Title{
+	title := screen.Title{
 		Text:     name,
 		Dirty:    t.dirty(),
 		Copy:     t.Path() != "",
@@ -37,6 +37,7 @@ func (a *Core) TitleOf(t *Tab) *screen.Title {
 		Note:     msg.Msg{Key: "", Args: nil},
 		NoteWarn: false,
 	}
+	return &title
 }
 
 // modeStyleName is the name of the color of the mode m in the status line.
@@ -174,12 +175,13 @@ func (a *Core) CmdlineState() *screen.Cmdline {
 	if !a.Cmd.Open {
 		return nil
 	}
-	return &screen.Cmdline{
+	cmdline := screen.Cmdline{
 		Prefix: a.cmdPrefix(),
 		Text:   a.Cmd.input.Value(),
 		Cursor: a.Cmd.input.Position(),
 		Hint:   msg.Msg{Key: "", Args: nil},
 	}
+	return &cmdline
 }
 
 // FindState is the find bar when it is open.
@@ -187,8 +189,9 @@ func (a *Core) FindState() *screen.Cmdline {
 	if !a.Find.Open {
 		return nil
 	}
-	return &screen.Cmdline{
+	cmdline := screen.Cmdline{
 		Prefix: FindLabel(), Text: a.Find.Input.Value(), Cursor: a.Find.Input.Position(),
 		Hint: msg.T("app.findhint"),
 	}
+	return &cmdline
 }

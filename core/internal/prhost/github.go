@@ -236,7 +236,7 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 		}
 		rt := resp.Node.ReviewThreads
 		for _, n := range rt.Nodes {
-			t := &Thread{
+			thread := Thread{
 				ID:       n.ID,
 				Path:     n.Path,
 				Resolved: n.IsResolved,
@@ -246,6 +246,7 @@ func (h githubHost) loadReview(pr *Info) (Review, error) {
 				Pending:  false,
 				Comments: nil,
 			}
+			t := &thread
 			t.Lines = ghLines(n.DiffSide, n.StartLine, n.Line)
 			if n.Line == nil && !t.File {
 				t.Outdated = true

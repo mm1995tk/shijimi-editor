@@ -222,12 +222,13 @@ func (a *Core) SyncPreview() []Effect {
 		if _, ok := a.Previews.Mermaid[key]; ok {
 			continue
 		}
-		job := &previewJob{
+		previewJob2 := previewJob{
 			done:  false,
 			Err:   msg.Msg{Key: "", Args: nil},
 			Img:   nil,
 			Stamp: fileStamp{size: 0, mod: time.Time{}},
 		}
+		job := &previewJob2
 		a.Previews.Mermaid[key] = job
 		png := filepath.Join(mermaidCacheDir(), key+".png")
 		if _, err := os.Stat(png); err == nil {
@@ -329,12 +330,13 @@ func (a *Core) syncMDImages() []Effect {
 			if a.Previews.Images == nil {
 				a.Previews.Images = map[string]*previewJob{}
 			}
-			job = &previewJob{
+			previewJob2 := previewJob{
 				done:  false,
 				Err:   msg.Msg{Key: "", Args: nil},
 				Img:   nil,
 				Stamp: fileStamp{size: 0, mod: time.Time{}},
 			}
+			job = &previewJob2
 			a.Previews.Images[path] = job
 		}
 		// a job being read again keeps showing the old result until the new one arrives
@@ -449,7 +451,7 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 				CellSpace: nil,
 			})
 		}
-		return &markdown.Media{
+		media := markdown.Media{
 			Lines: append(lines, markdown.Row(screen.Span{
 				Text:      cells.Fit(" "+tr(text), w),
 				Style:     st,
@@ -464,6 +466,7 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 			Image: nil,
 			Tight: false,
 		}
+		return &media
 	}
 	switch {
 	case job == nil || !job.done:
@@ -476,18 +479,20 @@ func jobLines(tr func(msg.Msg) string, job *previewJob, blob string, w int, load
 	for i := range rows {
 		rows[i] = markdown.Row()
 	}
-	return &markdown.Media{
+	imageRef := screen.ImageRef{
+		Blob:   blob,
+		Width:  b.Dx(),
+		Height: b.Dy(),
+		Format: "",
+		Size:   0,
+	}
+	media := markdown.Media{
 		Lines: rows,
 		Tight: job.Img.RowsFor(w) < 3,
-		Image: &screen.ImageRef{
-			Blob:   blob,
-			Width:  b.Dx(),
-			Height: b.Dy(),
-			Format: "",
-			Size:   0,
-		},
-		Copy: nil,
+		Image: &imageRef,
+		Copy:  nil,
 	}
+	return &media
 }
 
 // ShellQuote is s quoted for sh.
@@ -575,6 +580,7 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 	}
 	t.Md.Top, t.Md.cur = top, t.Buf.Cur
 	end := min(len(all), top+rows)
+	previewInfo := screen.PreviewInfo{Top: top, Rows: len(all), Images: []screen.PreviewImage{}}
 	p := screen.Pane{
 		ID:   t.Path() + "#preview",
 		Kind: screen.KindPreview,
@@ -598,7 +604,7 @@ func (a *Core) BuildPreviewPane(t *Tab, w, h int) screen.Pane {
 			Left:  0,
 		},
 		CurLine:    t.Buf.Cur.Row,
-		Preview:    &screen.PreviewInfo{Top: top, Rows: len(all), Images: []screen.PreviewImage{}},
+		Preview:    &previewInfo,
 		Lines:      nil,
 		Cursors:    nil,
 		Selections: nil,

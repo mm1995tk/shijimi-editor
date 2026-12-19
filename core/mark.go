@@ -120,12 +120,13 @@ type markJSON struct {
 
 // readMarks reads the marks kept for the folder root.
 func readMarks(o config.Options, root string) *markState {
-	s := &markState{
+	markState2 := markState{
 		root: root,
 		file: "",
 		list: nil,
 		gen:  0,
 	}
+	s := &markState2
 	file, ok := marksFile(o, root)
 	if !ok {
 		return s
@@ -256,12 +257,13 @@ func sortMarks(list []LineMark) {
 func (a *Core) markList() *markState {
 	if a.single {
 		if a.marks.state == nil {
-			a.marks.state = &markState{
+			markState2 := markState{
 				root: a.Root,
 				file: "",
 				list: nil,
 				gen:  0,
 			}
+			a.marks.state = &markState2
 		}
 		return a.marks.state
 	}
