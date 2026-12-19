@@ -359,7 +359,7 @@ func TestCardOverlay(t *testing.T) {
 // terminal that reports them loses the text an IME commits with Enter.
 func TestComposerAsksNoKeyReleases(t *testing.T) {
 	a, _ := prApp(t)
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if !a.WantKeyReleases() {
 		t.Fatal("releases are not asked for before composing")
 	}

@@ -121,10 +121,10 @@ func TestPointOpensTheFileAndLightsTheLines(t *testing.T) {
 		t.Fatal("a key for the terminal closed the bubble")
 	}
 	a.Focus = FocusEditor
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.HandleKey(input.Key{Code: input.KeyEscape})
-	if a.Point != nil || a.Mode != ModeInsert {
-		t.Errorf("Esc: point=%v mode=%v", a.Point, a.Mode)
+	if a.Point != nil || a.Helix.Mode != ModeInsert {
+		t.Errorf("Esc: point=%v mode=%v", a.Point, a.Helix.Mode)
 	}
 }
 
@@ -262,7 +262,7 @@ func TestPointDropsTheCompletionOfTheOldCursor(t *testing.T) {
 	a, _ := newTestCore(t, dir, f, 100, 30)
 	resized(a, 100, 30)
 	tb := a.CurText()
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.Comp = &CompletionPopup{Tab: tb}
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)
@@ -320,7 +320,7 @@ func TestPointDropsACompletionReplyForTheOldCursor(t *testing.T) {
 	resized(a, 100, 30)
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	old := buffer.Pos{Row: 1, Col: 0} // a request sent before the pointing
 	if r, _ := pointCall(a, f, "15", "x"); !r.OK {
 		t.Fatalf("point: %+v", r)

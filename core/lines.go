@@ -45,8 +45,8 @@ func modeStyleName(m EditMode) screen.Style {
 func (a *Core) StatusOf() screen.Status {
 	var s screen.Status
 	if a.Focus == FocusEditor && a.CurText() != nil {
-		s.Mode, s.Style = a.Mode.label(), modeStyleName(a.Mode)
-		if p := a.Pending; p != "" {
+		s.Mode, s.Style = a.Helix.Mode.label(), modeStyleName(a.Helix.Mode)
+		if p := a.Helix.Pending; p != "" {
 			if p == " " {
 				p = "space"
 			}

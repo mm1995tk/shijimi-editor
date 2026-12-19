@@ -44,7 +44,7 @@ func (a *Core) HandlePaste(in input.Paste) []Effect {
 	if a.Find.Open {
 		return a.findInputUpdate(in)
 	}
-	if a.Mode != ModeInsert {
+	if a.Helix.Mode != ModeInsert {
 		return nil
 	}
 	if a.FullPreview(t) {

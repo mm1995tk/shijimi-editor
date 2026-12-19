@@ -226,7 +226,7 @@ func TestCompletionGoesWhenOpenFileMovesTheCursor(t *testing.T) {
 	a.Focus = FocusEditor
 	tb := a.CurText()
 	tb.Buf.SetCursor(1, 4, false)
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	a.Comp = &CompletionPopup{Tab: tb, start: buffer.Pos{Row: 1}, All: []lsp.CompletionItem{{Label: "lineword"}}}
 	a.Comp.filter()
 	if len(a.Comp.Items) == 0 {

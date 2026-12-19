@@ -713,7 +713,7 @@ func (a *Core) acceptCompletion() {
 		a.startSnippet(c.Tab, start, text)
 		return
 	}
-	if r := a.dot.rec; r != nil && !a.dot.replaying && start.Row == b.Cur.Row {
+	if r := a.Helix.dot.rec; r != nil && !a.Helix.dot.replaying && start.Row == b.Cur.Row {
 		r.steps = append(r.steps, insertStep{completion: true, text: text, back: b.Cur.Col - start.Col})
 	}
 	b.SelectRange(start, b.Cur)
@@ -806,7 +806,7 @@ func (a *Core) handleLSPReply(ev lspReply) []Effect {
 		return a.showLocations(in)
 	case CompletionMsg:
 		t := a.CurText()
-		if t == nil || t != in.Tab || a.Mode != ModeInsert || len(in.Items) == 0 {
+		if t == nil || t != in.Tab || a.Helix.Mode != ModeInsert || len(in.Items) == 0 {
 			return nil
 		}
 		if leftCompletionWord(t.Buf, in.Start) {

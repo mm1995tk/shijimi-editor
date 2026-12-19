@@ -108,8 +108,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu lacks v")
 	}
 	press(a, "v")
-	if a.core.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
-		t.Fatalf("pending=%q", a.core.Pending)
+	if a.core.Helix.Pending != "space v" || !strings.Contains(ansi.Strip(a.render()), "Approve and submit") {
+		t.Fatalf("pending=%q", a.core.Helix.Pending)
 	}
 	press(a, "C")
 	if a.core.Composer == nil || !strings.Contains(tr(a.core.Composer.Title), "Comment on the file: a.txt") {
@@ -127,8 +127,8 @@ func TestSpaceVMenu(t *testing.T) {
 		t.Error("Space menu shows v outside a pull request")
 	}
 	press(a, "v")
-	if a.core.Pending != "" {
-		t.Errorf("pending=%q", a.core.Pending)
+	if a.core.Helix.Pending != "" {
+		t.Errorf("pending=%q", a.core.Helix.Pending)
 	}
 }
 

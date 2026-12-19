@@ -184,7 +184,7 @@ func TestAutoCloseBracketHelixInsert(t *testing.T) {
 
 func TestAutoCloseBracketInsertMode(t *testing.T) {
 	a := newCoreWithText(t, "")
-	a.Mode = ModeInsert
+	a.Helix.Mode = ModeInsert
 	b := a.CurText().Buf
 	keys(a, "(", ")")
 	if got := b.Text(); got != "()" || b.Cur.Col != 2 {

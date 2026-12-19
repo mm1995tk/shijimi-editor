@@ -203,7 +203,7 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	if helpKeys(a) != nil || !a.InSpaceTree() {
 		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.InSpaceTree())
 	}
-	a.Pending = ""
+	a.Helix.Pending = ""
 }
 
 // The editor (Normal mode) has no `?` list: ? searches backwards there.

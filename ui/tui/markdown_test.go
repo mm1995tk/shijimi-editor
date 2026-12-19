@@ -126,7 +126,7 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	b := core.NewBuffer()
 	b.Insert("# 見出し\n")
 	b.Path = "x.md"
-	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Mode: core.ModeInsert})
+	a := appOf(&core.Core{Cfg: &config.Config{}, Tabs: []*core.Tab{core.NewTab(b)}, Helix: core.HelixState{Mode: core.ModeInsert}})
 	tb := a.core.Tabs[0]
 	tb.Preview = core.PreviewFull
 	ver := b.Version
@@ -136,14 +136,14 @@ func TestFullPreviewBlocksEditing(t *testing.T) {
 	}
 	for _, k := range []string{"i", "a", "o", "d", "x", "x", "K"} {
 		press(k)
-		if a.core.Mode != core.ModeNormal || b.Version != ver {
-			t.Fatalf("key %q: mode %v, version %d (want %d)", k, a.core.Mode, b.Version, ver)
+		if a.core.Helix.Mode != core.ModeNormal || b.Version != ver {
+			t.Fatalf("key %q: mode %v, version %d (want %d)", k, a.core.Helix.Mode, b.Version, ver)
 		}
 	}
 
 	press("j") // scrolling still works
-	if a.core.Pending != "" {
-		t.Fatalf("pending %q", a.core.Pending)
+	if a.core.Helix.Pending != "" {
+		t.Fatalf("pending %q", a.core.Helix.Pending)
 	}
 
 	a.Update(core.HoverMsg{Text: "doc"})
@@ -162,11 +162,11 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 
 	a.core.HandleHelixKey(textKey(" "))
 	a.core.HandleHelixKey(textKey("p"))
-	if b.Version != ver || a.core.Pending != "" {
-		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.core.Pending)
+	if b.Version != ver || a.core.Helix.Pending != "" {
+		t.Fatalf("Space p: version %d (want %d), pending %q", b.Version, ver, a.core.Helix.Pending)
 	}
 
-	a.core.Mode = core.ModeInsert
+	a.core.Helix.Mode = core.ModeInsert
 	a.core.HandlePaste(input.Paste{Content: "pasted"})
 	if b.Version != ver {
 		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)

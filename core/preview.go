@@ -157,8 +157,8 @@ func (a *Core) TogglePreview() []Effect {
 	// or a column scrolled to in the narrower view stays scrolled when it widens
 	t.Buf.ScrollCol, a.Follow = 0, true
 	a.Comp, a.Hover.Text = nil, "" // popups are anchored to the hidden buffer
-	if t.Preview == PreviewFull && a.Mode == ModeInsert {
-		a.Mode = ModeNormal // keystrokes must not edit a buffer that is not visible
+	if t.Preview == PreviewFull && a.Helix.Mode == ModeInsert {
+		a.Helix.Mode = ModeNormal // keystrokes must not edit a buffer that is not visible
 	}
 	return nil
 }

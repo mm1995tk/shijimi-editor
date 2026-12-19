@@ -171,8 +171,8 @@ func (a *Core) handleCmdlineKey(msg input.Key) []Effect {
 			return nil
 		}
 		if v != "" {
-			a.lastSearch = v
-			a.searchBackward = kind == "?"
+			a.Helix.lastSearch = v
+			a.Helix.searchBackward = kind == "?"
 			if t := a.CurText(); t != nil {
 				t.Buf.Cur = a.Cmd.from
 				t.Buf.Anchor = nil

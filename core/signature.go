@@ -64,7 +64,7 @@ func (a *Core) signatureHelp(manual bool) []Effect {
 
 func (a *Core) showSignature(m signatureMsg) {
 	t := a.CurText()
-	if t == nil || t != m.tab || m.seq != a.sig.seq || t.Buf.Cur.Row != m.pos.Row || a.Mode != ModeInsert && !m.manual {
+	if t == nil || t != m.tab || m.seq != a.sig.seq || t.Buf.Cur.Row != m.pos.Row || a.Helix.Mode != ModeInsert && !m.manual {
 		return
 	}
 	if m.help == nil {

@@ -119,17 +119,17 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	}
 	before := a.CurText().Buf.Cur
 	a.HandleKey(input.Key{Code: 'w', Text: "w"})
-	if !a.gui.changesSpace || a.Pending != "space w" {
-		t.Errorf("after w: changesSpace=%v pending=%q", a.gui.changesSpace, a.Pending)
+	if !a.gui.changesSpace || a.Helix.Pending != "space w" {
+		t.Errorf("after w: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
 	}
 	if !a.gui.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
 	a.HandleKey(input.Key{Code: 'l', Text: "l"})
-	if a.gui.changesSpace || a.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
-		t.Errorf("after l: changesSpace=%v pending=%q", a.gui.changesSpace, a.Pending)
+	if a.gui.changesSpace || a.Helix.Pending != "" || a.CurText().Buf.Cur != before || a.CurText().dirty() {
+		t.Errorf("after l: changesSpace=%v pending=%q", a.gui.changesSpace, a.Helix.Pending)
 	}
-	a.Pending = ""
+	a.Helix.Pending = ""
 	if r := ctlCall(a, ctl.Request{Cmd: "changes-key", Line: "r"}); !r.OK {
 		t.Errorf("r: %+v", r)
 	}

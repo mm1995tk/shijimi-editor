@@ -307,7 +307,7 @@ func (a *Core) searchOpenHit() []Effect {
 		t.Buf.GotoLine(h.Row + 1)
 		t.Buf.Cur.Col = min(h.Spans[0][0], len(t.Buf.Lines[t.Buf.Cur.Row]))
 		if !regex {
-			a.lastSearch = q
+			a.Helix.lastSearch = q
 		}
 	}
 	a.Follow = true

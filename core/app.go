@@ -43,11 +43,9 @@ type Core struct {
 	Root           string
 	GitTop         string
 	Cfg            *config.Config
-	keymap         helixKeymap
-	dot            dotRepeat // what "." repeats (helixkeys.go)
-	port           Port      // the UI's side of what the core cannot do itself (New)
-	releases       bool      // the terminal reports key releases (the ReleasesReported input)
-	copyOnOpenFail string    // the URL openPRURL asked to open: copy it if that fails
+	port           Port   // the UI's side of what the core cannot do itself (New)
+	releases       bool   // the terminal reports key releases (the ReleasesReported input)
+	copyOnOpenFail string // the URL openPRURL asked to open: copy it if that fails
 	Lsp            *lspManager
 	Focus          Focus
 	Explorer       *Explorer
@@ -73,11 +71,7 @@ type Core struct {
 	Composer        *composer // the editor for a review comment
 
 	// Helix modal state
-	Mode           EditMode
-	Pending        string
-	count          int
-	lastSearch     string
-	searchBackward bool
+	Helix HelixState // the modal editing: the mode, the keys pending and what "." repeats (helix.go, helixkeys.go)
 
 	Cmd  CmdLine // the bottom command line ("/" search, "#" go to line, "s" select; commands.go)
 	Find FindBar // the find bar (Ctrl+F in insert mode)
@@ -328,7 +322,7 @@ func (a *Core) addTab(t *Tab) {
 	a.Tabs = append(a.Tabs, t)
 	a.Active = len(a.Tabs) - 1
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 }
 
 // reveal selects path in the file tree, which single-file mode does not have.
@@ -673,7 +667,7 @@ func (a *Core) CloseTab(force bool) []Effect {
 		a.Active = len(a.Tabs) - 1
 	}
 	a.Comp = nil
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if a.single {
 		return a.Quit()
 	}
@@ -709,7 +703,7 @@ func (a *Core) CloseTabs(keep *Tab, force bool) []Effect {
 	a.seenTab = a.curTab()
 	a.closing.tab = false
 	a.Comp = nil
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	if len(a.Tabs) == 0 && a.Focus == FocusEditor {
 		a.Focus = FocusExplorer
 	}
@@ -1116,11 +1110,11 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		// The Space the GUI pressed in its CHANGES list: this key follows it, whatever has the focus here.
 		a.gui.changesSpace = false
 		if key == "esc" {
-			a.Pending = ""
+			a.Helix.Pending = ""
 			return nil
 		}
 		if !a.InSpaceTree() {
-			a.Pending = " "
+			a.Helix.Pending = " "
 		}
 		cmd := a.spaceKey(key)
 		// A group of the Space tree waits for one more key, which follows the same way.
@@ -1215,7 +1209,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 				return a.spaceKey(key)
 			}
 			if key == "space" {
-				a.Pending = " "
+				a.Helix.Pending = " "
 				return nil
 			}
 		}
@@ -1234,7 +1228,7 @@ func (a *Core) HandleKey(in input.Key) []Effect {
 		case "q", "esc":
 			return a.CloseTab(true)
 		case "space":
-			a.Pending = " "
+			a.Helix.Pending = " "
 		}
 		return nil
 	case TabText:
@@ -1648,7 +1642,7 @@ func (a *Core) EditorOpts(t *Tab, focused bool) EditorOpts {
 	if a.Cmd.Open && (a.Cmd.kind == "/" || a.Cmd.kind == "?") {
 		o.Query = a.Cmd.input.Value()
 	}
-	switch a.Mode {
+	switch a.Helix.Mode {
 	case ModeInsert:
 		o.CursorColor = CurTheme.ModeInsert
 	case ModeSelect:

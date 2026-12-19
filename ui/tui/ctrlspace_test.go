@@ -13,7 +13,7 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 	t.Run("helix insert keeps editor focus", func(t *testing.T) {
 		a := newTestApp(t, "hello")
 		a.core.Focus = core.FocusEditor
-		a.core.Mode = core.ModeInsert
+		a.core.Helix.Mode = core.ModeInsert
 		a.Update(ctrlSpace)
 		if a.showTerm || a.core.Focus != core.FocusEditor {
 			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)
@@ -23,7 +23,7 @@ func TestCtrlSpaceInEditor(t *testing.T) {
 	t.Run("helix normal does not toggle the terminal", func(t *testing.T) {
 		a := newTestApp(t, "hello")
 		a.core.Focus = core.FocusEditor
-		a.core.Mode = core.ModeNormal
+		a.core.Helix.Mode = core.ModeNormal
 		a.Update(ctrlSpace)
 		if a.showTerm || a.core.Focus != core.FocusEditor {
 			t.Fatalf("showTerm=%v focus=%v, want editor focus without terminal", a.showTerm, a.core.Focus)

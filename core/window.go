@@ -63,7 +63,7 @@ func (a *Core) SplitOpen() []Effect {
 	a.Active = a.tabIndex(prev)
 	a.seenTab = a.curTab()
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 	if prev == nil {
 		return a.Pal.Show(a.Root, "")
@@ -108,7 +108,7 @@ func (a *Core) swapPanes() {
 	a.PrevTab, a.otherPrev = a.otherPrev, a.PrevTab
 	a.seenTab = a.curTab()
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 }
 
@@ -138,7 +138,7 @@ func (a *Core) showInPane(i int) {
 	}
 	a.Active = i
 	a.Follow = true
-	a.Mode = ModeNormal
+	a.Helix.Mode = ModeNormal
 	a.Comp = nil
 }
 
