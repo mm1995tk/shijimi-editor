@@ -497,9 +497,7 @@ func (a *Core) OpenFile(path string) bool {
 	for i, t := range a.Tabs {
 		if t.Path() == abs {
 			a.Active = i
-			if t.IsText() {
-				t.Transient = false
-			}
+			t.Transient = false
 			a.reveal(abs)
 			return true
 		}
