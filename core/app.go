@@ -14,6 +14,7 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
 	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
 	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
+	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
 	"github.com/mm1995tk/shijimi-editor/core/internal/paths"
 	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
@@ -76,7 +77,7 @@ type Core struct {
 	Comp    *CompletionPopup
 	Sig     SigHelp // the signature help popup (signature.go)
 	snip    *snippetSession
-	Hover   HoverPopup // the hover popup of the language server (hover.go)
+	Hover   HoverPopup // the hover popup of the language server (hovertypes.go, lspui)
 	Ctx     *CtxPreview
 	Point   Pointing    // the lines an agent points at (point.go)
 	copied  titleCopied // the copy icon of the title row showing a copy (titlecopy.go)
@@ -316,29 +317,10 @@ func build(sh *Shared, p Port, root string, single bool) (*Core, error) {
 			searchBackward: false,
 			dot:            dotRepeat{last: nil, rec: nil, replaying: false},
 		},
-		Comp: nil,
-		Sig:  SigHelp{popup: nil, seq: 0},
-		snip: nil,
-		Hover: HoverPopup{
-			Text:   "",
-			Scroll: 0,
-			sec: hoverState{
-				diags:     nil,
-				focus:     0,
-				pref:      0,
-				prefSet:   false,
-				copied:    0,
-				copiedSeq: 0,
-				zoom:      false,
-				follow:    false,
-			},
-			At:    nil,
-			Word:  WordSpan{Row: 0, Start: 0, End: 0},
-			Cell:  ScreenPt{X: 0, Y: 0},
-			pos:   buffer.Pos{Row: 0, Col: 0},
-			posOK: false,
-			Seq:   0,
-		},
+		Comp:    nil,
+		Sig:     SigHelp{popup: nil, seq: 0},
+		snip:    nil,
+		Hover:   HoverPopup{HoverPopup: lspui.NewHoverPopup()},
 		Ctx:     nil,
 		Point:   Pointing{cur: nil, seq: 0},
 		copied:  titleCopied{path: "", seq: 0},
@@ -1163,7 +1145,7 @@ func (a *Core) handleInput(in input.Event) []Effect {
 			a.stopHoldScroll() // another key ends the scroll
 		}
 		a.lineFlipOtherKey(msg)
-		a.Hover.staleMouse() // a pending mouse hover is stale once the user types
+		a.Hover.StaleMouse() // a pending mouse hover is stale once the user types
 		// Fast typing can deliver several runes in one message; Helix-style
 		// commands need them one at a time.
 		if utf8.RuneCountInString(msg.Text) > 1 {
@@ -1182,7 +1164,7 @@ func (a *Core) handleInput(in input.Event) []Effect {
 		}
 		return a.HandleKey(msg)
 	case input.Paste:
-		a.Hover.staleMouse()
+		a.Hover.StaleMouse()
 		return a.HandlePaste(msg)
 	case input.Sizes:
 		a.SetSizes(msg)
@@ -1798,7 +1780,7 @@ func (a *Core) refreshCompletion() []Effect {
 	if a.Comp == nil {
 		return nil
 	}
-	if leftCompletionWord(a.Comp.Tab.Buf, a.Comp.start) {
+	if lspui.LeftCompletionWord(a.Comp.Tab.Buf, a.Comp.start) {
 		a.Comp = nil
 		return nil
 	}
