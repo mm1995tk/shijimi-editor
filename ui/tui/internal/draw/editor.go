@@ -209,6 +209,12 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 	drawn := 0
 	guideW := pl.Indent
 	isGuideCol := func(v int) bool { return slices.Contains(pl.Guides, v) }
+	guideColor := func(v int, bg string) string {
+		if slices.Contains(pl.Bright, v) {
+			return theme.BrightGuideColor(bg)
+		}
+		return theme.GuideColor(bg)
+	}
 	cellBg := func(col int) string {
 		switch {
 		case inSel(col):
@@ -258,7 +264,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 		}
 		isGuide := col < len(line) && (r == ' ' || r == '\t') && vis < guideW && isGuideCol(vis)
 		if isGuide {
-			fg = theme.GuideColor(bg)
+			fg = guideColor(vis, bg)
 		}
 		cursor := ""
 		if cursorHere {
@@ -311,7 +317,7 @@ func (ld LineDrawer) Draw(pl screen.Line) string {
 		}
 		bg := cellBg(len(line))
 		put(theme.CellStyle{
-			Fg:     theme.GuideColor(bg),
+			Fg:     guideColor(v, bg),
 			Bg:     bg,
 			Cursor: "",
 			Under:  "",

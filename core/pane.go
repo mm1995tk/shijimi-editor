@@ -45,8 +45,13 @@ func BuildTextPane(t *Tab, w, h int, o PaneOpts) screen.Pane {
 	p := textPaneHead(t, w, h, o)
 	colors := t.Hl.Colors(b)
 	unit := guideUnit(b, o)
+	block := paneBlock(b, colors, o)
 	for row := b.ScrollRow; row < len(b.Lines) && len(p.Lines) < h; row++ {
-		p.Lines = append(p.Lines, textLine(b, colors, row, o, unit))
+		ln := textLine(b, colors, row, o, unit)
+		if block.has(row) {
+			block.brighten(&ln)
+		}
+		p.Lines = append(p.Lines, ln)
 		if note, ok := o.marks[row]; ok && len(p.Lines) < h {
 			p.Lines = append(p.Lines, noteLine(row, note))
 		}
@@ -63,6 +68,7 @@ func noteLine(row int, note string) screen.Line {
 		Marks:  nil,
 		Diag:   nil,
 		Guides: nil,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,
@@ -80,6 +86,15 @@ func guideUnit(b *buffer.Buffer, o PaneOpts) int {
 		return indentUnitWidth(b)
 	}
 	return 1
+}
+
+// paneBlock is the block of the cursor in b, nil when there is none or when o
+// asks for no indent guides.
+func paneBlock(b *buffer.Buffer, colors [][]string, o PaneOpts) *guideBlock {
+	if !o.IndentGuides {
+		return nil
+	}
+	return cursorBlock(b, colors, o.cursorAt)
 }
 
 // textPaneHead is BuildTextPane without the lines: the title, the viewport and
@@ -175,6 +190,7 @@ func sourceLine(n int, line func(int) []rune, lc []string, row int, o PaneOpts, 
 		Marks:  nil,
 		Diag:   nil,
 		Guides: guides,
+		Bright: nil,
 		Blank:  false,
 		Words:  nil,
 		Indent: indent,

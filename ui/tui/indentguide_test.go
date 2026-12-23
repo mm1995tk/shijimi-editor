@@ -171,3 +171,41 @@ func TestIndentGuideColorOnColoredLines(t *testing.T) {
 		t.Errorf("added line does not draw its guide in %s: %q", theme.GuideColor(theme.CAddBg), line)
 	}
 }
+
+// The guide of the block of the cursor is drawn in its own, brighter color, and
+// only that one.
+func TestBlockGuideColor(t *testing.T) {
+	b := core.NewBuffer()
+	b.Lines = nil
+	for l := range strings.SplitSeq("a {\n    b {\n        c\n\n    }\n}", "\n") {
+		b.Lines = append(b.Lines, []rune(l))
+	}
+	tb := core.NewTab(b)
+	b.Cur.Row, b.Cur.Col = 1, 6 // on the inner {
+	a := appWithTabs(t, nil, tb)
+	o := a.core.EditorOpts(tb, false)
+	o.IndentGuides = true
+	rows := draw.RenderEditor(tb, 40, len(b.Lines), o)
+	fg := func(hex string) string {
+		c := theme.HexRGB(hex)
+		return fmt.Sprintf("38;2;%d;%d;%d;", c[0], c[1], c[2])
+	}
+	// the line numbers may have the same color, so the │ has to be in it
+	drawsGuide := func(row, fg string) bool {
+		for _, cell := range strings.Split(row, "\x1b[m") {
+			if strings.Contains(cell, fg) && strings.Contains(cell, "│") {
+				return true
+			}
+		}
+		return false
+	}
+	bright, plain := fg(theme.CIndentGuideCur), fg(theme.CIndentGuide)
+	for i, want := range []bool{false, false, true, true, false, false} { // the blank line too
+		if got := drawsGuide(rows[i], bright); got != want {
+			t.Errorf("row %d has a bright guide = %v, want %v: %q", i, got, want, rows[i])
+		}
+	}
+	if !drawsGuide(rows[2], plain) {
+		t.Errorf("the outer guide is not in the plain color: %q", rows[2])
+	}
+}

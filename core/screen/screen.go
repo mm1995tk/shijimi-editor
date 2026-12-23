@@ -143,6 +143,7 @@ type Line struct {
 	Marks  []Mark       `json:"marks,omitempty"` // 行番号の横の印
 	Diag   []Diagnostic `json:"diag,omitempty"`
 	Guides []int        `json:"guides,omitempty"` // インデントガイドを引く桁（表示上の桁、小さい順）。文字の上でも、空行の行末より右でも引く
+	Bright []int        `json:"bright,omitempty"` // Guides のうち、カーソルのあるブロック（括弧の対）の線の桁。ほかより明るい StyleIndentCur で引く
 	Blank  bool         `json:"blank,omitempty"`  // 差分で、相手側にだけ行がある表示行の空き。No は -1
 	Words  []Cols       `json:"words,omitempty"`  // 差分で、行の中の変わった部分（rune の位置）
 	Indent int          `json:"indent,omitempty"` // ガイドが及ぶ幅（桁）。空行は前後の行の深いほうから決まる。ガイドを引かないときは 0
