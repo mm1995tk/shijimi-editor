@@ -192,7 +192,7 @@ func TestBlockGuideColor(t *testing.T) {
 	}
 	// the line numbers may have the same color, so the │ has to be in it
 	drawsGuide := func(row, fg string) bool {
-		for _, cell := range strings.Split(row, "\x1b[m") {
+		for cell := range strings.SplitSeq(row, "\x1b[m") {
 			if strings.Contains(cell, fg) && strings.Contains(cell, "│") {
 				return true
 			}
