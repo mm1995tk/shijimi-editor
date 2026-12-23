@@ -42,7 +42,7 @@ jobs:
       - run: mkdocs build --strict --config-file website/manual/mkdocs.yml --site-dir ../../_site/manual
       - name: Copy the home page
         run: cp -r website/home/index.html website/home/style.css website/home/ja website/home/images _site/
-      - uses: actions/upload-pages-artifact@v5.0.0
+      - uses: actions/upload-pages-artifact@v5.0.1
         if: github.event_name != 'pull_request'
         with:
           path: _site
