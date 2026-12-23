@@ -89,13 +89,13 @@ func TestPanelDropsAnOlderResult(t *testing.T) {
 
 func TestPanelChoosesALine(t *testing.T) {
 	p, root, _ := panelOver(t, map[string]string{"a.txt": "one\ntwo\nthree needle\n"}, "needle")
-	want := Chosen{Path: filepath.Join(root, "a.txt"), Row: 2, Col: 6, Text: "needle"}
+	want := Chosen{Path: filepath.Join(root, "a.txt"), Row: 2, Col: 6, Query: "needle", Regex: false}
 	if got := only[Chosen](t, p.Choose()); got != want || p.Open {
 		t.Fatalf("got %+v, open=%v", got, p.Open)
 	}
 	p.Regex = true
-	if got := only[Chosen](t, p.Choose()); got.Text != "" {
-		t.Fatalf("a regular expression is not a text to look for: %+v", got)
+	if got := only[Chosen](t, p.Choose()); !got.Regex {
+		t.Fatalf("got %+v", got)
 	}
 }
 

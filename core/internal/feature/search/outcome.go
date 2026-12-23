@@ -30,12 +30,13 @@ type Wanted struct {
 	cancelled func() bool // a newer search was started
 }
 
-// Chosen is the line to show in the editor. Text is what was searched for as
-// it stands in the file, "" when it was a regular expression.
+// Chosen is the line to show in the editor. Query is what was searched for, a
+// regular expression when Regex is set.
 type Chosen struct {
 	Path     string
 	Row, Col int
-	Text     string
+	Query    string
+	Regex    bool
 }
 
 // Replace is the replacement the person asked for: open each file, make its

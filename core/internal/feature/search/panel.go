@@ -298,11 +298,7 @@ func (p *Panel) Choose() []Outcome {
 		return nil
 	}
 	p.Close()
-	text := p.In[FQuery].Value()
-	if p.Regex {
-		text = ""
-	}
-	return []Outcome{Chosen{Path: h.Path, Row: h.Row, Col: h.Spans[0][0], Text: text}}
+	return []Outcome{Chosen{Path: h.Path, Row: h.Row, Col: h.Spans[0][0], Query: p.In[FQuery].Value(), Regex: p.Regex}}
 }
 
 // ---- replacing ----

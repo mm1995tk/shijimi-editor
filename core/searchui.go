@@ -39,8 +39,8 @@ func (a *Core) showChosen(c search.Chosen) []Effect {
 	if t := a.CurText(); t != nil {
 		t.Buf.GotoLine(c.Row + 1)
 		t.Buf.Cur.Col = min(c.Col, len(t.Buf.Lines[t.Buf.Cur.Row]))
-		if c.Text != "" {
-			a.Helix.lastSearch = c.Text
+		if !c.Regex {
+			a.Helix.lastSearch = c.Query
 		}
 	}
 	a.Follow = true
