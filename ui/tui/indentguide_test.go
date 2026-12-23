@@ -209,3 +209,44 @@ func TestBlockGuideColor(t *testing.T) {
 		t.Errorf("the outer guide is not in the plain color: %q", rows[2])
 	}
 }
+
+// In a unified diff a deleted line inside the block of the cursor has the bright
+// guide too, so the guide is not cut there; one after the block has none.
+func TestBlockGuideOnDeletedLines(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git がありません")
+	}
+	dir := t.TempDir()
+	gitIn(t, dir, "init", "-q")
+	file := filepath.Join(dir, "a.go")
+	os.WriteFile(file, []byte("func f() {\n    a()\n    b()\n    c()\n}\n    d()\n\n"), 0o644)
+	gitIn(t, dir, "add", ".")
+	gitIn(t, dir, "commit", "-q", "-m", "init")
+	os.WriteFile(file, []byte("func f() {\n    a()\n    c()\n}\n\n"), 0o644)
+	a := mustNew(dir, file)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	a.core.Gd.On = true
+	a.core.Gd.Base = core.BaseHead
+	a.core.Gd.Split = false
+	a.core.ApplyChanges(core.LoadChanges(a.core.Gd.Gen, a.core.Root, core.BaseHead, nil).(core.ChangesLoadedMsg))
+	tb := a.core.CurText()
+	tb.Buf.Cur.Row, tb.Buf.Cur.Col = 1, 4
+	o := a.core.EditorOpts(tb, true).PaneOpts
+	o.IndentGuides = true
+	lines := a.core.BuildDiffPanes(tb, a.core.DiffFor(tb), a.dvGeom(a.layout()), o)[0].Lines
+	want := map[string]bool{"    a()": true, "    b()": true, "    c()": true, "    d()": false}
+	for _, ln := range lines {
+		text := ""
+		for _, sp := range ln.Spans {
+			text += sp.Text
+		}
+		w, ok := want[text]
+		if ok && (len(ln.Bright) > 0) != w {
+			t.Errorf("%q bright = %v, want %v", text, ln.Bright, w)
+		}
+		delete(want, text)
+	}
+	if len(want) > 0 {
+		t.Errorf("lines not shown: %v", want)
+	}
+}
