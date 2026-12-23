@@ -8,8 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
@@ -22,13 +20,13 @@ func TestMenuOverlay(t *testing.T) {
 		t.Fatal("no guide after Space")
 	}
 	ov := core.MenuOverlay(title, items)
-	if ov.Kind != screen.OverlayMenu || tr(ov.Title) != " Space" || ov.Pane != "" || ov.At != nil || len(ov.Items) != len(items) {
+	if ov.Kind != core.OverlayMenu || tr(ov.Title) != " Space" || ov.Pane != "" || ov.At != nil || len(ov.Items) != len(items) {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	if got := ov.Items[0]; tr(got.Detail) != items[0].Key || tr(got.Label) != i18n.T(items[0].Label) {
 		t.Errorf("item = %+v", got)
 	}
-	if draw.Menu(core.MenuOverlay(msg.S("t"), nil), 80, 30) != nil {
+	if draw.Menu(core.MenuOverlay(core.MsgS("t"), nil), 80, 30) != nil {
 		t.Error("empty menu should draw nothing")
 	}
 	if box := draw.Menu(ov, 80, 30); len(box) < 2 {

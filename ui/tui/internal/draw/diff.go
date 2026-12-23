@@ -9,8 +9,6 @@ import (
 	"github.com/rivo/uniseg"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -30,18 +28,18 @@ func changesTitle(l core.ChangesList, w int) string {
 }
 
 // statusLetter is the letter of a file's status in the list and its style.
-func statusLetter(status string) (string, screen.Style) {
+func statusLetter(status string) (string, core.Style) {
 	switch status {
 	case "added":
-		return "A", screen.StyleDiffAddSign
+		return "A", core.StyleDiffAddSign
 	case "deleted":
-		return "D", screen.StyleDiffDelSign
+		return "D", core.StyleDiffDelSign
 	case "renamed":
-		return "R", screen.StyleGitRenamed
+		return "R", core.StyleGitRenamed
 	case "binary":
-		return "B", screen.StyleLineNo
+		return "B", core.StyleLineNo
 	}
-	return "M", screen.StyleDirty
+	return "M", core.StyleDirty
 }
 
 // Changes draws the list of changed files as h lines of w cells.
@@ -51,9 +49,9 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 	title := changesTitle(l, w)
 	tw := max(0, w-ansi.StringWidth(chip))
 	if lit { // the title row is the border with the explorer, and it is being moved
-		out = append(out, theme.StSideTitleLit.Render(cells.Fit(title, tw)+cells.Fit(chip, w-tw)))
+		out = append(out, theme.StSideTitleLit.Render(core.FitCells(title, tw)+core.FitCells(chip, w-tw)))
 	} else {
-		out = append(out, theme.StSideTitle.Render(cells.Fit(title, tw))+theme.BgFg(theme.CSideBg, theme.CAccent).Bold(true).Render(cells.Fit(chip, w-tw)))
+		out = append(out, theme.StSideTitle.Render(core.FitCells(title, tw))+theme.BgFg(theme.CSideBg, theme.CAccent).Bold(true).Render(core.FitCells(chip, w-tw)))
 	}
 	for i := range max(0, h-1) {
 		if i >= len(l.Rows) {
@@ -63,12 +61,12 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 				case l.Loading:
 					msg = i18n.T("gd.loading")
 				case !l.Err.IsZero():
-					msg = i18n.T("gd.error") + cells.Visible(i18n.Text(l.Err))
+					msg = i18n.T("gd.error") + core.VisibleText(i18n.Text(l.Err))
 				default:
 					msg = i18n.T("gd.nochanges")
 				}
 			}
-			out = append(out, theme.StSide.Render(cells.Fit(msg, w)))
+			out = append(out, theme.StSide.Render(core.FitCells(msg, w)))
 			continue
 		}
 		row := l.Rows[i]
@@ -85,12 +83,12 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 			if row.Closed {
 				mark = "▸ "
 			}
-			out = append(out, theme.BgFg(bg, core.CurTheme.SubSel).Render(cells.Fit(indent+mark+cells.Visible(row.Name), w)))
+			out = append(out, theme.BgFg(bg, core.CurTheme.SubSel).Render(core.FitCells(indent+mark+core.VisibleText(row.Name), w)))
 			continue
 		}
 		letter, style := statusLetter(row.Status)
 		col := core.StyleColor(style)
-		name := cells.Visible(row.Name)
+		name := core.VisibleText(row.Name)
 		if row.Stale {
 			name += " ✎"
 		}
@@ -107,7 +105,7 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 		}
 		nameW := max(0, w-ansi.StringWidth(indent)-2-ansi.StringWidth(notes+marks+add+del))
 		line := theme.BgFg(bg, theme.CAddSign).Render(viewed) + theme.BgFg(bg, theme.CSideFg).Render(indent[1:]) + theme.BgFg(bg, col).Bold(true).Render(letter) +
-			theme.BgFg(bg, theme.CSideFg).Render(" "+cells.Fit(name, nameW)) + theme.BgFg(bg, core.CurTheme.Renamed).Render(notes) +
+			theme.BgFg(bg, theme.CSideFg).Render(" "+core.FitCells(name, nameW)) + theme.BgFg(bg, core.CurTheme.Renamed).Render(notes) +
 			theme.BgFg(bg, theme.CMark).Render(marks) + theme.BgFg(bg, theme.CAddSign).Render(add) + theme.BgFg(bg, theme.CDelSign).Render(del)
 		out = append(out, theme.FitStyled(line, w, theme.BgFg(bg, theme.CSideFg)))
 	}
@@ -115,11 +113,11 @@ func Changes(l core.ChangesList, w, h int, focused, lit bool) []string {
 }
 
 // changeBar draws the bar of a diff Pane h cells high.
-func changeBar(d *screen.DiffInfo, h int, dim bool) []string {
+func changeBar(d *core.DiffInfo, h int, dim bool) []string {
 	out := ScrollBar(d.Rows, d.Top, h, d.Hunks)
 	if dim { // HEAD has drifted from its remote: the marks lose their colors
 		for i, k := range core.BarKinds(d.Rows, h, d.Hunks) {
-			if k == screen.MarkAdded || k == screen.MarkDeleted || k == screen.MarkModified {
+			if k == core.MarkAdded || k == core.MarkDeleted || k == core.MarkModified {
 				lo, hi := core.BarRange(i, h, d.Rows)
 				bg := theme.CEditorBg
 				if hi > d.Top && lo < d.Top+h {
@@ -136,7 +134,7 @@ func changeBar(d *screen.DiffInfo, h int, dim bool) []string {
 // are on screen: a lighter background over the rows on screen and a mark per
 // change in hunks (none for a plain file or Markdown preview). All three
 // views draw their bar with it.
-func ScrollBar(total, top, h int, hunks []screen.Hunk) []string {
+func ScrollBar(total, top, h int, hunks []core.Hunk) []string {
 	kinds := core.BarKinds(total, h, hunks)
 	out := make([]string, h)
 	for i, k := range kinds {
@@ -146,13 +144,13 @@ func ScrollBar(total, top, h int, hunks []screen.Hunk) []string {
 			bg = theme.CBarView
 		}
 		switch k {
-		case screen.MarkAdded:
+		case core.MarkAdded:
 			out[i] = theme.BgFg(bg, theme.CAddSign).Render("▐")
-		case screen.MarkDeleted:
+		case core.MarkDeleted:
 			out[i] = theme.BgFg(bg, theme.CDelSign).Render("▐")
-		case screen.MarkModified:
+		case core.MarkModified:
 			out[i] = theme.BgFg(bg, theme.CModSign).Render("▐")
-		case screen.MarkNone, screen.MarkDiag, screen.MarkNote:
+		case core.MarkNone, core.MarkDiag, core.MarkNote:
 			out[i] = theme.BgFg(bg, theme.CEditorFg).Render(" ")
 		}
 	}
@@ -178,8 +176,8 @@ func DiffHint(dv *core.DiffView) string {
 
 // DiffHeader draws the header row of a diff: the file name with what was
 // added and deleted, the review note and the hint, w cells wide.
-func DiffHeader(title screen.Title, hint string, w int, dim, icons bool) string {
-	name := " " + cells.Visible(title.Text)
+func DiffHeader(title core.Title, hint string, w int, dim, icons bool) string {
+	name := " " + core.VisibleText(title.Text)
 	if title.Dirty {
 		name += " ●"
 	}
@@ -206,7 +204,7 @@ func DiffHeader(title screen.Title, hint string, w int, dim, icons bool) string 
 		theme.BgFg(theme.CTabBarBg, core.CurTheme.Dim).Render(tag) +
 		theme.BgFg(theme.CTabBarBg, noteFg).Render(i18n.Text(title.Note))
 	return copyButton(&title, bw, icons) + theme.FitStyled(head, max(0, w-hw), theme.BgFg(theme.CTabBarBg, core.CurTheme.Strong)) +
-		theme.BgFg(theme.CTabBarBg, core.CurTheme.Dim).Render(cells.Fit(" "+hint, hw))
+		theme.BgFg(theme.CTabBarBg, core.CurTheme.Dim).Render(core.FitCells(" "+hint, hw))
 }
 
 // Diff draws the rows of the Panes of a diff (the last one is the current
@@ -215,7 +213,7 @@ func DiffHeader(title screen.Title, hint string, w int, dim, icons bool) string 
 // the base (left) or the other one, "" for none (core.CommentMark; nil is no
 // marks): the two sides number their lines apart, so a mark is asked for by
 // the row and the pane, not by a line number.
-func Diff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx int, left bool) string, leftFocus bool, sep string) []string {
+func Diff(panes []core.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx int, left bool) string, leftFocus bool, sep string) []string {
 	cur := panes[len(panes)-1]
 	two := len(panes) == 2
 	bar := changeBar(cur.Diff, g.H, cur.Dim)
@@ -238,7 +236,7 @@ func Diff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx
 	out := make([]string, 0, g.H)
 	for i := range g.H {
 		if i >= len(cur.Lines) {
-			out = append(out, theme.StEmpty.Render(cells.Fit("", width))+bar[i])
+			out = append(out, theme.StEmpty.Render(core.FitCells("", width))+bar[i])
 			continue
 		}
 		pl := cur.Lines[i]
@@ -265,9 +263,9 @@ func Diff(panes []screen.Pane, g core.DiffGeom, o core.EditorOpts, mark func(idx
 // OldLine draws pl, a line of the base (or the space where the base has
 // none), w cells wide. mark gives the color of the ● of the line (a review
 // thread on it), which takes the place of the sign; nil is no marks.
-func OldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) string {
+func OldLine(p core.Pane, pl core.PaneLine, w int, mark func(row int) string) string {
 	if pl.Blank {
-		return theme.BgFg(theme.CSideBg, theme.CLineNo).Render(cells.Fit("", w))
+		return theme.BgFg(theme.CSideBg, theme.CLineNo).Render(core.FitCells("", w))
 	}
 	gw := core.GutterWidthFor(p.Viewport.Total)
 	bg, sc, sign := theme.CEditorBg, theme.CLineNo, " "
@@ -280,11 +278,11 @@ func OldLine(p screen.Pane, pl screen.Line, w int, mark func(row int) string) st
 			bg = theme.CSideBg
 		}
 		sc, words, wordBg = core.CurTheme.Dim, nil, bg
-		spans = make([]screen.Span, len(pl.Spans))
+		spans = make([]core.Span, len(pl.Spans))
 		for i, sp := range pl.Spans {
-			spans[i] = screen.Span{
+			spans[i] = core.Span{
 				Text:      sp.Text,
-				Style:     screen.StyleDim,
+				Style:     core.StyleDim,
 				Bg:        "",
 				Bold:      false,
 				Italic:    false,
@@ -314,14 +312,14 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 	sb.WriteString(text.Render(" "))
 	rightSide := text.Render(i18n.T("gd.worktree"))
 	if branch != "" {
-		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), cells.Visible(branch)))
+		rightSide = text.Render(fmt.Sprintf(i18n.T("gd.worktreebranch"), core.VisibleText(branch)))
 	}
 	if right == core.RightHead {
 		rightSide = strong.Render("HEAD") + dim.Render(i18n.T("gd.readonlyside"))
 	}
 	if pr != nil {
 		sb.WriteString(theme.BgFg(core.CurTheme.Renamed, core.CurTheme.CursorFg).Bold(true).Render(fmt.Sprintf(" PR #%d ", pr.Number)))
-		sb.WriteString(strong.Render(" " + cells.Visible(pr.Title)))
+		sb.WriteString(strong.Render(" " + core.VisibleText(pr.Title)))
 		state, col := pr.State, theme.CAddSign
 		switch {
 		case pr.IsDraft && pr.State == "OPEN":
@@ -332,12 +330,12 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 			col = theme.CDelSign
 		}
 		sb.WriteString(text.Render("  "))
-		sb.WriteString(theme.BgFg(bg, col).Bold(true).Render(cells.Visible(state)))
+		sb.WriteString(theme.BgFg(bg, col).Bold(true).Render(core.VisibleText(state)))
 		if pr.Author.Login != "" {
-			sb.WriteString(dim.Render("  @" + cells.Visible(pr.Author.Login)))
+			sb.WriteString(dim.Render("  @" + core.VisibleText(pr.Author.Login)))
 		}
 		sb.WriteString(dim.Render(i18n.T("gd.comparing")))
-		sb.WriteString(strong.Render(cells.Visible(pr.BaseRefName)))
+		sb.WriteString(strong.Render(core.VisibleText(pr.BaseRefName)))
 		sb.WriteString(text.Render(i18n.T("gd.prbase")))
 	} else {
 		sb.WriteString(theme.BgFg(theme.CAccent, core.CurTheme.AccentFg).Bold(true).Render(" DIFF "))
@@ -356,26 +354,26 @@ func CompareBar(branch string, pr *core.PrInfo, right string, w int) string {
 
 // DiffHelp draws the keys of diff mode (DiffHelp) on the line below it.
 func DiffHelp(help string, w int) string {
-	return theme.BgFg(theme.CSideBg, core.CurTheme.Dim).Render(cells.Fit(help, w))
+	return theme.BgFg(theme.CSideBg, core.CurTheme.Dim).Render(core.FitCells(help, w))
 }
 
 // ChangedLine reports whether pl is a line of a change on the current side of
 // a diff (drawn on the added background).
-func ChangedLine(pl screen.Line) bool {
+func ChangedLine(pl core.PaneLine) bool {
 	for _, m := range pl.Marks {
-		if m.Kind == screen.MarkAdded || m.Kind == screen.MarkModified {
+		if m.Kind == core.MarkAdded || m.Kind == core.MarkModified {
 			return true
 		}
 	}
 	return false
 }
 
-func IsDeletedLine(pl screen.Line) bool { return pl.HasMark(screen.MarkDeleted) }
+func IsDeletedLine(pl core.PaneLine) bool { return pl.HasMark(core.MarkDeleted) }
 
 // drawSpans draws spans on bg, w cells wide. The runes inside words get
 // wordBg instead. The first skip cells of the line are left out (a sideways
 // scroll).
-func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg string, w, skip int) string {
+func drawSpans(spans []core.Span, bg string, words []core.Cols, wordBg string, w, skip int) string {
 	if w <= 0 {
 		return ""
 	}
@@ -405,7 +403,7 @@ func drawSpans(spans []screen.Span, bg string, words []screen.Cols, wordBg strin
 			if ch == "\t" {
 				ch = "    "
 			} else {
-				ch = cells.Visible(ch) // the base comes from git: its control characters are drawn as text
+				ch = core.VisibleText(ch) // the base comes from git: its control characters are drawn as text
 			}
 			cw := ansi.StringWidth(ch)
 			if cw == 0 && skip > 0 && used == 0 { // a combining mark of the rune left of the view
@@ -467,5 +465,5 @@ func HighlightText(text string, lex chroma.Lexer, bg string, spans []core.DiffSp
 // is HEAD is gray: HEAD has drifted from its remote.
 func DriftBand(text string, w int) string {
 	st := theme.BgFg(core.CurTheme.DiagWarn, theme.CEditorBg).Bold(true)
-	return st.Render(cells.Fit(" ⚠ "+text, w))
+	return st.Render(core.FitCells(" ⚠ "+text, w))
 }

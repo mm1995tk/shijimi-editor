@@ -9,13 +9,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 func gitOut(t *testing.T, dir string, args ...string) string {
@@ -212,8 +212,8 @@ func TestCardKeys(t *testing.T) {
 	}
 	a.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 0, Col: 0}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEnter,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -235,8 +235,8 @@ func TestCardKeys(t *testing.T) {
 	if a.Composer == nil || !strings.HasPrefix(tt(a.Composer.Title), "rv.replylabel") {
 		t.Fatal("r did not open a reply")
 	}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEsc,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -246,8 +246,8 @@ func TestCardKeys(t *testing.T) {
 	if a.Composer != nil {
 		t.Error("Esc did not close the editor")
 	}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEsc,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEsc,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -364,9 +364,9 @@ func TestSubmitNeedsSomething(t *testing.T) {
 	if a.Composer == nil {
 		t.Fatal("no editor for the review body")
 	}
-	if cmd := a.HandleComposerKey(input.Key{
-		Code:        input.KeyEnter,
-		Mod:         input.ModCtrl,
+	if cmd := a.HandleComposerKey(keys.Key{
+		Code:        keys.KeyEnter,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -375,9 +375,9 @@ func TestSubmitNeedsSomething(t *testing.T) {
 		t.Error("empty comment-only review was sent")
 	}
 	a.ReviewKey("A")
-	if cmd := a.HandleComposerKey(input.Key{
-		Code:        input.KeyEnter,
-		Mod:         input.ModCtrl,
+	if cmd := a.HandleComposerKey(keys.Key{
+		Code:        keys.KeyEnter,
+		Mod:         keys.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -619,8 +619,8 @@ func TestEnterOnBaseSideThreadDoesNotMove(t *testing.T) {
 	}
 	a.Card = &prCard
 	a.CurText().Buf.Cur = buffer.Pos{Row: 2, Col: 0}
-	a.HandleKey(input.Key{
-		Code:        input.KeyEnter,
+	a.HandleKey(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -667,7 +667,7 @@ func TestCardOverlay(t *testing.T) {
 	}
 	a.Card = &prCard
 	ov := a.CardOverlay(a.Card, 40, 4)
-	if ov.Kind != screen.OverlayReviewCard || ov.Compose != nil || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
+	if ov.Kind != popup.OverlayReviewCard || ov.View == nil || ov.View.Rows != 4 || ov.View.Cols != 40 {
 		t.Fatalf("overlay = %+v", ov)
 	}
 	if ov.View.Top != ov.View.Total-4 || len(ov.Lines) != 4 || ov.Lines[0].No != ov.View.Top {
@@ -683,7 +683,7 @@ func TestCardOverlay(t *testing.T) {
 	if tt(ov.Hint) != tt(a.Card.hint()) {
 		t.Errorf("hint = %q", ov.Hint)
 	}
-	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Line != 10 {
+	if ov.Pane != a.CurText().Path() || ov.At == nil || ov.At.Row != 10 {
 		t.Errorf("a card in the pane of its file hangs on a line: %+v", ov)
 	}
 	a.Card.scroll = 0

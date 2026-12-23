@@ -4,8 +4,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // The core hands a copy and a URL to its Port; it does not touch this machine.
@@ -167,8 +167,8 @@ func TestTerminalInPane(t *testing.T) {
 	}
 	ctxPreview := CtxPreview{Text: "ctx", Scroll: 0}
 	a.Ctx = &ctxPreview
-	a.HandleContextKey(input.Key{
-		Code:        input.KeyEnter,
+	a.HandleContextKey(keys.Key{
+		Code:        keys.KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

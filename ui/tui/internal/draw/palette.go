@@ -6,8 +6,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -15,26 +13,26 @@ import (
 // Palette draws a palette Overlay as a box w cells wide. in is the TUI's
 // state of the input (what is in view of a long text); the Overlay holds the
 // text and the caret.
-func Palette(ov screen.Overlay, in *core.InputField, w int) []string {
+func Palette(ov core.Overlay, in *core.InputField, w int) []string {
 	var out []string
-	label := core.PaletteLabel(cells.Visible(i18n.Text(ov.Title)), ov.Field.Prefix)
-	out = append(out, theme.StPaletteBox.Render(cells.Fit("", w)))
+	label := core.PaletteLabel(core.VisibleText(i18n.Text(ov.Title)), ov.Field.Prefix)
+	out = append(out, theme.StPaletteBox.Render(core.FitCells("", w)))
 	out = append(out, theme.StPaletteBox.Render(label)+theme.FitStyled(ViewField(in, InputStyleOn(theme.CPaletteBg)), w-ansi.StringWidth(label), theme.StPalette))
 	for i, it := range ov.Items {
 		out = append(out, RenderItem(it, w, i == ov.Active))
 	}
 	if !ov.Hint.IsZero() {
-		out = append(out, theme.StPaletteDim.Render(cells.Fit(cells.Visible(i18n.Text(ov.Hint)), w)))
+		out = append(out, theme.StPaletteDim.Render(core.FitCells(core.VisibleText(i18n.Text(ov.Hint)), w)))
 	}
-	out = append(out, theme.StPalette.Render(cells.Fit("", w)))
+	out = append(out, theme.StPalette.Render(core.FitCells("", w)))
 	return out
 }
 
 // Trust draws the question whether to trust the folder as a box w cells
-// wide: the title, the lines that explain it (a dim one is a note), the
+// wide: the title, the lines that explain it (one in StyleDim is a note), the
 // answers, and the hint.
-func Trust(ov screen.Overlay, w, h int) []string {
-	text := func(s string) string { return cells.Fit(" "+cells.Visible(s), w) }
+func Trust(ov core.Overlay, w, h int) []string {
+	text := func(s string) string { return core.FitCells(" "+core.VisibleText(s), w) }
 	out := []string{theme.StPaletteBox.Render(text(i18n.Text(ov.Title)))}
 	lines := ov.Lines
 	// the title, the rows to pick, the blank lines around them and the hint
@@ -45,9 +43,9 @@ func Trust(ov screen.Overlay, w, h int) []string {
 	for _, l := range lines {
 		var sb strings.Builder
 		for _, sp := range l.Spans {
-			sb.WriteString(cells.Visible(sp.Text))
+			sb.WriteString(core.VisibleText(sp.Text))
 		}
-		if l.Dim {
+		if len(l.Spans) > 0 && l.Spans[0].Style == core.StyleDim {
 			out = append(out, theme.StPaletteDim.Render(text(sb.String())))
 		} else {
 			out = append(out, theme.StPalette.Render(text(sb.String())))
@@ -72,7 +70,7 @@ func Trust(ov screen.Overlay, w, h int) []string {
 	return out
 }
 
-func RenderItem(it screen.Item, w int, selected bool) string {
+func RenderItem(it core.Item, w int, selected bool) string {
 	base, hi := theme.StPalette, theme.StPaletteHi
 	if selected {
 		base, hi = theme.StPaletteSel, theme.StPaletteHiS
@@ -84,7 +82,7 @@ func RenderItem(it screen.Item, w int, selected bool) string {
 	var sb strings.Builder
 	sb.WriteString(base.Render("  "))
 	used := 2
-	for i, r := range []rune(cells.Visible(i18n.Text(it.Label))) {
+	for i, r := range []rune(core.VisibleText(i18n.Text(it.Label))) {
 		rw := ansi.StringWidth(string(r))
 		if used+rw > w-1 {
 			break
@@ -96,7 +94,7 @@ func RenderItem(it screen.Item, w int, selected bool) string {
 		}
 		used += rw
 	}
-	if detail := cells.Visible(i18n.Text(it.Detail)); detail != "" && detail != "." {
+	if detail := core.VisibleText(i18n.Text(it.Detail)); detail != "" && detail != "." {
 		d := "  " + detail
 		dw := ansi.StringWidth(d)
 		if used+dw < w {

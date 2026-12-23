@@ -6,9 +6,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
@@ -36,7 +33,7 @@ func renderCells(cs []core.HoverCell, bg string, w, s0, s1 int) string {
 		if fg == "" {
 			fg = theme.CHoverFg
 		}
-		st := theme.BgFg(bg, fg).Bold(cs[i].St == screen.StyleHoverHead).Underline(cs[i].Link != "")
+		st := theme.BgFg(bg, fg).Bold(cs[i].St == core.StyleHoverHead).Underline(cs[i].Link != "")
 		if sel {
 			st = st.Reverse(true)
 		}
@@ -57,7 +54,7 @@ func HoverIconWidth(icons bool) int {
 	if icons {
 		return ansi.StringWidth(GlyphTitleCopy)
 	}
-	return max(ansi.StringWidth(strings.TrimSpace(i18n.Text(msg.T("title.copy")))), ansi.StringWidth(strings.TrimSpace(i18n.Text(msg.T("title.copied")))))
+	return max(ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copy")))), ansi.StringWidth(strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))))
 }
 
 func hoverIcon(copied, icons bool) string {
@@ -67,16 +64,16 @@ func hoverIcon(copied, icons bool) string {
 	case icons:
 		return GlyphTitleCopy
 	case copied:
-		return strings.TrimSpace(i18n.Text(msg.T("title.copied")))
+		return strings.TrimSpace(i18n.Text(core.MsgT("title.copied")))
 	}
-	return strings.TrimSpace(i18n.Text(msg.T("title.copy")))
+	return strings.TrimSpace(i18n.Text(core.MsgT("title.copy")))
 }
 
 // drawHoverHead draws the heading of a section, w cells wide: a filled mark
 // and a bright title for the current section, a hollow mark and a dim title
 // for the others, the severity of a diagnostic, and the copy icon at the right
 // end.
-func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
+func drawHoverHead(h *core.HoverHead, w int, icons bool) string {
 	dim := core.CurTheme.Dim
 	mark, markFg, titleFg := "○ ", dim, dim
 	if h.Focus {
@@ -98,7 +95,7 @@ func drawHoverHead(h *screen.HoverHead, w int, icons bool) string {
 	} else if h.Focus {
 		iconFg = theme.CHoverFg
 	}
-	icon := cells.Fit(hoverIcon(h.Copied, icons), iw)
+	icon := core.FitCells(hoverIcon(h.Copied, icons), iw)
 	return left + theme.BgFg(theme.CHoverBg, theme.CHoverFg).Render(strings.Repeat(" ", max(w-lw-iw, 0))) + theme.BgFg(theme.CHoverBg, iconFg).Render(icon)
 }
 
@@ -134,22 +131,13 @@ func drawHoverKeys(hint string, ind string, w int) string {
 	return sb.String()
 }
 
-// Hover draws a hover Overlay as a box of cells: the border, the sections
+// Hover draws a HoverOverlay as a box of cells: the border, the sections
 // (a heading, the lines, and a rule between two), and the keys under a rule
 // at the bottom. cols, when not nil, says for a line (its No) the columns of
 // its text that are selected. icons says whether the copy icon is a glyph.
 // Every row is as wide as the box, so the right border is straight.
-func Hover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []string {
-	vw := screen.Viewport{
-		Cols:  1,
-		Top:   0,
-		Rows:  0,
-		Left:  0,
-		Total: 0,
-	}
-	if ov.View != nil {
-		vw = *ov.View
-	}
+func Hover(ov core.HoverOverlay, cols func(no int) (s0, s1 int), icons bool) []string {
+	vw := ov.View
 	width := max(vw.Cols, 1)
 	end := vw.Top + len(ov.Lines)
 	bd := theme.BgFg(theme.CHoverBg, theme.CHoverBorder)
@@ -190,7 +178,7 @@ func Hover(ov screen.Overlay, cols func(no int) (s0, s1 int), icons bool) []stri
 			ind += " ↓"
 		}
 	}
-	out = append(out, rule, side(drawHoverKeys(cells.Visible(i18n.Text(ov.Hint)), ind, width)))
+	out = append(out, rule, side(drawHoverKeys(core.VisibleText(i18n.Text(ov.Hint)), ind, width)))
 	out = append(out, bd.Render("╰"+strings.Repeat("─", iw)+"╯"))
 	return out
 }

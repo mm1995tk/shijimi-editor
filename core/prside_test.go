@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // The base and the head commit of a pull request number their lines apart.
@@ -133,7 +133,7 @@ func TestCardOverlayOfBaseThread(t *testing.T) {
 		if ov.At == nil {
 			return ov.Pane + " -"
 		}
-		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Line)
+		return fmt.Sprintf("%s %d", ov.Pane, ov.At.Row)
 	}
 	file, base := tb.Path(), a.BuildDiffPanes(tb, a.DiffFor(tb), DiffGeom{
 		H:      10,

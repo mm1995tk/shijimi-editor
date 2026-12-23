@@ -8,9 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -96,7 +93,7 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 		return edit
 	}
 	prev := a.previewLines(t, a.previewAreaW(t, l), l.editH)
-	sep := a.separator(l, input.ResizePreview)
+	sep := a.separator(l, core.ResizePreview)
 	for i := range edit {
 		edit[i] += sep + prev[i]
 	}
@@ -131,7 +128,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	t := a.core.Cur()
 	if a.areas.showTerm {
 		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
-		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
+		if len(panel) > 0 && a.borderLit(l, core.ResizeTerm) {
 			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
 		right = append(right, panel...)
@@ -148,10 +145,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 			side = draw.Explorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
 		}
 		if a.core.ChangesListShown() {
-			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, input.ResizeExplorer))...)
+			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, core.ResizeExplorer))...)
 		}
 	}
-	sideSep := a.separator(l, input.ResizeSide)
+	sideSep := a.separator(l, core.ResizeSide)
 	for i := range rows {
 		var sb strings.Builder
 		if a.core.SideVisible() {
@@ -166,7 +163,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.Gd.On {
 		branch, pr, right := a.core.CompareBase()
 		if _, _, note := a.core.Gd.DriftSides(); !note.IsZero() {
-			rows = append([]string{draw.DriftBand(cells.Visible(tr(note)), a.w)}, rows...)
+			rows = append([]string{draw.DriftBand(core.VisibleText(tr(note)), a.w)}, rows...)
 		}
 		rows = append([]string{draw.CompareBar(branch, pr, right, a.w)}, rows...)
 		rows = append(rows, draw.DiffHelp(tr(a.core.DiffHelp()), a.w))
@@ -174,7 +171,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 
 	// the bubble of an agent's pointing, under the lines it points at
 	if box, x, y, ok := a.pointBox(l); ok {
-		rows = cells.Overlay(rows, box, x, y)
+		rows = core.OverlayCells(rows, box, x, y)
 	}
 
 	// popups anchored at the cursor
@@ -184,9 +181,9 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		if a.core.Completing() {
 			box = draw.Completion(a.core.CompletionOverlay(max(3, l.editH/2)))
 			x, y := draw.PopupPos(l.editArea(), a.w, cx, cy, box)
-			rows = cells.Overlay(rows, box, x, y)
+			rows = core.OverlayCells(rows, box, x, y)
 		} else if x, y, ok := a.hoverPos(l); ok {
-			rows = cells.Overlay(rows, a.hoverBox(l), x, y)
+			rows = core.OverlayCells(rows, a.hoverBox(l), x, y)
 		}
 	}
 
@@ -194,18 +191,18 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 		if cx, cy := a.cursorScreen(st, l); a.cursorShown(st, l, cx, cy) {
 			box := draw.Signature(a.core.Sig.Overlay(), max(10, a.w-l.rightX))
 			x, y := draw.SignaturePos(l.editArea(), a.w, cx, cy, box)
-			rows = cells.Overlay(rows, box, x, y)
+			rows = core.OverlayCells(rows, box, x, y)
 		}
 	}
 
 	if a.core.CardOpen() {
 		if box, x, y := a.cardBox(l); box != nil {
-			rows = cells.Overlay(rows, box, x, y)
+			rows = core.OverlayCells(rows, box, x, y)
 		}
 	}
 	if a.core.Composing() {
 		box, x, y := a.composerBox(l)
-		rows = cells.Overlay(rows, box, x, y)
+		rows = core.OverlayCells(rows, box, x, y)
 	}
 
 	rows = a.renderSpaceMenu(rows, l)
@@ -213,12 +210,12 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.PaletteOpen() {
 		pw := a.core.PaletteWidth()
 		box := draw.Palette(a.core.PaletteOverlay(), a.core.PaletteField(), pw)
-		rows = cells.Overlay(rows, box, (a.w-pw)/2, 1)
+		rows = core.OverlayCells(rows, box, (a.w-pw)/2, 1)
 	}
 
 	if a.core.SearchOpen() {
 		g := a.core.SearchGeom()
-		rows = cells.Overlay(rows, draw.Search(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
+		rows = core.OverlayCells(rows, draw.Search(a.core.SearchWindow(), a.core.SearchKeys(), g, a.core.Rel), g.X, g.Y)
 	}
 
 	if a.core.ContextOpen() {
@@ -227,19 +224,19 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	if a.core.IDE.ProposalsOpen() {
 		p, w := a.core.IDE.PropView(), core.ProposalWidth(a.w)
 		box := draw.Proposal(p, a.core.Rel(p.NewPath), a.core.IDE.ProposalCount(), w, a.core.ProposalH())
-		rows = cells.Overlay(rows, box, (a.w-w)/2, 1)
+		rows = core.OverlayCells(rows, box, (a.w-w)/2, 1)
 	}
 	rows = a.renderKeyHelp(rows, l)
 
 	if a.core.Trust.Ask != nil {
 		tw := min(72, a.w)
 		box := draw.Trust(a.core.TrustOverlay(), tw, len(rows))
-		rows = cells.Overlay(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
+		rows = core.OverlayCells(rows, box, (a.w-tw)/2, max(0, min(3, len(rows)-len(box))))
 	}
 
 	if a.toast.on && len(rows) >= 3 { // above the status line, in the middle
 		box := draw.CopiedToast()
-		rows = cells.Overlay(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
+		rows = core.OverlayCells(rows, box, max(0, (a.w-ansi.StringWidth(box[1]))/2), len(rows)-len(box))
 	}
 
 	if a.core.Cmd.Open {
@@ -304,14 +301,14 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 	return c.v
 }
 
-// hoverOverlay is the open hover popup as a screen.Overlay, hanging from the
+// hoverOverlay is the open hover popup as a core.HoverOverlay, hanging from the
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is draw.Hover's work.
-func (a *App) hoverOverlay(l layout) screen.Overlay {
+func (a *App) hoverOverlay(l layout) core.HoverOverlay {
 	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
-		at := core.ToScreenPos(a.core.PopupAnchorPos(t))
+		at := a.core.PopupAnchorPos(t)
 		ov.At = &at
 	}
 	return ov

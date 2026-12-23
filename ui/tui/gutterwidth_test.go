@@ -12,8 +12,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -59,8 +57,8 @@ func TestGutterWidthDrawAndClick(t *testing.T) {
 
 // The base side of the diff has the same width as the editor.
 func TestGutterWidthDiffOldLine(t *testing.T) {
-	p := screen.Pane{
-		Viewport: screen.Viewport{
+	p := core.Pane{
+		Viewport: core.Viewport{
 			Total: 120,
 			Top:   0,
 			Rows:  0,
@@ -68,7 +66,7 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 			Left:  0,
 		},
 		ID: "",
-		Title: screen.Title{
+		Title: core.Title{
 			Text:     "",
 			Dirty:    false,
 			ReadOnly: false,
@@ -77,7 +75,7 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 			Copied:   false,
 			Added:    0,
 			Deleted:  0,
-			Note:     msg.Msg{Key: "", Args: nil},
+			Note:     core.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
 		Kind:       "",
@@ -86,14 +84,14 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 		Cursors:    nil,
 		Selections: nil,
 		Image:      nil,
-		Caption:    msg.Msg{Key: "", Args: nil},
+		Caption:    core.Msg{Key: "", Args: nil},
 		Diff:       nil,
 		Preview:    nil,
 		Dim:        false,
 	}
-	pl := screen.Line{
+	pl := core.PaneLine{
 		No: 6,
-		Spans: []screen.Span{{
+		Spans: []core.Span{{
 			Text:      "abc",
 			Style:     "",
 			Bg:        "",
@@ -110,12 +108,9 @@ func TestGutterWidthDiffOldLine(t *testing.T) {
 		Blank:  false,
 		Words:  nil,
 		Indent: 0,
-		Band:   "",
 		Dim:    false,
-		Rule:   false,
 		Point:  false,
 		Note:   "",
-		Head:   nil,
 	}
 	got := ansi.Strip(draw.OldLine(p, pl, 20, nil))
 	if want := "   7 abc"; strings.TrimRight(got, " ") != want {

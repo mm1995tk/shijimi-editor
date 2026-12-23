@@ -1,10 +1,10 @@
 package core
 
 import (
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // diffhead.go is the right side of diff mode when it is HEAD (RightHead): a
@@ -74,7 +74,7 @@ func hasHeadView(f *diff.File) bool {
 
 // headText is the file of f at the commit HEAD ("" when git cannot show it).
 func (a *Core) headText(f *diff.File) string {
-	if out, err := trust.Run(a.GitTopDir(), nil, "git", "show", a.Gd.Head+":"+f.Path()); err == nil {
+	if out, err := extcmd.Run(a.GitTopDir(), nil, "git", "show", a.Gd.Head+":"+f.Path()); err == nil {
 		return string(out)
 	}
 	return ""

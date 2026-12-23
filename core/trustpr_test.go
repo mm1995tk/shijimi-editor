@@ -6,8 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // settle carries out effs as the front end would: each Run is called and its
@@ -70,7 +71,7 @@ func prOrigin(t *testing.T, withHead bool) (root string, pr *prhost.Info) {
 
 // hasCommit reports whether the repository at root has commit oid.
 func hasCommit(root, oid string) bool {
-	_, err := trust.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
+	_, err := extcmd.Run(root, nil, "git", "cat-file", "-e", oid+"^{commit}")
 	return err == nil
 }
 

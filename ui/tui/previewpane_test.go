@@ -11,8 +11,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 )
 
 func previewApp(t *testing.T, dir, src string) *App {
@@ -49,30 +48,30 @@ func previewApp(t *testing.T, dir, src string) *App {
 func TestBuildPreviewPane(t *testing.T) {
 	a := previewApp(t, t.TempDir(), "# 見出し\n\n段落に **太字** と `code`。\n\n- 項目\n\n```go\nfunc main() {}\n```\n")
 	p := a.core.BuildPreviewPane(a.core.Tabs[0], 30, 7)
-	if p.Kind != screen.KindPreview || p.Viewport.Cols != 30 || p.Viewport.Rows != 5 || len(p.Lines) != 5 {
+	if p.Kind != core.KindPreview || p.Viewport.Cols != 30 || p.Viewport.Rows != 5 || len(p.Preview.Lines) != 5 {
 		t.Fatalf("pane = %+v", p)
 	}
 	if p.Preview == nil || p.Preview.Top != 0 || p.Preview.Rows != p.Viewport.Total || p.Preview.Rows <= 5 {
 		t.Fatalf("preview = %+v", p.Preview)
 	}
-	h := p.Lines[0].Spans[0]
-	if h.Text != "見出し" || h.Style != screen.StyleMdH1 || !h.Bold {
+	h := p.Preview.Lines[0].Spans[0]
+	if h.Text != "見出し" || h.Style != core.StyleMdH1 || !h.Bold {
 		t.Fatalf("heading = %+v", h)
 	}
-	if p.Lines[1].Spans[0].Style != screen.StyleBorder {
-		t.Fatalf("rule under the heading = %+v", p.Lines[1])
+	if p.Preview.Lines[1].Spans[0].Style != core.StyleBorder {
+		t.Fatalf("rule under the heading = %+v", p.Preview.Lines[1])
 	}
 	var bold, code bool
-	for _, l := range p.Lines {
+	for _, l := range p.Preview.Lines {
 		for _, sp := range l.Spans {
 			bold = bold || (sp.Text == "太字" && sp.Bold)
-			code = code || (sp.Text == "code" && sp.Style == screen.StyleMdCode && sp.Bg == screen.StyleMdCodeBg)
+			code = code || (sp.Text == "code" && sp.Style == core.StyleMdCode && sp.Bg == core.StyleMdCodeBg)
 		}
 	}
 	if !bold || !code {
-		t.Fatalf("inline styles missing (bold %v, code %v): %+v", bold, code, p.Lines)
+		t.Fatalf("inline styles missing (bold %v, code %v): %+v", bold, code, p.Preview.Lines)
 	}
-	for i, l := range p.Lines {
+	for i, l := range p.Preview.Lines {
 		if l.No != i {
 			t.Fatalf("line %d has No %d", i, l.No)
 		}
@@ -86,8 +85,8 @@ func TestBuildPreviewPane(t *testing.T) {
 	tb := a.core.Tabs[0]
 	tb.Buf.Cur.Row = len(tb.Buf.Lines) - 1
 	p = a.core.BuildPreviewPane(tb, 30, 7)
-	if p.Preview.Top != p.Preview.Rows-5 || p.Lines[0].No != p.Preview.Top || len(p.Lines) != 5 {
-		t.Fatalf("scrolled pane: top %d rows %d first %d", p.Preview.Top, p.Preview.Rows, p.Lines[0].No)
+	if p.Preview.Top != p.Preview.Rows-5 || p.Preview.Lines[0].No != p.Preview.Top || len(p.Preview.Lines) != 5 {
+		t.Fatalf("scrolled pane: top %d rows %d first %d", p.Preview.Top, p.Preview.Rows, p.Preview.Lines[0].No)
 	}
 }
 
@@ -98,8 +97,8 @@ func TestPreviewPaneRendersAgainWhenWidthChanges(t *testing.T) {
 	narrow := a.core.BuildPreviewPane(tb, 20, 10)
 	a.core.FitPreview(tb, 80)
 	wide := a.core.BuildPreviewPane(tb, 80, 10)
-	if len(narrow.Lines) <= len(wide.Lines) || tb.Md.W != 80 {
-		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Lines), len(wide.Lines), tb.Md.W)
+	if len(narrow.Preview.Lines) <= len(wide.Preview.Lines) || tb.Md.W != 80 {
+		t.Fatalf("lines %d (20 wide) %d (80 wide), cached for %d", len(narrow.Preview.Lines), len(wide.Preview.Lines), tb.Md.W)
 	}
 }
 
@@ -151,30 +150,24 @@ func TestPreviewPaneImages(t *testing.T) {
 	if len(ims) != 2 {
 		t.Fatalf("images = %+v", ims)
 	}
-	want := screen.ImageRef{
-		Blob:   core.BlobFile + filepath.Join(dir, "a.png"),
-		Width:  40,
-		Height: 400,
-		Format: "",
-		Size:   0,
-	}
+	want := core.BlobFile + filepath.Join(dir, "a.png")
 	for i, im := range ims {
-		if im.Image != want || im.Rows < 3 {
-			t.Fatalf("image %d = %+v, want %+v", i, im, want)
+		if im.Image.Blob != want || im.Image.Width != 40 || im.Image.Height != 400 || im.Rows < 3 {
+			t.Fatalf("image %d = %+v, want %s, 40x400", i, im, want)
 		}
-		for r := im.Row; r < im.Row+im.Rows && r < len(p.Lines); r++ {
-			if len(p.Lines[r].Spans) > 1 {
-				t.Fatalf("image row %d holds text: %+v", r, p.Lines[r])
+		for r := im.Row; r < im.Row+im.Rows && r < len(p.Preview.Lines); r++ {
+			if len(p.Preview.Lines[r].Spans) > 1 {
+				t.Fatalf("image row %d holds text: %+v", r, p.Preview.Lines[r])
 			}
 		}
 	}
 	if ims[0].Col != 0 || ims[1].Col != 2 || ims[1].Row <= ims[0].Row+ims[0].Rows {
 		t.Fatalf("a quoted image is beside the bar: %+v", ims)
 	}
-	if p.Lines[ims[1].Row].Spans[0].Style != screen.StyleMdQuote {
-		t.Fatalf("quote bar missing: %+v", p.Lines[ims[1].Row])
+	if p.Preview.Lines[ims[1].Row].Spans[0].Style != core.StyleMdQuote {
+		t.Fatalf("quote bar missing: %+v", p.Preview.Lines[ims[1].Row])
 	}
-	if a.core.Previews.Image(want.Blob) == nil {
+	if a.core.Previews.Image(want) == nil {
 		t.Fatal("the Blob does not name the image")
 	}
 
@@ -229,9 +222,9 @@ func TestWheelOverSplitPreview(t *testing.T) {
 	l := a.layout()
 	a.core.BuildPreviewPane(tb, 30, 5) // PrevTop starts at its place
 	wheel := func(x int) {
-		a.HandleMouse(a.locate(x, l.editY+2, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseWheelDown,
+		a.HandleMouse(a.locate(x, l.editY+2, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.WheelDown,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -268,21 +261,21 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 	if pw != 38 || l.editH != 6 || p.Viewport.Total != 5 || p.Viewport.Rows != 4 || p.Viewport.Top != 0 {
 		t.Fatalf("fixture: width %d, height %d, viewport %+v", pw, l.editH, p.Viewport)
 	}
-	a.Update(input.Key{
-		Code:        input.KeyEnd,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyEnd,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	})
 	p = a.core.BuildPreviewPane(tb, pw, l.editH)
-	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Lines[len(p.Lines)-1].No != 4 {
+	if tb.Buf.Cur.Row != 0 || tb.Buf.Cur.Col != 153 || p.Viewport.Top != 1 || p.Preview.Lines[len(p.Preview.Lines)-1].No != 4 {
 		t.Fatalf("document end: cursor %+v, viewport %+v", tb.Buf.Cur, p.Viewport)
 	}
-	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseWheelUp,
+	a.HandleMouse(a.locate(l.rightX+l.rightW-1, l.editY, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.WheelUp,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -296,18 +289,18 @@ func TestPreviewFollowsDocumentEndWithinOneSourceLine(t *testing.T) {
 			t.Fatalf("stationary cursor replaced wheel position: %+v", p.Viewport)
 		}
 	}
-	a.Update(input.Key{
-		Code:        input.KeyHome,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyHome,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
 		Repeat:      false,
 	})
 	a.core.BuildPreviewPane(tb, pw, l.editH)
-	a.Update(input.Key{
-		Code:        input.KeyEnd,
-		Mod:         input.ModCtrl,
+	a.Update(core.Key{
+		Code:        core.KeyEnd,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
 )
 
 // The keys of a place (the file tree, CHANGES, a review card, an agent's
@@ -629,7 +629,7 @@ func proposalTable() areaTable {
 			key:   "enter",
 			also:  []string{"y"},
 			label: "areakey.proposal.accept",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().Proposal, true); return nil },
+			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().ideProposal, true); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",
@@ -641,7 +641,7 @@ func proposalTable() areaTable {
 			key:   "esc",
 			also:  []string{"ctrl+c", "n", "q"},
 			label: "areakey.proposal.reject",
-			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().Proposal, false); return nil },
+			run:   func(a *Core) []Effect { a.resolveProposal(a.IDE.PropView().ideProposal, false); return nil },
 			when:  0,
 			ok:    nil,
 			cmd:   "",

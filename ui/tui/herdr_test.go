@@ -7,12 +7,10 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
 	tuicfg "github.com/mm1995tk/shijimi-editor/ui/tui/config"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mux"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
 type fakeHerdr struct {
@@ -69,9 +67,9 @@ func herdrApp(t *testing.T) (*App, *fakeHerdr) {
 
 func TestHerdrToggle(t *testing.T) {
 	a, f := herdrApp(t)
-	ctrlBacktick := input.Key{
+	ctrlBacktick := core.Key{
 		Code:        '`',
-		Mod:         input.ModCtrl,
+		Mod:         core.ModCtrl,
 		ShiftedCode: 0,
 		BaseCode:    0,
 		Text:        "",
@@ -135,7 +133,7 @@ func TestHerdrCommands(t *testing.T) {
 	}
 	ctxPreview := core.CtxPreview{Text: "ctx", Scroll: 0}
 	a.core.Ctx = &ctxPreview
-	a.core.HandleContextKey(input.Key{
+	a.core.HandleContextKey(core.Key{
 		Code:        KeyEnter,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -147,7 +145,7 @@ func TestHerdrCommands(t *testing.T) {
 		t.Fatalf("context must be pasted without Enter: %v", f.calls)
 	}
 	f.fail = "pane zoom"
-	a.core.Status.Msg = msg.Msg{Key: "", Args: nil}
+	a.core.Status.Msg = core.Msg{Key: "", Args: nil}
 	a.core.ExecCommand("sh hide")
 	if !a.core.Status.Err || !strings.Contains(tr(a.core.Status.Msg), "boom") {
 		t.Fatalf("error not shown: %q", a.core.Status.Msg)

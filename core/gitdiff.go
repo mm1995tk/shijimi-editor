@@ -8,15 +8,15 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/style"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Diff mode: the whole editor switches to showing changes between two sides.
@@ -28,6 +28,19 @@ import (
 // full-file diff whose right side is the live (editable) buffer, or the file
 // as HEAD has it (read-only, diffhead.go) when the right side is HEAD, and a help
 // line lists the keys.
+
+// gitDiff is the state of diff mode (Core.Gd).
+type gitDiff struct{ gitdiff.State }
+
+// DiffView caches the comparison of one tab's buffer with its base.
+type DiffView struct {
+	gitdiff.View
+
+	// Left is the base as a read-only tab, the one the keys act on while the
+	// cursor is on the left side. It is made when that side first takes the
+	// cursor (diffleft.go).
+	Left *Tab
+}
 
 // ChangesLoadedMsg carries the changed files LoadChanges found.
 type ChangesLoadedMsg struct{ gitdiff.Loaded }
@@ -337,7 +350,7 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 		a.Status.Fail(msg.Err("gd.saveswitch", n, pr.Number))
 		return nil
 	}
-	out, err := trust.Run(a.Root, nil, "git", "status", "--porcelain")
+	out, err := extcmd.Run(a.Root, nil, "git", "status", "--porcelain")
 	if err != nil {
 		a.Status.Fail(err)
 		return nil
@@ -375,13 +388,13 @@ func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
 		head := func() string {
-			out, _ := trust.Run(root, nil, "git", "rev-parse", "HEAD")
+			out, _ := extcmd.Run(root, nil, "git", "rev-parse", "HEAD")
 			return string(out)
 		}
 		before := head()
 		if stash {
 			in := a.text(msg.T("gd.stashmsg", pr.Number))
-			if _, err := trust.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
+			if _, err := extcmd.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
 				return PrCheckedOutMsg{seq: seq, pr: pr, right: right, Err: err}
 			}
 		}
@@ -390,7 +403,7 @@ func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 			// put the changes back where they were, if still there
 			popped := false
 			if head() == before {
-				_, perr := trust.Run(root, nil, "git", "stash", "pop")
+				_, perr := extcmd.Run(root, nil, "git", "stash", "pop")
 				popped = perr == nil
 			}
 			if !popped {
@@ -418,7 +431,7 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 
 // refreshBranch rereads the branch name and what depends on the checkout.
 func (a *Core) refreshBranch() {
-	if out, err := trust.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+	if out, err := extcmd.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
@@ -452,7 +465,7 @@ func (a *Core) ReloadPR() []Effect {
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
-		_, err := trust.Run(root, nil, "git", "pull", "--ff-only")
+		_, err := extcmd.Run(root, nil, "git", "pull", "--ff-only")
 		return prPulledMsg{seq: seq, err: err}
 	})
 }
@@ -592,7 +605,7 @@ func (a *Core) showFirstChange(t *Tab) {
 	a.Follow = true
 }
 
-func (a *Core) handleChangesKey(msg input.Key) []Effect {
+func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
@@ -675,10 +688,6 @@ func (g *gitDiff) FileOf(t *Tab) *diff.File {
 	}
 	return f
 }
-
-// DiffSingle reports whether f is shown in one pane: a file that is not in
-// the base (HEAD or a pull request's base) has nothing to put on the left.
-func DiffSingle(f *diff.File) bool { return gitdiff.Single(f) }
 
 // SplitShown reports whether the current tab's diff has a base pane.
 func (a *Core) SplitShown() bool {
@@ -807,18 +816,18 @@ func lineOfRow(under agent.Under, n, r int) int {
 // base and the buffer side by side when the diff is split (rows that have no
 // line on one side are a Blank line there), otherwise one Pane with the
 // deleted lines between the current ones. It changes nothing.
-func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []screen.Pane {
+func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []Pane {
 	b := t.Buf
 	two := dv.Split && !dv.Single
 	start := dv.Start(b.ScrollRow)
-	info := func(side screen.DiffSide) *screen.DiffInfo {
-		diffInfo := screen.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
+	info := func(side gitdiff.DiffSide) *gitdiff.DiffInfo {
+		diffInfo := gitdiff.DiffInfo{Side: side, Top: start, Rows: len(dv.Rows), Hunks: dv.Hunks}
 		return &diffInfo
 	}
 
 	right := textPaneHead(t, g.RightW, g.H, o)
-	right.Kind = screen.KindDiff
-	right.Title = screen.Title{
+	right.Kind = KindDiff
+	right.Title = Title{
 		Text:     a.Rel(b.Path),
 		Dirty:    t.dirty(),
 		Copy:     b.Path != "",
@@ -835,11 +844,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	}
 	right.Title.Note = a.reviewNote(t)
 	right.Title.NoteWarn = a.Gd.PrShown() && a.Gd.IsStale(a.RepoPath(b.Path))
-	right.Diff = info(screen.SideUnified)
+	right.Diff = info(gitdiff.SideUnified)
 	if two {
-		right.Diff.Side = screen.SideNew
+		right.Diff.Side = gitdiff.SideNew
 	}
-	var leftLines []screen.Line
+	var leftLines []PaneLine
 	leftTop := 0
 
 	colors := t.Hl.Colors(b)
@@ -873,11 +882,11 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 			}
 			if r.Changed {
 				kind := gitdiff.HunkMark(r.Hunk)
-				style := screen.StyleDiffAddSign
-				if kind == screen.MarkModified {
-					style = screen.StyleDiffModSign
+				sign := style.StyleDiffAddSign
+				if kind == style.MarkModified {
+					sign = style.StyleDiffModSign
 				}
-				m := screen.Mark{Kind: kind, Style: style}
+				m := style.Mark{Kind: kind, Style: sign}
 				ln.Marks = append(ln.Marks, m)
 				ln.Words = ColsOf(dv.NewSpans[r.New])
 			}
@@ -909,32 +918,32 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 	right.Dim = dr
 	for i := range right.Lines {
 		if ln := &right.Lines[i]; !ln.Blank {
-			ln.Dim = dr || (dl && !two && ln.HasMark(screen.MarkDeleted))
+			ln.Dim = dr || (dl && !two && ln.HasMark(style.MarkDeleted))
 		}
 	}
 	if two {
 		for i := range leftLines {
 			leftLines[i].Dim = dl && !leftLines[i].Blank
 		}
-		return []screen.Pane{a.diffLeftPane(t, dv, g, info(screen.SideOld), leftLines, leftTop, dl), right}
+		return []Pane{a.diffLeftPane(t, dv, g, info(gitdiff.SideOld), leftLines, leftTop, dl), right}
 	}
-	return []screen.Pane{right}
+	return []Pane{right}
 }
 
 // diffLeftPane is the base side of the split diff view of t: lines from the
 // row of the base at top, gray when dim.
-func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffInfo, lines []screen.Line, top int, dim bool) screen.Pane {
+func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *gitdiff.DiffInfo, lines []PaneLine, top int, dim bool) Pane {
 	b := t.Buf
 	var curLine int
-	var cursors []screen.Pos
-	var selections []screen.Range
+	var cursors []buffer.Pos
+	var selections []Range
 	if lt := dv.Left; lt != nil { // the cursor and selection of the left side
 		lp := textPaneHead(lt, g.LeftW, g.H, a.EditorOpts(lt, false).PaneOpts)
 		curLine, cursors, selections = lp.CurLine, lp.Cursors, lp.Selections
 	}
-	return screen.Pane{
-		ID: basePaneID(b.Path), Kind: screen.KindDiff,
-		Title: screen.Title{
+	return Pane{
+		ID: basePaneID(b.Path), Kind: KindDiff,
+		Title: Title{
 			Text:     dv.Path,
 			ReadOnly: true,
 			Dirty:    false,
@@ -946,7 +955,7 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffI
 			Note:     msg.Msg{Key: "", Args: nil},
 			NoteWarn: false,
 		},
-		Viewport: screen.Viewport{
+		Viewport: style.Viewport{
 			Rows:  g.H,
 			Cols:  max(0, g.LeftW-GutterWidthFor(len(dv.Old))),
 			Left:  b.ScrollCol,
@@ -968,21 +977,21 @@ func (a *Core) diffLeftPane(t *Tab, dv *DiffView, g DiffGeom, info *screen.DiffI
 // oldLine is the line of the base that row r shows: sourceLine, as a line
 // of the buffer's side is made, with the changed parts of the line and
 // marked deleted when it is part of a change.
-func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) screen.Line {
+func oldLine(dv *DiffView, r gitdiff.Row, o PaneOpts, unit int) PaneLine {
 	line := func(i int) []rune { return []rune(dv.Old[i]) }
 	ln := sourceLine(len(dv.Old), line, lexLine(dv.Old[r.Old], dv.Lexer), r.Old, o, unit)
 	ln.Words = ColsOf(dv.OldSpans[r.Old])
 	if r.Changed {
-		ln.Marks = []screen.Mark{{Kind: screen.MarkDeleted, Style: screen.StyleDiffDelSign}}
+		ln.Marks = []style.Mark{{Kind: style.MarkDeleted, Style: style.StyleDiffDelSign}}
 	}
 	return ln
 }
 
-// ColsOf is spans as the column ranges of a screen.Line.
-func ColsOf(spans []diff.Span) []screen.Cols {
-	var out []screen.Cols
+// ColsOf is spans as the column ranges of a PaneLine.
+func ColsOf(spans []diff.Span) []Cols {
+	var out []Cols
 	for _, s := range spans {
-		out = append(out, screen.Cols{Start: s.Start, End: s.End})
+		out = append(out, Cols{Start: s.Start, End: s.End})
 	}
 	return out
 }
@@ -990,11 +999,11 @@ func ColsOf(spans []diff.Span) []screen.Cols {
 // LexSpans splits text, one line, into runs of one syntax color, colored by
 // LexColors as a line of a tab is. With no lexer (or when lexing fails) it is
 // one run of the plain text color.
-func LexSpans(text string, lex chroma.Lexer) []screen.Span {
+func LexSpans(text string, lex chroma.Lexer) []style.Span {
 	if lc := lexLine(text, lex); lc != nil {
 		return spansOf([]rune(text), lc)
 	}
-	return []screen.Span{{
+	return []style.Span{{
 		Text:      text,
 		Style:     "",
 		Bg:        "",

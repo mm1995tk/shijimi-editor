@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
-	"github.com/mm1995tk/shijimi-editor/core/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/msg"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
 )
 
 // IDELink is the editor's side of the Claude Code IDE integration: the server
@@ -21,14 +23,34 @@ import (
 // reported.
 type IDELink struct {
 	server *ide.Server
-	props  ide.Proposals // agent changes waiting for the user's decision
-	shown  *ProposalView // the first of them as drawn (PropView)
+	props  proposal.Queue[chan<- ide.Reply] // agent changes waiting for the user's decision
+	shown  *ProposalView                    // the first of them as drawn (PropView)
 	sel    ide.SelectionTracker
 }
 
 // SetServer attaches the MCP server cmd made for the program, so the
 // editor can push events.
 func (il *IDELink) SetServer(s *ide.Server) { il.server = s }
+
+// IDEEnvKeys are the environment variables that point a Claude Code at the
+// IDE server; a terminal started for a shell clears them.
+func IDEEnvKeys() []string {
+	return []string{ide.EnvPort, ide.EnvEnable, ide.EnvForceTerminal}
+}
+
+// StartIDE starts the IDE server for the workspace folder root with the tools
+// of ide.Tools, answering through h.
+func StartIDE(root string, h func(ctx context.Context, tool string, args json.RawMessage) ([]IDEContent, error)) (*IDEServer, error) {
+	return ide.Start(root, ide.Tools(), h)
+}
+
+// SetIDEEnv makes a Claude Code started from this process connect to the IDE
+// server on port.
+func SetIDEEnv(port int) {
+	os.Setenv(ide.EnvPort, strconv.Itoa(port))
+	os.Setenv(ide.EnvEnable, "true")
+	os.Setenv(ide.EnvForceTerminal, "true")
+}
 
 func (a *Core) ideAbs(p string) string {
 	if !filepath.IsAbs(p) {
@@ -244,7 +266,7 @@ func (a *Core) ideCall(m IDECall) (res ide.Reply, cmd []Effect, pending bool) {
 		}
 		oldPath, newPath := a.ideAbs(args.OldPath), a.ideAbs(args.NewPath)
 		old, _ := regular.ReadFile(oldPath)
-		a.IDE.props.Add(ide.NewProposal(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
+		a.IDE.props.Add(proposal.New(args.TabName, oldPath, newPath, string(old), args.NewText, m.Reply))
 		return ide.Reply{Content: nil, Err: nil}, nil, true
 	case "closeAllDiffTabs":
 		n := a.IDE.props.Len()
