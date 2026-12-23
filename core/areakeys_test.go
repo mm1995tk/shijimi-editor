@@ -5,10 +5,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prline"
-	"github.com/mm1995tk/shijimi-editor/core/internal/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/prline"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/search"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 )
 
 // Every table of a place is a list of leaves with a label; a key appears
@@ -68,7 +69,7 @@ func checkHelp(t *testing.T, a *Core, ar Area) {
 	if helpKeys(a) != nil {
 		t.Fatal("a list is open before ?")
 	}
-	keys(a, "?")
+	pressKeys(a, "?")
 	shown := helpKeys(a)
 	if shown == nil {
 		t.Fatalf("area %d: ? did not open the list", ar)
@@ -92,11 +93,11 @@ func checkHelp(t *testing.T, a *Core, ar Area) {
 			t.Errorf("area %d: the list shows %q, which picks no usable row", ar, k)
 		}
 	}
-	keys(a, "?")
+	pressKeys(a, "?")
 	if helpKeys(a) != nil || a.activeArea() != ar {
 		t.Errorf("area %d: ? did not close the list only (area now %d)", ar, a.activeArea())
 	}
-	keys(a, "?", "esc")
+	pressKeys(a, "?", "esc")
 	if helpKeys(a) != nil || a.activeArea() != ar {
 		t.Errorf("area %d: Esc did not close the list only (area now %d)", ar, a.activeArea())
 	}
@@ -108,7 +109,7 @@ func TestFileTreeKeyHelp(t *testing.T) {
 	a.SetFocus(FocusExplorer)
 	checkHelp(t, a, AreaTree)
 	// another key closes the list and does its work: Esc goes to the editor
-	keys(a, "?", "esc", "?", "q")
+	pressKeys(a, "?", "esc", "?", "q")
 	if helpKeys(a) != nil || a.Focus != FocusEditor {
 		t.Errorf("q with the list open: list %v, focus %v", helpKeys(a), a.Focus)
 	}
@@ -128,7 +129,7 @@ func TestChangesKeyHelp(t *testing.T) {
 	a.ApplyChanges(LoadChanges(a.Gd.Gen, a.Root, BaseHead, nil).(ChangesLoadedMsg))
 	checkHelp(t, a, AreaChanges)
 	split := a.Gd.Split
-	keys(a, "?", "s")
+	pressKeys(a, "?", "s")
 	if helpKeys(a) != nil || a.Gd.Split == split {
 		t.Errorf("s with the list open: list %v, split %v", helpKeys(a), a.Gd.Split)
 	}
@@ -137,12 +138,12 @@ func TestChangesKeyHelp(t *testing.T) {
 func TestProposalKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	reply := make(chan ide.Reply, 1)
-	a.IDE.props.Add(ide.NewProposal("t", "a.txt", "a.txt", "x\n", "y\n", reply))
+	a.IDE.props.Add(proposal.New[chan<- ide.Reply]("t", "a.txt", "a.txt", "x\n", "y\n", reply))
 	checkHelp(t, a, AreaProposal)
 	if a.IDE.props.Len() != 1 || len(reply) != 0 {
 		t.Fatal("Esc closing the list rejected the change")
 	}
-	keys(a, "esc")
+	pressKeys(a, "esc")
 	if a.IDE.props.Len() != 0 || len(reply) != 1 {
 		t.Error("Esc without the list did not reject the change")
 	}
@@ -185,7 +186,7 @@ func TestCardKeyHelp(t *testing.T) {
 		}
 		return ""
 	}
-	keys(a, "?")
+	pressKeys(a, "?")
 	if label("x") != "areakey.card.resolve" || label("r") != "areakey.card.reply" || label("s") != "" {
 		t.Errorf("open thread: x=%q r=%q s=%q", label("x"), label("r"), label("s"))
 	}
@@ -198,7 +199,7 @@ func TestCardKeyHelp(t *testing.T) {
 		t.Errorf("unsent comment: x=%q r=%q", label("x"), label("r"))
 	}
 	// a key not in the table closes the list and the card, and goes on to the editor
-	keys(a, "l")
+	pressKeys(a, "l")
 	if a.Card != nil || helpKeys(a) != nil || a.CurText().Buf.Cur.Col != 1 {
 		t.Errorf("l: card=%v list=%v col=%d", a.Card != nil, helpKeys(a), a.CurText().Buf.Cur.Col)
 	}
@@ -210,14 +211,14 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.SetSide(true)
 	a.SetFocus(FocusExplorer)
-	keys(a, "?")
+	pressKeys(a, "?")
 	a.SetFocus(FocusEditor)
 	a.SetFocus(FocusExplorer)
 	if helpKeys(a) != nil {
 		t.Error("the list came back after the focus left the tree")
 	}
 	// Space in the tree goes to the Space tree, whose guide takes the corner
-	keys(a, "?", "space")
+	pressKeys(a, "?", "space")
 	if helpKeys(a) != nil || !a.Helix.InSpaceTree() {
 		t.Errorf("Space with the list open: list %v, space tree %v", helpKeys(a), a.Helix.InSpaceTree())
 	}
@@ -228,7 +229,7 @@ func TestKeyHelpFollowsTheFocus(t *testing.T) {
 func TestEditorHasNoKeyHelp(t *testing.T) {
 	a := newCoreWithText(t, "x\n")
 	a.SetFocus(FocusEditor)
-	keys(a, "?")
+	pressKeys(a, "?")
 	if helpKeys(a) != nil || a.keyHelp != AreaNone {
 		t.Error("? in the editor opened a list")
 	}

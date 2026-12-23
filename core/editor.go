@@ -6,8 +6,7 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core/cells"
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
 )
 
 type tabKind int
@@ -191,7 +190,7 @@ type EditorOpts struct {
 
 // DiagColor is the color of a diagnostic of severity sev.
 func DiagColor(sev int) string {
-	return StyleColor(DiagStyle(screen.Severity(sevRank(sev))))
+	return StyleColor(DiagStyle(Severity(sevRank(sev))))
 }
 
 func sevRank(s int) int {

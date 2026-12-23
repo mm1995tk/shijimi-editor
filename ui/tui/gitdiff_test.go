@@ -14,9 +14,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/mm1995tk/shijimi-editor/core"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
+	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/mouse"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
 )
 
@@ -60,7 +59,7 @@ func TestOpenNewFileAgainstHeadIsOnePane(t *testing.T) {
 		t.Errorf("new file is split: %+v", g)
 	}
 	for _, k := range core.BarKinds(len(dv.Rows), len(dv.Rows), dv.Hunks) {
-		if k != screen.MarkAdded {
+		if k != core.MarkAdded {
 			t.Errorf("bar cell %v, want added", k)
 		}
 	}
@@ -77,9 +76,9 @@ func TestOnePaneHidesSplitHintAndIgnoresHeaderClick(t *testing.T) {
 	}
 	split := a.core.Gd.Split
 	l := a.layout()
-	a.HandleMouse(a.locate(l.rightX+2, l.top, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(l.rightX+2, l.top, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -112,9 +111,9 @@ func TestOpenNewFileAgainstPRIsOnePane(t *testing.T) {
 func TestChangesListClickAndTab(t *testing.T) {
 	a, _ := gitDiffApp(t)
 	click := func(y int) {
-		a.HandleMouse(a.locate(2, y, input.Mouse{
-			Action: input.MousePress,
-			Button: input.MouseLeft,
+		a.HandleMouse(a.locate(2, y, mouse.Event{
+			Action: mouse.Press,
+			Button: mouse.Left,
 			Region: 0,
 			Row:    0,
 			Col:    0,
@@ -134,7 +133,7 @@ func TestChangesListClickAndTab(t *testing.T) {
 		t.Errorf("first row opened %v", a.core.CurText().Buf.Path)
 	}
 	a.core.SetFocus(core.FocusExplorer)
-	a.core.HandleExplorerKey(input.Key{
+	a.core.HandleExplorerKey(core.Key{
 		Code:        KeyTab,
 		ShiftedCode: 0,
 		BaseCode:    0,
@@ -297,9 +296,9 @@ func TestChangeBarClickScrolls(t *testing.T) {
 	if !strings.Contains(view, "▐") {
 		t.Errorf("no mark on the bar")
 	}
-	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(g.BarX, g.Top+g.H-1, mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -351,13 +350,13 @@ func TestSidebarSplitDrag(t *testing.T) {
 	l := a.layout()
 	body := a.core.BodyH()
 
-	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != input.ResizeExplorer {
+	if got := a.resizeHit(l, 1, l.top+a.core.ExplorerH()); got != core.ResizeExplorer {
 		t.Fatalf("hit = %v", got)
 	}
 	a.core.Focus = core.FocusEditor
-	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), input.Mouse{
-		Action: input.MousePress,
-		Button: input.MouseLeft,
+	a.HandleMouse(a.locate(1, l.top+a.core.ExplorerH(), mouse.Event{
+		Action: mouse.Press,
+		Button: mouse.Left,
 		Region: 0,
 		Row:    0,
 		Col:    0,
@@ -366,7 +365,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 		Ctrl:   false,
 		Clicks: 0,
 	}))
-	if a.core.Focus != core.FocusChanges || a.areas.resizing != input.ResizeExplorer {
+	if a.core.Focus != core.FocusChanges || a.areas.resizing != core.ResizeExplorer {
 		t.Fatalf("press: focus %v resizing %v", a.core.Focus, a.areas.resizing)
 	}
 	a.dragResize(l, 1, l.top+body/2)
@@ -390,7 +389,7 @@ func TestSidebarSplitDrag(t *testing.T) {
 		t.Fatalf("ratio %v -> %v", before, got)
 	}
 
-	a.areas.resizing = input.ResizeNone
+	a.areas.resizing = core.ResizeNone
 	a.StartResize()
 	press(a, "=")
 	if got, want := a.core.ExplorerH(), a.core.BodyH()*7/10; got != want {
@@ -488,8 +487,8 @@ func TestDiffPanes(t *testing.T) {
 		t.Fatalf("split diff has %d panes", len(panes))
 	}
 	left, right := panes[0], panes[1]
-	if left.Kind != screen.KindDiff || right.Kind != screen.KindDiff ||
-		left.Diff.Side != screen.SideOld || right.Diff.Side != screen.SideNew {
+	if left.Kind != core.KindDiff || right.Kind != core.KindDiff ||
+		left.Diff.Side != core.SideOld || right.Diff.Side != core.SideNew {
 		t.Errorf("kinds/sides: %+v %+v", left.Diff, right.Diff)
 	}
 	if len(left.Lines) != len(dv.Rows) || len(right.Lines) != len(dv.Rows) {
@@ -505,7 +504,7 @@ func TestDiffPanes(t *testing.T) {
 	if l := left.Lines[0]; draw.IsDeletedLine(l) || draw.ChangedLine(right.Lines[0]) {
 		t.Errorf("context row is marked: %+v %+v", l, right.Lines[0])
 	}
-	if want := []screen.Hunk{{Start: 1, End: 2, Kind: screen.MarkDeleted}, {Start: 4, End: 5, Kind: screen.MarkAdded}}; !reflect.DeepEqual(right.Diff.Hunks, want) {
+	if want := []core.Hunk{{Start: 1, End: 2, Kind: core.MarkDeleted}, {Start: 4, End: 5, Kind: core.MarkAdded}}; !reflect.DeepEqual(right.Diff.Hunks, want) {
 		t.Errorf("hunks = %v", right.Diff.Hunks)
 	}
 	if right.Title.Text != "a.txt" || right.Title.Added != 1 || right.Title.Deleted != 1 {
@@ -515,7 +514,7 @@ func TestDiffPanes(t *testing.T) {
 	a.core.Gd.Split = false
 	dv = a.core.DiffFor(tb)
 	panes = a.core.BuildDiffPanes(tb, dv, a.dvGeom(a.layout()), a.core.EditorOpts(tb, true).PaneOpts)
-	if len(panes) != 1 || panes[0].Diff.Side != screen.SideUnified {
+	if len(panes) != 1 || panes[0].Diff.Side != core.SideUnified {
 		t.Fatalf("unified diff: %+v", panes)
 	}
 	if l := panes[0].Lines[1]; !draw.IsDeletedLine(l) || l.No != 1 || l.Spans[0].Text != "b" {
@@ -707,9 +706,9 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 		barX := l.rightX + a.editW(tb, l)
 		y := l.editY + l.editH - 1
 		press := func(x int) {
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MousePress,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Press,
+				Button: mouse.Left,
 				Region: 0,
 				Row:    0,
 				Col:    0,
@@ -718,9 +717,9 @@ func TestPlainEditorScrollBarClickByMouse(t *testing.T) {
 				Ctrl:   false,
 				Clicks: 0,
 			}))
-			a.HandleMouse(a.locate(x, y, input.Mouse{
-				Action: input.MouseRelease,
-				Button: input.MouseLeft,
+			a.HandleMouse(a.locate(x, y, mouse.Event{
+				Action: mouse.Release,
+				Button: mouse.Left,
 				Region: 0,
 				Row:    0,
 				Col:    0,

@@ -14,8 +14,6 @@ import (
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/config"
 	"github.com/mm1995tk/shijimi-editor/core/coretest"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 )
 
@@ -285,7 +283,7 @@ func TestFullPreviewBlocksLeaderAndInsertPaste(t *testing.T) {
 	}
 
 	a.core.Helix.Mode = core.ModeInsert
-	a.core.HandlePaste(input.Paste{Content: "pasted"})
+	a.core.HandlePaste(core.Paste{Content: "pasted"})
 	if b.Version != ver {
 		t.Fatalf("paste in insert mode edited the hidden buffer: version %d, want %d", b.Version, ver)
 	}
@@ -470,9 +468,9 @@ func testMd(src string, w int, o core.MdOpts) []string {
 
 // testMedia draws the rows of m as lines of w cells.
 func (a *App) testMedia(m *core.MdMedia, w int) []string {
-	var images []screen.PreviewImage
+	var images []core.PreviewImage
 	if m.Image != nil {
-		images = []screen.PreviewImage{{
+		images = []core.PreviewImage{{
 			Rows:  len(m.Lines),
 			Image: *m.Image,
 			Row:   0,
@@ -494,7 +492,7 @@ func TestRenderMarkdownWidth(t *testing.T) {
 		lines := testMd(mdSample, w, core.MdOpts{Mermaid: func(code string, w int) *core.MdMedia {
 			called = strings.Contains(code, "A-->B")
 			media := core.MdMedia{
-				Lines: []screen.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))},
+				Lines: []core.Line{coretest.MdRow(coretest.PlainSpan(strings.Repeat("x", w)))},
 				Image: nil,
 				Copy:  nil,
 				Tight: false,

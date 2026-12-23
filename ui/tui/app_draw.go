@@ -9,8 +9,6 @@ import (
 
 	"github.com/mm1995tk/shijimi-editor/core"
 	"github.com/mm1995tk/shijimi-editor/core/cells"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 	"github.com/mm1995tk/shijimi-editor/ui/internal/i18n"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/draw"
 	"github.com/mm1995tk/shijimi-editor/ui/tui/internal/theme"
@@ -96,7 +94,7 @@ func (a *App) renderText(t *core.Tab, l layout, focused bool) []string {
 		return edit
 	}
 	prev := a.previewLines(t, a.previewAreaW(t, l), l.editH)
-	sep := a.separator(l, input.ResizePreview)
+	sep := a.separator(l, core.ResizePreview)
 	for i := range edit {
 		edit[i] += sep + prev[i]
 	}
@@ -131,7 +129,7 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 	t := a.core.Cur()
 	if a.areas.showTerm {
 		panel := a.term.Render(l.fullW, l.panelH, a.core.FocusIn(core.FocusTerminal))
-		if len(panel) > 0 && a.borderLit(l, input.ResizeTerm) {
+		if len(panel) > 0 && a.borderLit(l, core.ResizeTerm) {
 			panel[0] = theme.StPanelBordLit.Render(strings.Repeat("─", l.fullW))
 		}
 		right = append(right, panel...)
@@ -148,10 +146,10 @@ func (a *App) renderFrame() (string, *tea.Cursor) {
 			side = draw.Explorer(a.core.Explorer, activePath, l.sideW, a.core.ExplorerH(), a.core.FocusIn(core.FocusExplorer))
 		}
 		if a.core.ChangesListShown() {
-			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, input.ResizeExplorer))...)
+			side = append(side, draw.Changes(a.core.ChangesOf(l.bodyH-a.core.ExplorerH()), l.sideW, l.bodyH-a.core.ExplorerH(), a.core.FocusIn(core.FocusChanges), a.borderLit(l, core.ResizeExplorer))...)
 		}
 	}
-	sideSep := a.separator(l, input.ResizeSide)
+	sideSep := a.separator(l, core.ResizeSide)
 	for i := range rows {
 		var sb strings.Builder
 		if a.core.SideVisible() {
@@ -304,14 +302,14 @@ func (c *hoverViewCache) get(text string, diags []core.HoverDiag, boxW, boxH int
 	return c.v
 }
 
-// hoverOverlay is the open hover popup as a screen.Overlay, hanging from the
+// hoverOverlay is the open hover popup as a core.HoverOverlay, hanging from the
 // character it describes: the pointer's for a hover it triggered, the cursor's
 // otherwise. Drawing it as cells is draw.Hover's work.
-func (a *App) hoverOverlay(l layout) screen.Overlay {
+func (a *App) hoverOverlay(l layout) core.HoverOverlay {
 	ov := a.hoverView(l).Overlay(a.core.Hover.Scroll, a.core.Hover.Focus(), a.core.Hover.Copied())
 	if t := a.core.CurText(); t != nil {
 		ov.Pane = t.Path()
-		at := core.ToScreenPos(a.core.PopupAnchorPos(t))
+		at := a.core.PopupAnchorPos(t)
 		ov.At = &at
 	}
 	return ov

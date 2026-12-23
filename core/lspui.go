@@ -10,13 +10,13 @@ import (
 	"unicode"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/popup"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
-	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
 
 const LspTimeout = 10 * time.Second
@@ -707,7 +707,7 @@ func (a *Core) acceptCompletion() {
 			completion: true,
 			text:       text,
 			back:       b.Cur.Col - start.Col,
-			key: input.Key{
+			key: keys.Key{
 				Code:        0,
 				ShiftedCode: 0,
 				BaseCode:    0,
@@ -732,12 +732,12 @@ func wordStart(b *buffer.Buffer) buffer.Pos {
 
 func isIdent(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
 
-// Overlay is the completion popup as a screen.Overlay: the candidates in view
+// Overlay is the completion popup as a popup.Overlay: the candidates in view
 // (maxH of them at most, ten at most, scrolled so that the selected one shows)
 // with Active the selected one among them, anchored at the cursor. It changes
 // nothing. Drawing it as cells is drawCompletion's work.
-func (c *CompletionPopup) Overlay(maxH int) screen.Overlay {
-	return lspui.CompletionOverlay(c.Items, c.Sel, maxH, c.Tab.Path(), ToScreenPos(c.Tab.Buf.Cur))
+func (c *CompletionPopup) Overlay(maxH int) popup.Overlay {
+	return lspui.CompletionOverlay(c.Items, c.Sel, maxH, c.Tab.Path(), c.Tab.Buf.Cur)
 }
 
 func (a *Core) lspStatus() string {
