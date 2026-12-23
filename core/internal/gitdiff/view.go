@@ -2,6 +2,7 @@ package gitdiff
 
 import (
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -138,7 +139,10 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under agent.Under, gen int) 
 		lines[i] = string(l)
 	}
 	dv.ver, dv.Split, dv.marks, dv.bubble, dv.valid = b.Version, split, gen, under.Bubble, true
-	defer func() { dv.Hunks = HunksOf(dv.Rows) }()
+	defer func() {
+		dv.endHunkAboveBubble()
+		dv.Hunks = HunksOf(dv.Rows)
+	}()
 	dv.Rows = dv.Rows[:0]
 	dv.NewIdx = make([]int, len(lines))
 	dv.OldIdx = make([]int, len(dv.Old))
@@ -279,6 +283,23 @@ func (dv *View) Build(b *buffer.Buffer, split bool, under agent.Under, gen int) 
 		oi, ni = b.OldEnd, b.NewEnd
 	}
 	ctx(len(lines) - ni)
+}
+
+// endHunkAboveBubble takes the room of the bubble out of the change above it
+// when that change ends there, so that the change bar does not show the change
+// longer than it is. Room in the middle of a change stays part of it.
+func (dv *View) endHunkAboveBubble() {
+	first := slices.IndexFunc(dv.Rows, func(r Row) bool { return r.Bubble })
+	if first < 0 {
+		return
+	}
+	next := first + dv.bubble.Rows
+	if next < len(dv.Rows) && dv.Rows[next].Hunk == dv.Rows[first].Hunk {
+		return
+	}
+	for i := first; i < next; i++ {
+		dv.Rows[i].Hunk = HunkNone
+	}
 }
 
 // Built reports whether dv's rows are built from version ver of the buffer,
