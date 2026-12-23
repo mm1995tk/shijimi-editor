@@ -8,13 +8,13 @@ import (
 
 	"github.com/alecthomas/chroma/v2"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/trust"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/extcmd"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -28,6 +28,19 @@ import (
 // full-file diff whose right side is the live (editable) buffer, or the file
 // as HEAD has it (read-only, diffhead.go) when the right side is HEAD, and a help
 // line lists the keys.
+
+// gitDiff is the state of diff mode (Core.Gd).
+type gitDiff struct{ gitdiff.State }
+
+// DiffView caches the comparison of one tab's buffer with its base.
+type DiffView struct {
+	gitdiff.View
+
+	// Left is the base as a read-only tab, the one the keys act on while the
+	// cursor is on the left side. It is made when that side first takes the
+	// cursor (diffleft.go).
+	Left *Tab
+}
 
 // ChangesLoadedMsg carries the changed files LoadChanges found.
 type ChangesLoadedMsg struct{ gitdiff.Loaded }
@@ -337,7 +350,7 @@ func (a *Core) switchToPR(pr *prhost.Info, right string) []Effect {
 		a.Status.Fail(msg.Err("gd.saveswitch", n, pr.Number))
 		return nil
 	}
-	out, err := trust.Run(a.Root, nil, "git", "status", "--porcelain")
+	out, err := extcmd.Run(a.Root, nil, "git", "status", "--porcelain")
 	if err != nil {
 		a.Status.Fail(err)
 		return nil
@@ -375,13 +388,13 @@ func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
 		head := func() string {
-			out, _ := trust.Run(root, nil, "git", "rev-parse", "HEAD")
+			out, _ := extcmd.Run(root, nil, "git", "rev-parse", "HEAD")
 			return string(out)
 		}
 		before := head()
 		if stash {
 			in := a.text(msg.T("gd.stashmsg", pr.Number))
-			if _, err := trust.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
+			if _, err := extcmd.Run(root, nil, "git", "stash", "push", "-u", "-m", in); err != nil {
 				return PrCheckedOutMsg{seq: seq, pr: pr, right: right, Err: err}
 			}
 		}
@@ -390,7 +403,7 @@ func (a *Core) CheckoutPR(pr *prhost.Info, stash bool, right string) []Effect {
 			// put the changes back where they were, if still there
 			popped := false
 			if head() == before {
-				_, perr := trust.Run(root, nil, "git", "stash", "pop")
+				_, perr := extcmd.Run(root, nil, "git", "stash", "pop")
 				popped = perr == nil
 			}
 			if !popped {
@@ -418,7 +431,7 @@ func (a *Core) HandlePRCheckedOut(m PrCheckedOutMsg) []Effect {
 
 // refreshBranch rereads the branch name and what depends on the checkout.
 func (a *Core) refreshBranch() {
-	if out, err := trust.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
+	if out, err := extcmd.Run(a.Root, nil, "git", "rev-parse", "--abbrev-ref", "HEAD"); err == nil {
 		a.Branch = strings.TrimSpace(string(out))
 	}
 	// the checkout rewrote files: reload the tabs without unsaved edits, even
@@ -452,7 +465,7 @@ func (a *Core) ReloadPR() []Effect {
 	a.Gd.PrSeq++
 	root, seq := a.Root, a.Gd.PrSeq
 	return async(func() Event {
-		_, err := trust.Run(root, nil, "git", "pull", "--ff-only")
+		_, err := extcmd.Run(root, nil, "git", "pull", "--ff-only")
 		return prPulledMsg{seq: seq, err: err}
 	})
 }
@@ -592,7 +605,7 @@ func (a *Core) showFirstChange(t *Tab) {
 	a.Follow = true
 }
 
-func (a *Core) handleChangesKey(msg input.Key) []Effect {
+func (a *Core) handleChangesKey(msg keys.Key) []Effect {
 	key := msg.String()
 	if a.Helix.InSpaceTree() {
 		return a.spaceKey(key)
@@ -675,10 +688,6 @@ func (g *gitDiff) FileOf(t *Tab) *diff.File {
 	}
 	return f
 }
-
-// DiffSingle reports whether f is shown in one pane: a file that is not in
-// the base (HEAD or a pull request's base) has nothing to put on the left.
-func DiffSingle(f *diff.File) bool { return gitdiff.Single(f) }
 
 // SplitShown reports whether the current tab's diff has a base pane.
 func (a *Core) SplitShown() bool {

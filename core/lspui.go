@@ -10,11 +10,11 @@ import (
 	"unicode"
 
 	"github.com/mm1995tk/shijimi-editor/core/config"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lsp"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/lsp"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 	"github.com/mm1995tk/shijimi-editor/core/screen"
 )
@@ -707,7 +707,7 @@ func (a *Core) acceptCompletion() {
 			completion: true,
 			text:       text,
 			back:       b.Cur.Col - start.Col,
-			key: input.Key{
+			key: keys.Key{
 				Code:        0,
 				ShiftedCode: 0,
 				BaseCode:    0,

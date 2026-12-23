@@ -10,15 +10,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/regular"
-	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/regular"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -55,7 +55,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		t.Error("regular.ReadFile read /dev/zero")
 	}
 	core := Core{
-		sizes: input.Sizes{
+		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
 			EditRows:     0,
@@ -63,7 +63,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 		},
-		layout: input.Layout{
+		layout: Layout{
 			SideShown:     false,
 			TermShown:     false,
 			ExplorerShare: 0,
@@ -173,7 +173,7 @@ func TestOtherReadersReadOnlyRegularFiles(t *testing.T) {
 		Tour:    nil,
 		IDE: IDELink{
 			server: nil,
-			props:  ide.Proposals{},
+			props:  proposal.Queue[chan<- ide.Reply]{},
 			shown:  nil,
 			sel:    ide.SelectionTracker{},
 		},

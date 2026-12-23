@@ -6,15 +6,16 @@ import (
 	"testing"
 
 	"github.com/mm1995tk/shijimi-editor/core/ctl"
-	"github.com/mm1995tk/shijimi-editor/core/input"
-	"github.com/mm1995tk/shijimi-editor/core/internal/agent"
-	"github.com/mm1995tk/shijimi-editor/core/internal/buffer"
-	"github.com/mm1995tk/shijimi-editor/core/internal/diff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/gitdiff"
-	"github.com/mm1995tk/shijimi-editor/core/internal/ide"
-	"github.com/mm1995tk/shijimi-editor/core/internal/lspui"
-	"github.com/mm1995tk/shijimi-editor/core/internal/prhost"
-	"github.com/mm1995tk/shijimi-editor/core/internal/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/buffer"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/diff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/keys"
+	"github.com/mm1995tk/shijimi-editor/core/internal/base/widget"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/agent"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/gitdiff"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/lspui"
+	"github.com/mm1995tk/shijimi-editor/core/internal/feature/proposal"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/ide"
+	"github.com/mm1995tk/shijimi-editor/core/internal/port/prhost"
 	"github.com/mm1995tk/shijimi-editor/core/msg"
 )
 
@@ -131,7 +132,7 @@ func TestReviewToRoot(t *testing.T) {
 	core := Core{
 		Root:   "/repo/sub",
 		GitTop: "/repo",
-		sizes: input.Sizes{
+		sizes: Sizes{
 			ScreenW:      0,
 			ScreenH:      0,
 			EditRows:     0,
@@ -139,7 +140,7 @@ func TestReviewToRoot(t *testing.T) {
 			TextCols:     0,
 			DiffBaseCols: 0,
 		},
-		layout: input.Layout{
+		layout: Layout{
 			SideShown:     false,
 			TermShown:     false,
 			ExplorerShare: 0,
@@ -247,7 +248,7 @@ func TestReviewToRoot(t *testing.T) {
 		Tour:    nil,
 		IDE: IDELink{
 			server: nil,
-			props:  ide.Proposals{},
+			props:  proposal.Queue[chan<- ide.Reply]{},
 			shown:  nil,
 			sel:    ide.SelectionTracker{},
 		},
@@ -370,7 +371,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 		t.Fatal("open")
 	}
 	before := a.CurText().Buf.Cur
-	a.HandleKey(input.Key{
+	a.HandleKey(keys.Key{
 		Code:        'w',
 		Text:        "w",
 		ShiftedCode: 0,
@@ -384,7 +385,7 @@ func TestCtlChangesKeyActsOnlyWhenTheGUIShowsTheList(t *testing.T) {
 	if !a.GUI.changesSpace {
 		t.Error("Space w waits for one more key")
 	}
-	a.HandleKey(input.Key{
+	a.HandleKey(keys.Key{
 		Code:        'l',
 		Text:        "l",
 		ShiftedCode: 0,
