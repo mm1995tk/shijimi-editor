@@ -855,6 +855,9 @@ func (a *Core) BuildDiffPanes(t *Tab, dv *DiffView, g DiffGeom, o PaneOpts) []sc
 		leftBlock = paneBlock(lt.Buf, lt.Hl.Colors(lt.Buf), lo)
 	}
 	lastNew := -1 // the last line of the buffer before the row
+	for i := min(start, len(dv.Rows)) - 1; i >= 0 && lastNew < 0; i-- {
+		lastNew = dv.Rows[i].New // -1 on a row that has none
+	}
 	notes := a.marksOn(t)
 	topOld := true
 	for i := 0; i < g.H && start+i < len(dv.Rows); i++ {

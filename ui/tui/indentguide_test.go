@@ -249,4 +249,17 @@ func TestBlockGuideOnDeletedLines(t *testing.T) {
 	if len(want) > 0 {
 		t.Errorf("lines not shown: %v", want)
 	}
+
+	// scrolled so that the deleted line is the first one shown
+	dv := a.core.DiffFor(tb)
+	g := a.dvGeom(a.layout())
+	g.H = 1
+	tb.Buf.ScrollRow, dv.SubRow, dv.Sub = 1, 1, 1 // one row below "    a()"
+	ln := a.core.BuildDiffPanes(tb, dv, g, o)[0].Lines[0]
+	if !ln.HasMark(screen.MarkDeleted) {
+		t.Fatalf("the view does not start at the deleted line: %+v", ln)
+	}
+	if len(ln.Bright) == 0 {
+		t.Error("the deleted line at the top of the view has no bright guide")
+	}
 }
