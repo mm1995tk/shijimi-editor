@@ -85,7 +85,7 @@ func isSpaceCommand(name string) bool {
 // registerSpaceCommands makes each leaf with a cmd a command that config.toml
 // can bind. The command does what the Space tree does for the leaf: it is
 // usable under the same conditions (and those of its groups), and it acts on
-// the file, not on the left side of diff mode.
+// the file, not on the left side of diff mode (where one that edits is refused).
 func registerSpaceCommands(rows []keyNode, groups []*keyNode) {
 	for i := range rows {
 		n := &rows[i]
@@ -990,7 +990,8 @@ func (a *Core) usable(n *keyNode) bool {
 
 // spaceKey runs key on the level of the Space tree that Pending is at, and
 // clears Pending. What it runs acts on the file (Cur), also with the cursor on
-// the left side of a diff: a leaf runs, a group waits for the next key (Pending is the
+// the left side of a diff, except that what edits at the cursor is refused there
+// (editTab): a leaf runs, a group waits for the next key (Pending is the
 // group's). A key that is not a usable row of the level does nothing.
 func (a *Core) spaceKey(key string) []Effect {
 	rows, group := a.spaceLevel()

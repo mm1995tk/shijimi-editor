@@ -303,3 +303,14 @@ func TestPasteInTheFindBarOnTheLeftSide(t *testing.T) {
 		t.Errorf("the file is at %+v, the status line says %q", right.Buf.Cur, tt(a.Status.Msg))
 	}
 }
+
+// A command that an agent asks for is refused with the cursor on the left side
+// too, and the answer says so.
+func TestExecIsRefusedOnTheLeftSide(t *testing.T) {
+	a, right, _ := shortenedApp(t)
+	file := right.Buf.Text()
+	got, _ := a.ctlExec("fmt")
+	if got.OK || tt(got.Error) != "gd.readonlyleft()" || right.Buf.Text() != file {
+		t.Errorf("fmt: ok %v, %q; the file is %q", got.OK, tt(got.Error), right.Buf.Text())
+	}
+}
