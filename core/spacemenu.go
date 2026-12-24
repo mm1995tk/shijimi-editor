@@ -370,7 +370,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.rename",
 				cmd:   "rename_symbol",
 				when:  textTab,
-				run:   func(a *Core) []Effect { return a.rename(a.Cur()) },
+				run:   func(a *Core) []Effect { return a.rename(a.editTab()) },
 				also:  nil,
 				ok:    nil,
 				ex:    "",
@@ -430,7 +430,7 @@ func buildSpaceTree() []keyNode {
 				label: "space.format",
 				ex:    "fmt",
 				when:  textTab,
-				run:   func(a *Core) []Effect { return a.Format(false) },
+				run:   func(a *Core) []Effect { return a.formatNow() },
 				also:  nil,
 				ok:    nil,
 				cmd:   "",
@@ -1080,14 +1080,12 @@ func (a *Core) copySystem() []Effect {
 // pasteSystem is Space p / Space P: paste the system clipboard after or
 // before the selection.
 func (a *Core) pasteSystem(after bool) []Effect {
-	if a.DiffLeft(a.Cur()) != nil { // the left side cannot be changed
-		a.Status.Fail(msg.Err("gd.readonlyleft"))
+	t := a.editTab()
+	if t == nil {
 		return nil
 	}
-	if t := a.Cur(); t != nil && t.Kind() == TabText {
-		if s, ok := clipboard.Read(); ok {
-			return a.edited(t, helix.Put(t.Buf, s, after))
-		}
+	if s, ok := clipboard.Read(); ok {
+		return a.edited(t, helix.Put(t.Buf, s, after))
 	}
 	return nil
 }
