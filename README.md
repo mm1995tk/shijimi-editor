@@ -2,6 +2,13 @@
 
 English | [日本語](README.ja.md)
 
+> [!IMPORTANT]
+> **This repository moved to [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) and is archived (read-only).** The source of shijimi-editor (`shj`), with its history, is in [`apps/editor/`](https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor) there. Please open issues and pull requests there too.
+>
+> - **Stable release**: the latest one is still v0.13.0 of this repository, and the commands under [Installation](#installation) keep working. The next stable release will come from kisui-terminal.
+> - **Nightly**: it comes from kisui-terminal.
+> - **[Home page and manual](https://mm1995tk.github.io/shijimi-editor/)**: they describe this repository's last version, and are not updated here any more.
+
 An integrated development environment for the terminal (TUI). The screen is laid out like VS Code. Editing is Helix-style modal editing. The command is `shj`.
 
 Home page: <https://mm1995tk.github.io/shijimi-editor/> / Manual (English, with a Japanese version): <https://mm1995tk.github.io/shijimi-editor/manual/> (source in [`website/home/`](website/home/) and [`website/manual/`](website/manual/))
@@ -34,11 +41,11 @@ npm install -g shijimi-editor                                     # installs bot
 
 All of them get the latest release: the Nix commands follow the `release` branch, `go install` takes the newest tag, and npm takes the binaries published at release time. The same binaries are also attached to each [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) as `shj-<os>-<cpu>` (`shj-linux-x64`, `shj-linux-arm64` and `shj-darwin-arm64`; macOS on Intel is not supported). Unreleased changes on `main` are not included.
 
-To try the unreleased changes on `main`, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`nightly` pre-release](https://github.com/mm1995tk/shijimi-editor/releases/tag/nightly) as `shj-nightly-<os>-<cpu>`.
+To try the unreleased changes on `main` of kisui-terminal, install the nightly build. It installs as `shj-nightly` (and `shijimi-nightly`) next to `shj`, reads `~/.config/shijimi-editor-nightly/` (falling back to `~/.config/shijimi-editor/` while that directory does not exist), uses its own socket directory, and has the `[experimental]` settings (features being tried out) on by default. Nix builds it from the newest `main` at install time; npm takes the build published every day (the `nightly` dist-tag, version `X.Y.Z-nightly.<yyyymmdd>.<sha>`), and the same binaries are attached to the [`shj-nightly` pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/shj-nightly) as `shj-nightly-<os>-<cpu>`.
 
 ```sh
-nix run github:mm1995tk/shijimi-editor#shj-nightly
-nix profile install github:mm1995tk/shijimi-editor#shj-nightly
+nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+nix profile install github:mm1995tk/kisui-terminal#shijimi-editor-nightly
 npm install -g shijimi-editor-nightly   # installs shj-nightly and shijimi-nightly (Linux, and macOS on Apple silicon)
 npx shijimi-editor-nightly              # run it without installing
 ```
@@ -61,7 +68,7 @@ Every other host is taken as GitHub. The differences on GitLab and on Forgejo ar
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own repository, version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/terminal/).
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) is a separate app that works closely with shijimi-editor: it splits a window into panes and runs terminals (with `shj` inside), videos, images, PDFs, browser pages and a file tree in them. It has its own version and releases, and ships with the `shj` it was tested with (inside its panes that `shj` runs first, whatever version you installed yourself). How to install it is in its README; how `shj` behaves inside it is in the [manual](https://mm1995tk.github.io/shijimi-editor/manual/terminal/).
 
 ## Usage
 
