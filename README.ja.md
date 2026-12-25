@@ -2,6 +2,13 @@
 
 [English](README.md) | 日本語
 
+> [!IMPORTANT]
+> **このリポジトリは [mm1995tk/kisui-terminal](https://github.com/mm1995tk/kisui-terminal) に移り、アーカイブ（読み取り専用）になりました。** shijimi-editor（`shj`）のソースは、履歴ごと、そちらの [`apps/editor/`](https://github.com/mm1995tk/kisui-terminal/tree/main/apps/editor) にあります。Issue とプルリクエストも、そちらにお願いします。
+>
+> - **安定版**：最新は、まだこのリポジトリの v0.13.0 です。[インストール](#インストール)のコマンドは今も使えます。次の安定版は kisui-terminal から出ます。
+> - **nightly 版**：kisui-terminal から出ます。
+> - **[ホームページとマニュアル](https://mm1995tk.github.io/shijimi-editor/ja/)**：このリポジトリの最後の版の説明です。ここではもう更新しません。
+
 ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
 ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
@@ -32,11 +39,11 @@ npm install -g shijimi-editor                                     # shj と shij
 
 どれも最新のリリースを入れます。Nix のコマンドは `release` ブランチを、`go install` は一番新しいタグを、npm はリリースのときに publish したバイナリを取ります。同じバイナリを `shj-<os>-<cpu>`（`shj-linux-x64`・`shj-linux-arm64`・`shj-darwin-arm64`。Intel の macOS には対応していません）として各 [GitHub Release](https://github.com/mm1995tk/shijimi-editor/releases) にも置いています。`main` のリリース前の変更は入りません。
 
-`main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別で、設定の `[experimental]`（試している途中の機能）が既定で有効です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [`nightly` の pre-release](https://github.com/mm1995tk/shijimi-editor/releases/tag/nightly) にも置いています。
+kisui-terminal の `main` のリリース前の変更を試すには、nightly 版を入れます。`shj` と並べて `shj-nightly`（と `shijimi-nightly`）として入り、設定は `~/.config/shijimi-editor-nightly/` を読み（そのディレクトリが無い間は `~/.config/shijimi-editor/` を読みます）、ソケットのディレクトリも別で、設定の `[experimental]`（試している途中の機能）が既定で有効です。Nix は入れる時点の最新の `main` からビルドします。npm は毎日 publish したビルド（dist-tag `nightly`、版は `X.Y.Z-nightly.<yyyymmdd>.<sha>`）を取り、同じバイナリを `shj-nightly-<os>-<cpu>` として [`shj-nightly` の pre-release](https://github.com/mm1995tk/kisui-terminal/releases/tag/shj-nightly) にも置いています。
 
 ```sh
-nix run github:mm1995tk/shijimi-editor#shj-nightly
-nix profile install github:mm1995tk/shijimi-editor#shj-nightly
+nix run github:mm1995tk/kisui-terminal#shijimi-editor-nightly
+nix profile install github:mm1995tk/kisui-terminal#shijimi-editor-nightly
 npm install -g shijimi-editor-nightly   # shj-nightly と shijimi-nightly を入れる（Linux と、Apple シリコンの macOS）
 npx shijimi-editor-nightly              # 入れずにその場で起動
 ```
@@ -59,7 +66,7 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。リポジトリも版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
 
 ## 使い方
 
