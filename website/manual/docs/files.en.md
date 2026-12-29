@@ -17,13 +17,13 @@
 | `Space b a` | Save to another path |
 | `Space b S` | Save all |
 
-**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.md)).
+**Auto save** is enabled by default. It saves when editing pauses for 1 second. Unnamed files are not saved. You can turn it off with `[editor.auto-save.after-delay] enable = false` (see [Configuration](config.en.md)).
 
 ## File tree
 
 `Space w b` toggles it. `Space e` moves focus to it, with its cursor on the file being edited.
 
-A `shj` run in a pane of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Space e` moves focus to that tree (`:tree` moves focus to CHANGES in [diff mode](review.md) and to the editor otherwise). The left side shows only the CHANGES list, and only in diff mode (`Space w b` toggles it). The sidebar of kisui-terminal shows the tree of the `shj` in the pane that has the focus. When that `shj` ends, the tree goes away and only the machine and the workspace remain.
+A `shj` run in a pane of a kisui-terminal (`kisui serve`) workspace does not show the file tree. The tree is in the sidebar of kisui-terminal, so the editor uses the whole width, and `Space e` moves focus to that tree (`:tree` moves focus to CHANGES in [diff mode](review.en.md) and to the editor otherwise). The left side shows only the CHANGES list, and only in diff mode (`Space w b` toggles it). The sidebar of kisui-terminal shows the tree of the `shj` in the pane that has the focus. When that `shj` ends, the tree goes away and only the machine and the workspace remain.
 
 The sort order is: folders starting with a dot, other folders, files starting with a dot, other files. Within each group, names are sorted by letters, ignoring case.
 
@@ -152,4 +152,4 @@ Type text in the replace field and press `Alt+Enter` to run.
 When another process, such as an AI agent, changes a file, shijimi reloads it automatically.
 
 - Files with unsaved edits are not reloaded. Press `Space b r` to reload them.
-- To turn this off, set `watch-files = false` under `[editor]` ([Configuration files](config.md)).
+- To turn this off, set `watch-files = false` under `[editor]` ([Configuration files](config.en.md)).
