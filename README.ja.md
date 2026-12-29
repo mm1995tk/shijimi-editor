@@ -7,11 +7,11 @@
 >
 > - **安定版**：最新は、まだこのリポジトリの v0.13.0 です。[インストール](#インストール)のコマンドは今も使えます。次の安定版は kisui-terminal から出ます。
 > - **nightly 版**：kisui-terminal から出ます。
-> - **[ホームページとマニュアル](https://mm1995tk.github.io/shijimi-editor/ja/)**：このリポジトリの最後の版の説明です。ここではもう更新しません。
+> - **[マニュアル](website/manual/docs/index.ja.md)**：このリポジトリの最後の版の説明です。ここではもう更新しません。ウェブサイトは閉じました。
 
 ターミナルで動く統合開発環境 (TUI) です。画面の作りは VS Code に合わせています。編集操作は Helix 風のモード編集です。コマンド名は `shj` です。
 
-ホームページ: <https://mm1995tk.github.io/shijimi-editor/ja/> / 説明書（英語と日本語）: <https://mm1995tk.github.io/shijimi-editor/manual/ja/>（ソースは [`website/home/`](website/home/) と [`website/manual/`](website/manual/)）
+説明書: [日本語](website/manual/docs/index.ja.md) / [英語](website/manual/docs/index.en.md)
 
 ## 機能
 
@@ -62,11 +62,11 @@ Forgejo と Gitea のプルリクエストでは、[tea](https://gitea.com/gitea
 "code.example.com" = "forgejo"
 ```
 
-それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#gitlab-のマージリクエスト)、[Forgejo と Gitea](https://mm1995tk.github.io/shijimi-editor/manual/ja/review/#forgejo-と-gitea-のプルリクエスト)）。
+それ以外のホストは GitHub として扱います。GitLab と Forgejo での違いはマニュアルにあります（[GitLab](website/manual/docs/review.ja.md#gitlab-のマージリクエスト)、[Forgejo と Gitea](website/manual/docs/review.ja.md#forgejo-と-gitea-のプルリクエスト)）。
 
 ### kisui-terminal
 
-[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](https://mm1995tk.github.io/shijimi-editor/manual/ja/terminal/)にあります。
+[kisui-terminal](https://github.com/mm1995tk/kisui-terminal) は、shijimi-editor と強く連携する別のアプリです。窓を欄に分け、欄にターミナル（その中で `shj`）・動画・画像・PDF・ブラウザ・ファイルツリーを置きます。版もリリースも別で、組み合わせを確かめた版の `shj` を同梱しています（欄の中ではその `shj` が先に動きます。自分で入れた `shj` の版には左右されません）。入れ方は kisui-terminal の README に、kisui-terminal の中での `shj` の動きは[マニュアル](website/manual/docs/terminal.ja.md)にあります。
 
 ## 使い方
 
@@ -442,7 +442,7 @@ cmux（macOS だけ。`CMUX_WORKSPACE_ID` と `CMUX_SURFACE_ID` あり）でも�
 
 ## 説明書とホームページの編集
 
-説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。`main` に push すると GitHub Actions が両方を GitHub Pages に公開します。ホームページは一番上に、説明書は `/manual/` の下に置きます。説明書を手元で確認するには次を実行します。
+説明書は [MkDocs Material](https://squidfunk.github.io/mkdocs-material/) で `website/manual/` から作ります。ホームページは `website/home/` の素の HTML です。今はウェブサイトとして公開していません。説明書を手元で確認するには次を実行します。
 
 ```sh
 pip install -r website/manual/requirements.txt
